@@ -19,14 +19,19 @@
     size_t vlmax = VSETVLMAX();                                            \
     VT acc = VMV_VX(INIT, vlmax);                                          \
     size_t i = 0;                                                          \
-    while (i < n) {                                                        \
-      size_t vl = VSETVL(n - i);                                           \
+    while (n - i >= vlmax) {                                               \
+      size_t vl = vlmax;                                                   \
       VT v = VLE(a + i, vl);                                               \
       acc = VCMP(acc, v, vl);                                              \
       i += vl;                                                             \
     }                                                                      \
     VT sc = VMV_VX(INIT, 1);                                               \
     VT result = VREDUCE(acc, sc, vlmax);                                   \
+    if (i < n) {                                                           \
+      size_t vl = VSETVL(n - i);                                           \
+      VT v = VLE(a + i, vl);                                               \
+      result = VREDUCE(v, result, vl);                                     \
+    }                                                                      \
     return VMV_XS(result);                                                 \
   }
 
