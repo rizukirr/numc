@@ -768,8 +768,8 @@ DEFINE_EDGE_TEST(test_matmul_f64_mr_rem, 100, 64, 32, NUMC_DTYPE_FLOAT64,
                  double, 1e-10)
 DEFINE_EDGE_TEST(test_matmul_i32_mr_rem, 100, 128, 64, NUMC_DTYPE_INT32,
                  int32_t, 0)
-DEFINE_EDGE_TEST(test_matmul_i64_mr_rem, 100, 64, 64, NUMC_DTYPE_INT64,
-                 int64_t, 0)
+DEFINE_EDGE_TEST(test_matmul_i64_mr_rem, 100, 64, 64, NUMC_DTYPE_INT64, int64_t,
+                 0)
 
 /* NR remainder: N not divisible by NR (16 for f32, 8 for f64) */
 DEFINE_EDGE_TEST(test_matmul_f32_nr_rem, 64, 128, 100, NUMC_DTYPE_FLOAT32,
