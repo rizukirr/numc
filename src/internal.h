@@ -17,6 +17,7 @@
 
 /* --- Constants --- */
 
+constexpr int NUMC_DTYPE_COUNT = NUMC_DTYPE_FLOAT64 + 1;
 constexpr int NUMC_MAX_DIMENSIONS = 64;
 constexpr int NUMC_MAX_INLINE_DIMS = 8;
 constexpr int NUMC_MAX_MEMORY = 8388608; // 8MB

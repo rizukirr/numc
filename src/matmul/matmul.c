@@ -79,8 +79,6 @@ void _numc_runtime_init(void) {
 
 /* -- SIMD gemm wrappers -------------------------------------------- */
 
-constexpr int NUMC_DTYPE_COUNT = NUMC_DTYPE_FLOAT64 + 1;
-
 typedef void (*GemmSimdKernel)(const void *a, const void *b, void *out,
                                size_t M, size_t K, size_t N, intptr_t rsa,
                                intptr_t csa, intptr_t rsb, intptr_t rso);

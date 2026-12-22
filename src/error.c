@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-constexpr int NUMC_ERROR_MSG_SIZE = 256;
+static constexpr int NUMC_ERROR_MSG_SIZE = 256;
 
 static thread_local char error_buf[NUMC_ERROR_MSG_SIZE];
 static thread_local NumcError error = {};
