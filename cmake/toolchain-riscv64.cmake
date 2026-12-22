@@ -16,4 +16,5 @@ if(EXISTS "/usr/riscv64-linux-gnu/lib/libgomp.a")
   set(OpenMP_gomp_LIBRARY "/usr/riscv64-linux-gnu/lib/libgomp.a" CACHE FILEPATH "")
 endif()
 
-set(CMAKE_CROSSCOMPILING_EMULATOR "qemu-riscv64;-L;/usr/riscv64-linux-gnu")
+# Fill tail-agnostic lanes with ones, so tests fail if code reads them.
+set(CMAKE_CROSSCOMPILING_EMULATOR "qemu-riscv64;-cpu;max,rvv_ta_all_1s=on;-L;/usr/riscv64-linux-gnu")
