@@ -10,8 +10,9 @@
 
 /* -- full array min/max reduction ------------------------------------ *
  *
- * RVV vsetvl handles tails naturally — no scalar cleanup needed.
- * Single accumulator loop, then horizontal vredmin/vredmax.          */
+ * Full vectors go through the accumulator. The tail is reduced straight
+ * into the result, because a shorter vl may overwrite the other lanes
+ * of the accumulator.                                                */
 
 #define DEFINE_REDUCE_FULL_RVV(NAME, CT, VT, VSETVL, VSETVLMAX, VLE,      \
                                 VCMP, VREDUCE, VMV_VX, VMV_XS, INIT)       \
