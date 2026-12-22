@@ -181,7 +181,7 @@ typedef void (*NumcBinaryReductionKernel)(const char *a, const char *b,
  * to find the chunk-local extreme. Only when a chunk beats the global best
  * do we scan within that chunk for the first matching index. Reads data
  * once (vs. two-pass), winning when data exceeds L3 cache. */
-#define NUMC_ARGCHUNK 1024
+constexpr int NUMC_ARGCHUNK = 1024;
 
 #define DEFINE_FLOAT_ARGREDUCTION_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, INIT,     \
                                          HELPER_FN, CMP)                       \

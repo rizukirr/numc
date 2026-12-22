@@ -3,10 +3,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#define NUMC_ERROR_MSG_SIZE 256
+static constexpr int NUMC_ERROR_MSG_SIZE = 256;
 
-static _Thread_local char error_buf[NUMC_ERROR_MSG_SIZE];
-static _Thread_local NumcError error = {0, nullptr};
+static thread_local char error_buf[NUMC_ERROR_MSG_SIZE];
+static thread_local NumcError error = {};
 
 int numc_set_error_v(int code, const char *func, const char *file, int line,
                      const char *fmt, ...) {

@@ -14,6 +14,16 @@ typedef struct {
   size_t axis, start, stop, step;
 } NumcSlice;
 
+/**
+ * @brief Write a shape and its rank as one argument.
+ *
+ * Expands to the `shape, dim` pair that the array functions take, e.g.
+ * numc_array_create(ctx, NUMC_SHAPE(2, 3), NUMC_DTYPE_FLOAT32, nullptr).
+ */
+#define NUMC_SHAPE(...)          \
+  (const size_t[]){__VA_ARGS__}, \
+      (sizeof((const size_t[]){__VA_ARGS__}) / sizeof(size_t))
+
 #define NUMC_SLICE(arr, ...) numc_array_slice((arr), &(NumcSlice){__VA_ARGS__})
 
 /* --- Context --- */
@@ -98,17 +108,6 @@ NUMC_API void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint);
 NUMC_API void numc_array_write(NumcArray *arr, const void *data);
 
 /* --- Shape manipulation --- */
-
-/**
- * @brief Concatenate multiple arrays along an existing axis.
- *
- * All input arrays must have the same rank and dtype. Sized must match on all
- * dimensions except `axis`, where lengths are summed into `out`.
- *
- * @param arr   Input array list (length `n`).
- * @param axis  Axis along which to concatenate.
- * @param out   Preallocated output array with concatenated shape.
- */
 
 /**
  * @brief Concatenate multiple arrays along an existing axis.

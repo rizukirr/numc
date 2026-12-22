@@ -19,53 +19,53 @@
  *   KC x NR sliver in L1: 256 x 8 x 8 = 16KB < 32KB
  *   MC x KC panel  in L2: 96 x 256 x 8 = 196KB < 256KB
  */
-#define GEMM_F32_MR 8
-#define GEMM_F32_NR 12
-#define GEMM_F32_MC 128
-#define GEMM_F32_KC 256
+constexpr int GEMM_NEON_F32_MR = 8;
+constexpr int GEMM_NEON_F32_NR = 12;
+constexpr int GEMM_NEON_F32_MC = 128;
+constexpr int GEMM_NEON_F32_KC = 256;
 
-#define GEMM_F64_MR 6
-#define GEMM_F64_NR 8
-#define GEMM_F64_MC 96
-#define GEMM_F64_KC 256
+constexpr int GEMM_NEON_F64_MR = 6;
+constexpr int GEMM_NEON_F64_NR = 8;
+constexpr int GEMM_NEON_F64_MC = 96;
+constexpr int GEMM_NEON_F64_KC = 256;
 
-#define GEMM_I32_MR 6
-#define GEMM_I32_NR 8
-#define GEMM_I32_MC 72
-#define GEMM_I32_KC 256
+constexpr int GEMM_NEON_I32_MR = 6;
+constexpr int GEMM_NEON_I32_NR = 8;
+constexpr int GEMM_NEON_I32_MC = 72;
+constexpr int GEMM_NEON_I32_KC = 256;
 
-#define GEMM_I16_MR 6
-#define GEMM_I16_NR 16
-#define GEMM_I16_MC 72
-#define GEMM_I16_KC 512
+constexpr int GEMM_NEON_I16_MR = 6;
+constexpr int GEMM_NEON_I16_NR = 16;
+constexpr int GEMM_NEON_I16_MC = 72;
+constexpr int GEMM_NEON_I16_KC = 512;
 
-#define GEMM_I64_MR 6
-#define GEMM_I64_NR 4
-#define GEMM_I64_MC 72
-#define GEMM_I64_KC 64
+constexpr int GEMM_NEON_I64_MR = 6;
+constexpr int GEMM_NEON_I64_NR = 4;
+constexpr int GEMM_NEON_I64_MC = 72;
+constexpr int GEMM_NEON_I64_KC = 64;
 
-#define GEMM_I8_MR 6
-#define GEMM_I8_NR 8
-#define GEMM_I8_MC 72
+constexpr int GEMM_NEON_I8_MR = 6;
+constexpr int GEMM_NEON_I8_NR = 8;
+constexpr int GEMM_NEON_I8_MC = 72;
 
-#define GEMM_OMP_THRESHOLD (1 << 23)
+constexpr int GEMM_NEON_OMP_THRESHOLD = 1 << 23;
 
-#define GEMM_F32_NC 4080
-#define GEMM_F64_NC 2048
+constexpr int GEMM_NEON_F32_NC = 4080;
+constexpr int GEMM_NEON_F64_NC = 2048;
 
 /* -- Float32 packing routines -------------------------------------------- */
 
 static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_F32_NR <= nc; jr += GEMM_F32_NR) {
+  for (; jr + GEMM_NEON_F32_NR <= nc; jr += GEMM_NEON_F32_NR) {
     float *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb + jr;
       __builtin_prefetch(src + 4 * rsb, 0, 3);
-      vst1q_f32(dest + p * GEMM_F32_NR, vld1q_f32(src));
-      vst1q_f32(dest + p * GEMM_F32_NR + 4, vld1q_f32(src + 4));
-      vst1q_f32(dest + p * GEMM_F32_NR + 8, vld1q_f32(src + 8));
+      vst1q_f32(dest + p * GEMM_NEON_F32_NR, vld1q_f32(src));
+      vst1q_f32(dest + p * GEMM_NEON_F32_NR + 4, vld1q_f32(src + 4));
+      vst1q_f32(dest + p * GEMM_NEON_F32_NR + 8, vld1q_f32(src + 8));
     }
   }
   if (jr < nc) {
@@ -76,17 +76,17 @@ static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
       size_t j = 0;
       /* SIMD fast path for common remainder sizes */
       if (rem >= 8) {
-        vst1q_f32(dest + p * GEMM_F32_NR, vld1q_f32(src));
-        vst1q_f32(dest + p * GEMM_F32_NR + 4, vld1q_f32(src + 4));
+        vst1q_f32(dest + p * GEMM_NEON_F32_NR, vld1q_f32(src));
+        vst1q_f32(dest + p * GEMM_NEON_F32_NR + 4, vld1q_f32(src + 4));
         j = 8;
       } else if (rem >= 4) {
-        vst1q_f32(dest + p * GEMM_F32_NR, vld1q_f32(src));
+        vst1q_f32(dest + p * GEMM_NEON_F32_NR, vld1q_f32(src));
         j = 4;
       }
       for (; j < rem; j++)
-        dest[p * GEMM_F32_NR + j] = src[j];
-      for (; j < GEMM_F32_NR; j++)
-        dest[p * GEMM_F32_NR + j] = 0.0f;
+        dest[p * GEMM_NEON_F32_NR + j] = src[j];
+      for (; j < GEMM_NEON_F32_NR; j++)
+        dest[p * GEMM_NEON_F32_NR + j] = 0.0f;
     }
   }
 }
@@ -94,22 +94,22 @@ static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
 static inline void _gemm_pack_b_strip_f32(const float *b, float *dest,
                                           size_t kc, size_t nr_pack,
                                           intptr_t rsb) {
-  if (nr_pack == GEMM_F32_NR) {
+  if (nr_pack == GEMM_NEON_F32_NR) {
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb;
       __builtin_prefetch(src + 4 * rsb, 0, 3);
-      vst1q_f32(dest + p * GEMM_F32_NR, vld1q_f32(src));
-      vst1q_f32(dest + p * GEMM_F32_NR + 4, vld1q_f32(src + 4));
-      vst1q_f32(dest + p * GEMM_F32_NR + 8, vld1q_f32(src + 8));
+      vst1q_f32(dest + p * GEMM_NEON_F32_NR, vld1q_f32(src));
+      vst1q_f32(dest + p * GEMM_NEON_F32_NR + 4, vld1q_f32(src + 4));
+      vst1q_f32(dest + p * GEMM_NEON_F32_NR + 8, vld1q_f32(src + 8));
     }
   } else {
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb;
       size_t j = 0;
       for (; j < nr_pack; j++)
-        dest[p * GEMM_F32_NR + j] = src[j];
-      for (; j < GEMM_F32_NR; j++)
-        dest[p * GEMM_F32_NR + j] = 0.0f;
+        dest[p * GEMM_NEON_F32_NR + j] = src[j];
+      for (; j < GEMM_NEON_F32_NR; j++)
+        dest[p * GEMM_NEON_F32_NR + j] = 0.0f;
     }
   }
 }
@@ -119,7 +119,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
   if (csa == 1) {
     /* Fast path: row-major A — transpose 8 rows x 4 K-cols at a time */
     size_t ir = 0;
-    for (; ir + GEMM_F32_MR <= mc; ir += GEMM_F32_MR) {
+    for (; ir + GEMM_NEON_F32_MR <= mc; ir += GEMM_NEON_F32_MR) {
       float *dest = packed + ir * kc;
       const float *r0 = a + (ir + 0) * rsa;
       const float *r1 = a + (ir + 1) * rsa;
@@ -130,9 +130,9 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
       const float *r6 = a + (ir + 6) * rsa;
       const float *r7 = a + (ir + 7) * rsa;
       /* Prefetch next MR-panel's rows */
-      if (ir + 2 * GEMM_F32_MR <= mc) {
-        for (size_t i = 0; i < GEMM_F32_MR; i++)
-          __builtin_prefetch(a + (ir + GEMM_F32_MR + i) * rsa, 0, 3);
+      if (ir + 2 * GEMM_NEON_F32_MR <= mc) {
+        for (size_t i = 0; i < GEMM_NEON_F32_MR; i++)
+          __builtin_prefetch(a + (ir + GEMM_NEON_F32_MR + i) * rsa, 0, 3);
       }
       size_t p = 0;
       /* Process 4 K-columns at a time via 4x4 NEON transpose:
@@ -184,25 +184,25 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
             vcombine_f32(vget_high_f32(t45b), vget_high_f32(t67b));
         /* Store: each K-column p becomes packed row of 8 = [rows0-3, rows4-7]
          */
-        vst1q_f32(dest + (p + 0) * GEMM_F32_MR, col0_lo);
-        vst1q_f32(dest + (p + 0) * GEMM_F32_MR + 4, col0_hi);
-        vst1q_f32(dest + (p + 1) * GEMM_F32_MR, col1_lo);
-        vst1q_f32(dest + (p + 1) * GEMM_F32_MR + 4, col1_hi);
-        vst1q_f32(dest + (p + 2) * GEMM_F32_MR, col2_lo);
-        vst1q_f32(dest + (p + 2) * GEMM_F32_MR + 4, col2_hi);
-        vst1q_f32(dest + (p + 3) * GEMM_F32_MR, col3_lo);
-        vst1q_f32(dest + (p + 3) * GEMM_F32_MR + 4, col3_hi);
+        vst1q_f32(dest + (p + 0) * GEMM_NEON_F32_MR, col0_lo);
+        vst1q_f32(dest + (p + 0) * GEMM_NEON_F32_MR + 4, col0_hi);
+        vst1q_f32(dest + (p + 1) * GEMM_NEON_F32_MR, col1_lo);
+        vst1q_f32(dest + (p + 1) * GEMM_NEON_F32_MR + 4, col1_hi);
+        vst1q_f32(dest + (p + 2) * GEMM_NEON_F32_MR, col2_lo);
+        vst1q_f32(dest + (p + 2) * GEMM_NEON_F32_MR + 4, col2_hi);
+        vst1q_f32(dest + (p + 3) * GEMM_NEON_F32_MR, col3_lo);
+        vst1q_f32(dest + (p + 3) * GEMM_NEON_F32_MR + 4, col3_hi);
       }
       /* Scalar cleanup for remaining K columns */
       for (; p < kc; p++) {
-        dest[p * GEMM_F32_MR + 0] = r0[p];
-        dest[p * GEMM_F32_MR + 1] = r1[p];
-        dest[p * GEMM_F32_MR + 2] = r2[p];
-        dest[p * GEMM_F32_MR + 3] = r3[p];
-        dest[p * GEMM_F32_MR + 4] = r4[p];
-        dest[p * GEMM_F32_MR + 5] = r5[p];
-        dest[p * GEMM_F32_MR + 6] = r6[p];
-        dest[p * GEMM_F32_MR + 7] = r7[p];
+        dest[p * GEMM_NEON_F32_MR + 0] = r0[p];
+        dest[p * GEMM_NEON_F32_MR + 1] = r1[p];
+        dest[p * GEMM_NEON_F32_MR + 2] = r2[p];
+        dest[p * GEMM_NEON_F32_MR + 3] = r3[p];
+        dest[p * GEMM_NEON_F32_MR + 4] = r4[p];
+        dest[p * GEMM_NEON_F32_MR + 5] = r5[p];
+        dest[p * GEMM_NEON_F32_MR + 6] = r6[p];
+        dest[p * GEMM_NEON_F32_MR + 7] = r7[p];
       }
     }
     if (ir < mc) {
@@ -211,19 +211,19 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
       for (size_t p = 0; p < kc; p++) {
         size_t i = 0;
         for (; i < rem; i++)
-          dest[p * GEMM_F32_MR + i] = a[(ir + i) * rsa + p];
-        for (; i < GEMM_F32_MR; i++)
-          dest[p * GEMM_F32_MR + i] = 0.0f;
+          dest[p * GEMM_NEON_F32_MR + i] = a[(ir + i) * rsa + p];
+        for (; i < GEMM_NEON_F32_MR; i++)
+          dest[p * GEMM_NEON_F32_MR + i] = 0.0f;
       }
     }
   } else {
     /* Generic path: arbitrary stride */
     size_t ir = 0;
-    for (; ir + GEMM_F32_MR <= mc; ir += GEMM_F32_MR) {
+    for (; ir + GEMM_NEON_F32_MR <= mc; ir += GEMM_NEON_F32_MR) {
       float *dest = packed + ir * kc;
       for (size_t p = 0; p < kc; p++) {
-        for (size_t i = 0; i < GEMM_F32_MR; i++)
-          dest[p * GEMM_F32_MR + i] = a[(ir + i) * rsa + p * csa];
+        for (size_t i = 0; i < GEMM_NEON_F32_MR; i++)
+          dest[p * GEMM_NEON_F32_MR + i] = a[(ir + i) * rsa + p * csa];
       }
     }
     if (ir < mc) {
@@ -232,9 +232,9 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
       for (size_t p = 0; p < kc; p++) {
         size_t i = 0;
         for (; i < rem; i++)
-          dest[p * GEMM_F32_MR + i] = a[(ir + i) * rsa + p * csa];
-        for (; i < GEMM_F32_MR; i++)
-          dest[p * GEMM_F32_MR + i] = 0.0f;
+          dest[p * GEMM_NEON_F32_MR + i] = a[(ir + i) * rsa + p * csa];
+        for (; i < GEMM_NEON_F32_MR; i++)
+          dest[p * GEMM_NEON_F32_MR + i] = 0.0f;
       }
     }
   }
@@ -245,15 +245,15 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
 static inline void gemm_pack_b_f64(const double *b, double *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_F64_NR <= nc; jr += GEMM_F64_NR) {
+  for (; jr + GEMM_NEON_F64_NR <= nc; jr += GEMM_NEON_F64_NR) {
     double *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb + jr;
       __builtin_prefetch(src + 4 * rsb, 0, 3);
-      vst1q_f64(dest + p * GEMM_F64_NR, vld1q_f64(src));
-      vst1q_f64(dest + p * GEMM_F64_NR + 2, vld1q_f64(src + 2));
-      vst1q_f64(dest + p * GEMM_F64_NR + 4, vld1q_f64(src + 4));
-      vst1q_f64(dest + p * GEMM_F64_NR + 6, vld1q_f64(src + 6));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR, vld1q_f64(src));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR + 2, vld1q_f64(src + 2));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR + 4, vld1q_f64(src + 4));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR + 6, vld1q_f64(src + 6));
     }
   }
   if (jr < nc) {
@@ -264,17 +264,17 @@ static inline void gemm_pack_b_f64(const double *b, double *packed, size_t kc,
       size_t j = 0;
       /* SIMD fast path for common remainder sizes */
       if (rem >= 4) {
-        vst1q_f64(dest + p * GEMM_F64_NR, vld1q_f64(src));
-        vst1q_f64(dest + p * GEMM_F64_NR + 2, vld1q_f64(src + 2));
+        vst1q_f64(dest + p * GEMM_NEON_F64_NR, vld1q_f64(src));
+        vst1q_f64(dest + p * GEMM_NEON_F64_NR + 2, vld1q_f64(src + 2));
         j = 4;
       } else if (rem >= 2) {
-        vst1q_f64(dest + p * GEMM_F64_NR, vld1q_f64(src));
+        vst1q_f64(dest + p * GEMM_NEON_F64_NR, vld1q_f64(src));
         j = 2;
       }
       for (; j < rem; j++)
-        dest[p * GEMM_F64_NR + j] = src[j];
-      for (; j < GEMM_F64_NR; j++)
-        dest[p * GEMM_F64_NR + j] = 0.0;
+        dest[p * GEMM_NEON_F64_NR + j] = src[j];
+      for (; j < GEMM_NEON_F64_NR; j++)
+        dest[p * GEMM_NEON_F64_NR + j] = 0.0;
     }
   }
 }
@@ -282,23 +282,23 @@ static inline void gemm_pack_b_f64(const double *b, double *packed, size_t kc,
 static inline void _gemm_pack_b_strip_f64(const double *b, double *dest,
                                           size_t kc, size_t nr_pack,
                                           intptr_t rsb) {
-  if (nr_pack == GEMM_F64_NR) {
+  if (nr_pack == GEMM_NEON_F64_NR) {
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb;
       __builtin_prefetch(src + 4 * rsb, 0, 3);
-      vst1q_f64(dest + p * GEMM_F64_NR, vld1q_f64(src));
-      vst1q_f64(dest + p * GEMM_F64_NR + 2, vld1q_f64(src + 2));
-      vst1q_f64(dest + p * GEMM_F64_NR + 4, vld1q_f64(src + 4));
-      vst1q_f64(dest + p * GEMM_F64_NR + 6, vld1q_f64(src + 6));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR, vld1q_f64(src));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR + 2, vld1q_f64(src + 2));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR + 4, vld1q_f64(src + 4));
+      vst1q_f64(dest + p * GEMM_NEON_F64_NR + 6, vld1q_f64(src + 6));
     }
   } else {
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb;
       size_t j = 0;
       for (; j < nr_pack; j++)
-        dest[p * GEMM_F64_NR + j] = src[j];
-      for (; j < GEMM_F64_NR; j++)
-        dest[p * GEMM_F64_NR + j] = 0.0;
+        dest[p * GEMM_NEON_F64_NR + j] = src[j];
+      for (; j < GEMM_NEON_F64_NR; j++)
+        dest[p * GEMM_NEON_F64_NR + j] = 0.0;
     }
   }
 }
@@ -308,7 +308,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
   if (csa == 1) {
     /* Fast path: row-major A — transpose 2 K-cols at a time (2-lane vectors) */
     size_t ir = 0;
-    for (; ir + GEMM_F64_MR <= mc; ir += GEMM_F64_MR) {
+    for (; ir + GEMM_NEON_F64_MR <= mc; ir += GEMM_NEON_F64_MR) {
       double *dest = packed + ir * kc;
       const double *r0 = a + (ir + 0) * rsa;
       const double *r1 = a + (ir + 1) * rsa;
@@ -317,9 +317,9 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
       const double *r4 = a + (ir + 4) * rsa;
       const double *r5 = a + (ir + 5) * rsa;
       /* Prefetch next MR-panel's rows */
-      if (ir + 2 * GEMM_F64_MR <= mc) {
-        for (size_t i = 0; i < GEMM_F64_MR; i++)
-          __builtin_prefetch(a + (ir + GEMM_F64_MR + i) * rsa, 0, 3);
+      if (ir + 2 * GEMM_NEON_F64_MR <= mc) {
+        for (size_t i = 0; i < GEMM_NEON_F64_MR; i++)
+          __builtin_prefetch(a + (ir + GEMM_NEON_F64_MR + i) * rsa, 0, 3);
       }
       size_t p = 0;
       /* Process 2 K-columns at a time: transpose 2x2 blocks */
@@ -339,21 +339,21 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
         float64x2_t col_p_45 = vtrn1q_f64(row4, row5);
         float64x2_t col_p1_45 = vtrn2q_f64(row4, row5);
         /* Store 6 doubles per K-column */
-        vst1q_f64(dest + (p + 0) * GEMM_F64_MR + 0, col_p_01);
-        vst1q_f64(dest + (p + 0) * GEMM_F64_MR + 2, col_p_23);
-        vst1q_f64(dest + (p + 0) * GEMM_F64_MR + 4, col_p_45);
-        vst1q_f64(dest + (p + 1) * GEMM_F64_MR + 0, col_p1_01);
-        vst1q_f64(dest + (p + 1) * GEMM_F64_MR + 2, col_p1_23);
-        vst1q_f64(dest + (p + 1) * GEMM_F64_MR + 4, col_p1_45);
+        vst1q_f64(dest + (p + 0) * GEMM_NEON_F64_MR + 0, col_p_01);
+        vst1q_f64(dest + (p + 0) * GEMM_NEON_F64_MR + 2, col_p_23);
+        vst1q_f64(dest + (p + 0) * GEMM_NEON_F64_MR + 4, col_p_45);
+        vst1q_f64(dest + (p + 1) * GEMM_NEON_F64_MR + 0, col_p1_01);
+        vst1q_f64(dest + (p + 1) * GEMM_NEON_F64_MR + 2, col_p1_23);
+        vst1q_f64(dest + (p + 1) * GEMM_NEON_F64_MR + 4, col_p1_45);
       }
       /* Scalar cleanup for remaining K column */
       for (; p < kc; p++) {
-        dest[p * GEMM_F64_MR + 0] = r0[p];
-        dest[p * GEMM_F64_MR + 1] = r1[p];
-        dest[p * GEMM_F64_MR + 2] = r2[p];
-        dest[p * GEMM_F64_MR + 3] = r3[p];
-        dest[p * GEMM_F64_MR + 4] = r4[p];
-        dest[p * GEMM_F64_MR + 5] = r5[p];
+        dest[p * GEMM_NEON_F64_MR + 0] = r0[p];
+        dest[p * GEMM_NEON_F64_MR + 1] = r1[p];
+        dest[p * GEMM_NEON_F64_MR + 2] = r2[p];
+        dest[p * GEMM_NEON_F64_MR + 3] = r3[p];
+        dest[p * GEMM_NEON_F64_MR + 4] = r4[p];
+        dest[p * GEMM_NEON_F64_MR + 5] = r5[p];
       }
     }
     if (ir < mc) {
@@ -362,19 +362,19 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
       for (size_t p = 0; p < kc; p++) {
         size_t i = 0;
         for (; i < rem; i++)
-          dest[p * GEMM_F64_MR + i] = a[(ir + i) * rsa + p];
-        for (; i < GEMM_F64_MR; i++)
-          dest[p * GEMM_F64_MR + i] = 0.0;
+          dest[p * GEMM_NEON_F64_MR + i] = a[(ir + i) * rsa + p];
+        for (; i < GEMM_NEON_F64_MR; i++)
+          dest[p * GEMM_NEON_F64_MR + i] = 0.0;
       }
     }
   } else {
     /* Generic path: arbitrary stride */
     size_t ir = 0;
-    for (; ir + GEMM_F64_MR <= mc; ir += GEMM_F64_MR) {
+    for (; ir + GEMM_NEON_F64_MR <= mc; ir += GEMM_NEON_F64_MR) {
       double *dest = packed + ir * kc;
       for (size_t p = 0; p < kc; p++) {
-        for (size_t i = 0; i < GEMM_F64_MR; i++)
-          dest[p * GEMM_F64_MR + i] = a[(ir + i) * rsa + p * csa];
+        for (size_t i = 0; i < GEMM_NEON_F64_MR; i++)
+          dest[p * GEMM_NEON_F64_MR + i] = a[(ir + i) * rsa + p * csa];
       }
     }
     if (ir < mc) {
@@ -383,9 +383,9 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
       for (size_t p = 0; p < kc; p++) {
         size_t i = 0;
         for (; i < rem; i++)
-          dest[p * GEMM_F64_MR + i] = a[(ir + i) * rsa + p * csa];
-        for (; i < GEMM_F64_MR; i++)
-          dest[p * GEMM_F64_MR + i] = 0.0;
+          dest[p * GEMM_NEON_F64_MR + i] = a[(ir + i) * rsa + p * csa];
+        for (; i < GEMM_NEON_F64_MR; i++)
+          dest[p * GEMM_NEON_F64_MR + i] = 0.0;
       }
     }
   }
@@ -611,43 +611,43 @@ static inline void gemm_f32_neon(const float *a, const float *b, float *out,
                                  size_t m_dim, size_t k_dim, size_t n_dim,
                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
                                  intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_F32_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_NEON_F32_NC, n_dim);
   float *packed_b = (float *)numc_malloc(
-      16, GEMM_F32_KC * (nc_max + GEMM_F32_NR) * sizeof(float));
+      16, GEMM_NEON_F32_KC * (nc_max + GEMM_NEON_F32_NR) * sizeof(float));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_F32_NC) {
-    size_t nc = GEMM_MIN(GEMM_F32_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_F32_NR - 1) / GEMM_F32_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_NEON_F32_NC) {
+    size_t nc = GEMM_MIN(GEMM_NEON_F32_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_NEON_F32_NR - 1) / GEMM_NEON_F32_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_NEON_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(16) float packed_a[GEMM_F32_MC * GEMM_F32_KC];
+      alignas(16) float packed_a[GEMM_NEON_F32_MC * GEMM_NEON_F32_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F32_KC) {
-        size_t kc = GEMM_MIN(GEMM_F32_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_F32_KC) {
+        size_t kc = GEMM_MIN(GEMM_NEON_F32_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_F32_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_F32_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_NEON_F32_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_NEON_F32_NR, nc - jj);
           _gemm_pack_b_strip_f32(b + pc * rsb + jc + jj, packed_b + jj * kc, kc,
                                  nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_F32_MC - 1) / GEMM_F32_MC;
+        size_t n_ic = (m_dim + GEMM_NEON_F32_MC - 1) / GEMM_NEON_F32_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F32_MC;
-          size_t jr = (task % n_jr) * GEMM_F32_NR;
-          size_t mc = GEMM_MIN(GEMM_F32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F32_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_NEON_F32_MC;
+          size_t jr = (task % n_jr) * GEMM_NEON_F32_NR;
+          size_t mc = GEMM_MIN(GEMM_NEON_F32_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_NEON_F32_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_f32(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
@@ -655,26 +655,27 @@ static inline void gemm_f32_neon(const float *a, const float *b, float *out,
             last_ic = ic;
           }
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_F32_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_F32_MR, mc - ir);
-            if (mr_cur == GEMM_F32_MR && nr_cur == GEMM_F32_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_NEON_F32_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_NEON_F32_MR, mc - ir);
+            if (mr_cur == GEMM_NEON_F32_MR && nr_cur == GEMM_NEON_F32_NR) {
               gemm_ukernel_f32_8x12(packed_a + ir * kc, packed_b + jr * kc,
                                     out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                    GEMM_F32_MR, GEMM_F32_NR, rso, first);
+                                    GEMM_NEON_F32_MR, GEMM_NEON_F32_NR, rso,
+                                    first);
             } else {
-              NUMC_ALIGNAS(16) float tmp[GEMM_F32_MR * GEMM_F32_NR];
+              alignas(16) float tmp[GEMM_NEON_F32_MR * GEMM_NEON_F32_NR];
               gemm_ukernel_f32_8x12(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_F32_MR, GEMM_F32_NR,
-                                    GEMM_F32_NR, 1);
+                                    kc, 1, GEMM_NEON_F32_MR, GEMM_NEON_F32_NR,
+                                    GEMM_NEON_F32_NR, 1);
               float *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F32_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_NEON_F32_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F32_NR + jj];
+                    dst[ii * rso + jj] += tmp[ii * GEMM_NEON_F32_NR + jj];
               }
             }
           }
@@ -683,47 +684,48 @@ static inline void gemm_f32_neon(const float *a, const float *b, float *out,
     }
 #else
     {
-      NUMC_ALIGNAS(16) float packed_a[GEMM_F32_MC * GEMM_F32_KC];
+      alignas(16) float packed_a[GEMM_NEON_F32_MC * GEMM_NEON_F32_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F32_KC) {
-        size_t kc = GEMM_MIN(GEMM_F32_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_F32_KC) {
+        size_t kc = GEMM_MIN(GEMM_NEON_F32_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_f32(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_F32_MC - 1) / GEMM_F32_MC;
+        size_t n_ic = (m_dim + GEMM_NEON_F32_MC - 1) / GEMM_NEON_F32_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F32_MC;
-          size_t jr = (task % n_jr) * GEMM_F32_NR;
-          size_t mc = GEMM_MIN(GEMM_F32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F32_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_NEON_F32_MC;
+          size_t jr = (task % n_jr) * GEMM_NEON_F32_NR;
+          size_t mc = GEMM_MIN(GEMM_NEON_F32_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_NEON_F32_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_f32(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
                             csa);
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_F32_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_F32_MR, mc - ir);
-            if (mr_cur == GEMM_F32_MR && nr_cur == GEMM_F32_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_NEON_F32_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_NEON_F32_MR, mc - ir);
+            if (mr_cur == GEMM_NEON_F32_MR && nr_cur == GEMM_NEON_F32_NR) {
               gemm_ukernel_f32_8x12(packed_a + ir * kc, packed_b + jr * kc,
                                     out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                    GEMM_F32_MR, GEMM_F32_NR, rso, first);
+                                    GEMM_NEON_F32_MR, GEMM_NEON_F32_NR, rso,
+                                    first);
             } else {
-              NUMC_ALIGNAS(16) float tmp[GEMM_F32_MR * GEMM_F32_NR];
+              alignas(16) float tmp[GEMM_NEON_F32_MR * GEMM_NEON_F32_NR];
               gemm_ukernel_f32_8x12(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_F32_MR, GEMM_F32_NR,
-                                    GEMM_F32_NR, 1);
+                                    kc, 1, GEMM_NEON_F32_MR, GEMM_NEON_F32_NR,
+                                    GEMM_NEON_F32_NR, 1);
               float *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F32_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_NEON_F32_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F32_NR + jj];
+                    dst[ii * rso + jj] += tmp[ii * GEMM_NEON_F32_NR + jj];
               }
             }
           }
@@ -952,43 +954,43 @@ static inline void gemm_f64_neon(const double *a, const double *b, double *out,
                                  size_t m_dim, size_t k_dim, size_t n_dim,
                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
                                  intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_F64_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_NEON_F64_NC, n_dim);
   double *packed_b = (double *)numc_malloc(
-      16, GEMM_F64_KC * (nc_max + GEMM_F64_NR) * sizeof(double));
+      16, GEMM_NEON_F64_KC * (nc_max + GEMM_NEON_F64_NR) * sizeof(double));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_F64_NC) {
-    size_t nc = GEMM_MIN(GEMM_F64_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_F64_NR - 1) / GEMM_F64_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_NEON_F64_NC) {
+    size_t nc = GEMM_MIN(GEMM_NEON_F64_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_NEON_F64_NR - 1) / GEMM_NEON_F64_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_NEON_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(16) double packed_a[GEMM_F64_MC * GEMM_F64_KC];
+      alignas(16) double packed_a[GEMM_NEON_F64_MC * GEMM_NEON_F64_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F64_KC) {
-        size_t kc = GEMM_MIN(GEMM_F64_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_F64_KC) {
+        size_t kc = GEMM_MIN(GEMM_NEON_F64_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_F64_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_F64_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_NEON_F64_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_NEON_F64_NR, nc - jj);
           _gemm_pack_b_strip_f64(b + pc * rsb + jc + jj, packed_b + jj * kc, kc,
                                  nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_F64_MC - 1) / GEMM_F64_MC;
+        size_t n_ic = (m_dim + GEMM_NEON_F64_MC - 1) / GEMM_NEON_F64_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F64_MC;
-          size_t jr = (task % n_jr) * GEMM_F64_NR;
-          size_t mc = GEMM_MIN(GEMM_F64_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F64_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_NEON_F64_MC;
+          size_t jr = (task % n_jr) * GEMM_NEON_F64_NR;
+          size_t mc = GEMM_MIN(GEMM_NEON_F64_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_NEON_F64_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_f64(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
@@ -996,26 +998,27 @@ static inline void gemm_f64_neon(const double *a, const double *b, double *out,
             last_ic = ic;
           }
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_F64_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_F64_MR, mc - ir);
-            if (mr_cur == GEMM_F64_MR && nr_cur == GEMM_F64_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_NEON_F64_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_NEON_F64_MR, mc - ir);
+            if (mr_cur == GEMM_NEON_F64_MR && nr_cur == GEMM_NEON_F64_NR) {
               gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc,
                                    out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                   GEMM_F64_MR, GEMM_F64_NR, rso, first);
+                                   GEMM_NEON_F64_MR, GEMM_NEON_F64_NR, rso,
+                                   first);
             } else {
-              NUMC_ALIGNAS(16) double tmp[GEMM_F64_MR * GEMM_F64_NR];
+              alignas(16) double tmp[GEMM_NEON_F64_MR * GEMM_NEON_F64_NR];
               gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, 1, GEMM_F64_MR, GEMM_F64_NR, GEMM_F64_NR,
-                                   1);
+                                   kc, 1, GEMM_NEON_F64_MR, GEMM_NEON_F64_NR,
+                                   GEMM_NEON_F64_NR, 1);
               double *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F64_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_NEON_F64_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F64_NR + jj];
+                    dst[ii * rso + jj] += tmp[ii * GEMM_NEON_F64_NR + jj];
               }
             }
           }
@@ -1024,47 +1027,48 @@ static inline void gemm_f64_neon(const double *a, const double *b, double *out,
     }
 #else
     {
-      NUMC_ALIGNAS(16) double packed_a[GEMM_F64_MC * GEMM_F64_KC];
+      alignas(16) double packed_a[GEMM_NEON_F64_MC * GEMM_NEON_F64_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F64_KC) {
-        size_t kc = GEMM_MIN(GEMM_F64_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_F64_KC) {
+        size_t kc = GEMM_MIN(GEMM_NEON_F64_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_f64(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_F64_MC - 1) / GEMM_F64_MC;
+        size_t n_ic = (m_dim + GEMM_NEON_F64_MC - 1) / GEMM_NEON_F64_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F64_MC;
-          size_t jr = (task % n_jr) * GEMM_F64_NR;
-          size_t mc = GEMM_MIN(GEMM_F64_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F64_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_NEON_F64_MC;
+          size_t jr = (task % n_jr) * GEMM_NEON_F64_NR;
+          size_t mc = GEMM_MIN(GEMM_NEON_F64_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_NEON_F64_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_f64(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
                             csa);
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_F64_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_F64_MR, mc - ir);
-            if (mr_cur == GEMM_F64_MR && nr_cur == GEMM_F64_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_NEON_F64_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_NEON_F64_MR, mc - ir);
+            if (mr_cur == GEMM_NEON_F64_MR && nr_cur == GEMM_NEON_F64_NR) {
               gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc,
                                    out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                   GEMM_F64_MR, GEMM_F64_NR, rso, first);
+                                   GEMM_NEON_F64_MR, GEMM_NEON_F64_NR, rso,
+                                   first);
             } else {
-              NUMC_ALIGNAS(16) double tmp[GEMM_F64_MR * GEMM_F64_NR];
+              alignas(16) double tmp[GEMM_NEON_F64_MR * GEMM_NEON_F64_NR];
               gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, 1, GEMM_F64_MR, GEMM_F64_NR, GEMM_F64_NR,
-                                   1);
+                                   kc, 1, GEMM_NEON_F64_MR, GEMM_NEON_F64_NR,
+                                   GEMM_NEON_F64_NR, 1);
               double *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F64_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_NEON_F64_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F64_NR + jj];
+                    dst[ii * rso + jj] += tmp[ii * GEMM_NEON_F64_NR + jj];
               }
             }
           }
@@ -1160,25 +1164,25 @@ static inline void gemm_i32_neon(const int32_t *a, const int32_t *b,
   for (size_t i = 0; i < m_dim; i++)
     memset(out + i * rso, 0, n_dim * sizeof(int32_t));
 
-  for (size_t pc = 0; pc < k_dim; pc += GEMM_I32_KC) {
-    size_t kc = GEMM_MIN(GEMM_I32_KC, k_dim - pc);
+  for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_I32_KC) {
+    size_t kc = GEMM_MIN(GEMM_NEON_I32_KC, k_dim - pc);
 #ifdef _OPENMP
 #pragma omp parallel for schedule( \
-        static) if (m_dim * n_dim * sizeof(int32_t) > GEMM_OMP_THRESHOLD)
+        static) if (m_dim * n_dim * sizeof(int32_t) > GEMM_NEON_OMP_THRESHOLD)
 #endif
-    for (size_t ic = 0; ic < m_dim; ic += GEMM_I32_MC) {
-      size_t mc = GEMM_MIN(GEMM_I32_MC, m_dim - ic);
+    for (size_t ic = 0; ic < m_dim; ic += GEMM_NEON_I32_MC) {
+      size_t mc = GEMM_MIN(GEMM_NEON_I32_MC, m_dim - ic);
       size_t jr = 0;
-      for (; jr + GEMM_I32_NR <= n_dim; jr += GEMM_I32_NR) {
+      for (; jr + GEMM_NEON_I32_NR <= n_dim; jr += GEMM_NEON_I32_NR) {
         size_t ir = 0;
-        for (; ir + GEMM_I32_MR <= mc; ir += GEMM_I32_MR)
+        for (; ir + GEMM_NEON_I32_MR <= mc; ir += GEMM_NEON_I32_MR)
           gemm_ukernel_i32_6x8(a + (ic + ir) * rsa + pc * csa,
                                b + pc * rsb + jr, out + (ic + ir) * rso + jr,
                                kc, rsa, csa, rsb, rso);
         if (ir < mc)
           gemm_edge_i32_neon(a + (ic + ir) * rsa + pc * csa, b + pc * rsb + jr,
-                             out + (ic + ir) * rso + jr, mc - ir, GEMM_I32_NR,
-                             kc, rsa, csa, rsb, rso);
+                             out + (ic + ir) * rso + jr, mc - ir,
+                             GEMM_NEON_I32_NR, kc, rsa, csa, rsb, rso);
       }
       if (jr < n_dim)
         gemm_edge_i32_neon(a + ic * rsa + pc * csa, b + pc * rsb + jr,
@@ -1279,25 +1283,25 @@ static inline void gemm_i16_neon(const int16_t *a, const int16_t *b,
   for (size_t i = 0; i < m_dim; i++)
     memset(out + i * rso, 0, n_dim * sizeof(int16_t));
 
-  for (size_t pc = 0; pc < k_dim; pc += GEMM_I16_KC) {
-    size_t kc = GEMM_MIN(GEMM_I16_KC, k_dim - pc);
+  for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_I16_KC) {
+    size_t kc = GEMM_MIN(GEMM_NEON_I16_KC, k_dim - pc);
 #ifdef _OPENMP
 #pragma omp parallel for schedule( \
-        static) if (m_dim * n_dim * sizeof(int16_t) > GEMM_OMP_THRESHOLD)
+        static) if (m_dim * n_dim * sizeof(int16_t) > GEMM_NEON_OMP_THRESHOLD)
 #endif
-    for (size_t ic = 0; ic < m_dim; ic += GEMM_I16_MC) {
-      size_t mc = GEMM_MIN(GEMM_I16_MC, m_dim - ic);
+    for (size_t ic = 0; ic < m_dim; ic += GEMM_NEON_I16_MC) {
+      size_t mc = GEMM_MIN(GEMM_NEON_I16_MC, m_dim - ic);
       size_t jr = 0;
-      for (; jr + GEMM_I16_NR <= n_dim; jr += GEMM_I16_NR) {
+      for (; jr + GEMM_NEON_I16_NR <= n_dim; jr += GEMM_NEON_I16_NR) {
         size_t ir = 0;
-        for (; ir + GEMM_I16_MR <= mc; ir += GEMM_I16_MR)
+        for (; ir + GEMM_NEON_I16_MR <= mc; ir += GEMM_NEON_I16_MR)
           gemm_ukernel_i16_6x16(a + (ic + ir) * rsa + pc * csa,
                                 b + pc * rsb + jr, out + (ic + ir) * rso + jr,
                                 kc, rsa, csa, rsb, rso);
         if (ir < mc)
           gemm_edge_i16_neon(a + (ic + ir) * rsa + pc * csa, b + pc * rsb + jr,
-                             out + (ic + ir) * rso + jr, mc - ir, GEMM_I16_NR,
-                             kc, rsa, csa, rsb, rso);
+                             out + (ic + ir) * rso + jr, mc - ir,
+                             GEMM_NEON_I16_NR, kc, rsa, csa, rsb, rso);
       }
       if (jr < n_dim)
         gemm_edge_i16_neon(a + ic * rsa + pc * csa, b + pc * rsb + jr,
@@ -1394,25 +1398,25 @@ static inline void gemm_i64_neon(const int64_t *a, const int64_t *b,
   for (size_t i = 0; i < m_dim; i++)
     memset(out + i * rso, 0, n_dim * sizeof(int64_t));
 
-  for (size_t pc = 0; pc < k_dim; pc += GEMM_I64_KC) {
-    size_t kc = GEMM_MIN(GEMM_I64_KC, k_dim - pc);
+  for (size_t pc = 0; pc < k_dim; pc += GEMM_NEON_I64_KC) {
+    size_t kc = GEMM_MIN(GEMM_NEON_I64_KC, k_dim - pc);
 #ifdef _OPENMP
 #pragma omp parallel for schedule( \
-        static) if (m_dim * n_dim * sizeof(int64_t) > GEMM_OMP_THRESHOLD)
+        static) if (m_dim * n_dim * sizeof(int64_t) > GEMM_NEON_OMP_THRESHOLD)
 #endif
-    for (size_t ic = 0; ic < m_dim; ic += GEMM_I64_MC) {
-      size_t mc = GEMM_MIN(GEMM_I64_MC, m_dim - ic);
+    for (size_t ic = 0; ic < m_dim; ic += GEMM_NEON_I64_MC) {
+      size_t mc = GEMM_MIN(GEMM_NEON_I64_MC, m_dim - ic);
       size_t jr = 0;
-      for (; jr + GEMM_I64_NR <= n_dim; jr += GEMM_I64_NR) {
+      for (; jr + GEMM_NEON_I64_NR <= n_dim; jr += GEMM_NEON_I64_NR) {
         size_t ir = 0;
-        for (; ir + GEMM_I64_MR <= mc; ir += GEMM_I64_MR)
+        for (; ir + GEMM_NEON_I64_MR <= mc; ir += GEMM_NEON_I64_MR)
           gemm_ukernel_i64_6x4(a + (ic + ir) * rsa + pc * csa,
                                b + pc * rsb + jr, out + (ic + ir) * rso + jr,
                                kc, rsa, csa, rsb, rso);
         if (ir < mc)
           gemm_edge_i64_neon(a + (ic + ir) * rsa + pc * csa, b + pc * rsb + jr,
-                             out + (ic + ir) * rso + jr, mc - ir, GEMM_I64_NR,
-                             kc, rsa, csa, rsb, rso);
+                             out + (ic + ir) * rso + jr, mc - ir,
+                             GEMM_NEON_I64_NR, kc, rsa, csa, rsb, rso);
       }
       if (jr < n_dim)
         gemm_edge_i64_neon(a + ic * rsa + pc * csa, b + pc * rsb + jr,
@@ -1512,20 +1516,20 @@ static inline void gemm_i8_neon(const int8_t *a, const int8_t *b, int8_t *out,
                                 intptr_t rso) {
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static) if (m_dim * n_dim > \
-                                                  GEMM_OMP_THRESHOLD)
+                                                  GEMM_NEON_OMP_THRESHOLD)
 #endif
-  for (size_t ic = 0; ic < m_dim; ic += GEMM_I8_MC) {
-    size_t mc = GEMM_MIN(GEMM_I8_MC, m_dim - ic);
+  for (size_t ic = 0; ic < m_dim; ic += GEMM_NEON_I8_MC) {
+    size_t mc = GEMM_MIN(GEMM_NEON_I8_MC, m_dim - ic);
     size_t jr = 0;
-    for (; jr + GEMM_I8_NR <= n_dim; jr += GEMM_I8_NR) {
+    for (; jr + GEMM_NEON_I8_NR <= n_dim; jr += GEMM_NEON_I8_NR) {
       size_t ir = 0;
-      for (; ir + GEMM_I8_MR <= mc; ir += GEMM_I8_MR)
+      for (; ir + GEMM_NEON_I8_MR <= mc; ir += GEMM_NEON_I8_MR)
         gemm_ukernel_i8_6x8(a + (ic + ir) * rsa, b + jr,
                             out + (ic + ir) * rso + jr, k_dim, rsa, csa, rsb,
                             rso);
       if (ir < mc)
         gemm_edge_i8_neon(a + (ic + ir) * rsa, b + jr,
-                          out + (ic + ir) * rso + jr, mc - ir, GEMM_I8_NR,
+                          out + (ic + ir) * rso + jr, mc - ir, GEMM_NEON_I8_NR,
                           k_dim, rsa, csa, rsb, rso);
     }
     if (jr < n_dim)
@@ -1609,20 +1613,20 @@ static inline void gemm_u8_neon(const uint8_t *a, const uint8_t *b,
                                 intptr_t rsb, intptr_t rso) {
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static) if (m_dim * n_dim > \
-                                                  GEMM_OMP_THRESHOLD)
+                                                  GEMM_NEON_OMP_THRESHOLD)
 #endif
-  for (size_t ic = 0; ic < m_dim; ic += GEMM_I8_MC) {
-    size_t mc = GEMM_MIN(GEMM_I8_MC, m_dim - ic);
+  for (size_t ic = 0; ic < m_dim; ic += GEMM_NEON_I8_MC) {
+    size_t mc = GEMM_MIN(GEMM_NEON_I8_MC, m_dim - ic);
     size_t jr = 0;
-    for (; jr + GEMM_I8_NR <= n_dim; jr += GEMM_I8_NR) {
+    for (; jr + GEMM_NEON_I8_NR <= n_dim; jr += GEMM_NEON_I8_NR) {
       size_t ir = 0;
-      for (; ir + GEMM_I8_MR <= mc; ir += GEMM_I8_MR)
+      for (; ir + GEMM_NEON_I8_MR <= mc; ir += GEMM_NEON_I8_MR)
         gemm_ukernel_u8_6x8(a + (ic + ir) * rsa, b + jr,
                             out + (ic + ir) * rso + jr, k_dim, rsa, csa, rsb,
                             rso);
       if (ir < mc)
         gemm_edge_u8_neon(a + (ic + ir) * rsa, b + jr,
-                          out + (ic + ir) * rso + jr, mc - ir, GEMM_I8_NR,
+                          out + (ic + ir) * rso + jr, mc - ir, GEMM_NEON_I8_NR,
                           k_dim, rsa, csa, rsb, rso);
     }
     if (jr < n_dim)

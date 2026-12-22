@@ -76,7 +76,7 @@ typedef void (*NumcRowReduceKernel)(const char *restrict base,
 /* Scalar fallback — used on platforms without SIMD min/max intrinsics,
  * and always used for float32/float64. */
 #define STAMP_MAX_FUSED(TE, CT)                                          \
-  __attribute__((unused)) static void _max_fused_##TE(                   \
+  [[maybe_unused]] static void _max_fused_##TE(                          \
       const char *restrict base, intptr_t row_stride, size_t nrows,      \
       char *restrict dst, size_t ncols) {                                \
     CT *restrict d = (CT *)dst;                                          \

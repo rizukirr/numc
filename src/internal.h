@@ -12,19 +12,16 @@
 #include <numc/dtype.h>
 #include <numc/error.h>
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 /* --- Constants --- */
 
-/* Portable alignment specifier — C23 alignas is a keyword */
-#define NUMC_ALIGNAS(N) alignas(N)
-
-#define NUMC_MAX_DIMENSIONS  64
-#define NUMC_MAX_INLINE_DIMS 8
-#define NUMC_MAX_MEMORY      8388608 // 8MB
-#define NUMC_SIMD_ALIGN      32
+constexpr int NUMC_DTYPE_COUNT = NUMC_DTYPE_FLOAT64 + 1;
+constexpr int NUMC_MAX_DIMENSIONS = 64;
+constexpr int NUMC_MAX_INLINE_DIMS = 8;
+constexpr int NUMC_MAX_MEMORY = 8388608; // 8MB
+constexpr int NUMC_SIMD_ALIGN = 32;
 
 /* --- Opaque struct definitions (private) --- */
 
@@ -78,14 +75,15 @@ void numc_free(void *ptr);
 #define NUMC_UNROLL(n)
 #endif
 
-#define NUMC_OMP_BYTE_THRESHOLD \
-  (1 << 20) // 1 MB total (used by elemwise/random)
-#define NUMC_OMP_BYTES_PER_THREAD (1 << 19) // 512 KB minimum work per thread
+constexpr int NUMC_OMP_BYTE_THRESHOLD =
+    1 << 20; // 1 MB total (used by elemwise/random)
+constexpr int NUMC_OMP_BYTES_PER_THREAD =
+    1 << 19; // 512 KB minimum work per thread
 
 /* Reduction-specific thresholds: lower because reductions are
  * memory-bandwidth-bound — threading helps at smaller sizes. */
-#define NUMC_OMP_REDUCE_BYTE_THRESHOLD   (1 << 18) // 256 KB
-#define NUMC_OMP_REDUCE_BYTES_PER_THREAD (1 << 18) // 256 KB per thread
+constexpr int NUMC_OMP_REDUCE_BYTE_THRESHOLD = 1 << 18;   // 256 KB
+constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18; // 256 KB per thread
 
 #if defined(__clang__)
 #define NUMC_LOOP_SIMD \
@@ -135,36 +133,6 @@ void numc_free(void *ptr);
       NUMC_LOOP_NOSIMD                                                      \
       loop                                                                  \
     }                                                                       \
-  } while (0)
-
-#define NUMC_OMP_REDUCE_FOR(n, elem_size, omp_op, acc, loop)         \
-  do {                                                               \
-    size_t _total_bytes = (n) * (elem_size);                         \
-    int _nthreads = (int)(_total_bytes / NUMC_OMP_BYTES_PER_THREAD); \
-    NUMC_OMP_CAP_THREADS(_nthreads);                                 \
-    if (_nthreads >= 2) {                                            \
-      NUMC_PRAGMA(omp parallel for reduction(omp_op : acc)                     \
-                      schedule(static) num_threads(_nthreads))       \
-      loop                                                           \
-    } else {                                                         \
-      NUMC_LOOP_SIMD                                                 \
-      loop                                                           \
-    }                                                                \
-  } while (0)
-
-#define NUMC_OMP_REDUCE_FOR_NOSIMD(n, elem_size, omp_op, acc, loop)  \
-  do {                                                               \
-    size_t _total_bytes = (n) * (elem_size);                         \
-    int _nthreads = (int)(_total_bytes / NUMC_OMP_BYTES_PER_THREAD); \
-    NUMC_OMP_CAP_THREADS(_nthreads);                                 \
-    if (_nthreads >= 2) {                                            \
-      NUMC_PRAGMA(omp parallel for reduction(omp_op : acc)                     \
-                      schedule(static) num_threads(_nthreads))       \
-      loop                                                           \
-    } else {                                                         \
-      NUMC_LOOP_NOSIMD                                               \
-      loop                                                           \
-    }                                                                \
   } while (0)
 
 /* Reduction-specific OMP macros using lower thresholds. */

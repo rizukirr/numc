@@ -659,11 +659,6 @@ FAST_CMP_32_AVX2(i32, int32_t, _CMPEQ_I32, _CMPGT_I32, _loadi32, (a[i] == b[i]),
 static inline __m256i _loadu32(const uint32_t *p) {
   return _mm256_loadu_si256((const __m256i *)p);
 }
-static inline __m256i _cmpeq_u32(const uint32_t *a, const uint32_t *b) {
-  return _mm256_cmpeq_epi32(_mm256_loadu_si256((const __m256i *)a),
-                            _mm256_loadu_si256((const __m256i *)b));
-}
-
 static inline void _fast_eq_u32_avx2(const void *restrict ap,
                                      const void *restrict bp, void *restrict op,
                                      size_t n) {

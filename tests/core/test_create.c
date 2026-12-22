@@ -85,6 +85,37 @@ static int test_array_create_all_dtypes(void) {
   return 0;
 }
 
+static int test_array_create_shape_macro(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  size_t n = 2;
+  NumcArray *arr =
+      numc_array_create(ctx, NUMC_SHAPE(n, 3, 4), NUMC_DTYPE_INT32, nullptr);
+  ASSERT_MSG(arr != nullptr, "array should not be NULL");
+  ASSERT_MSG(numc_array_ndim(arr) == 3, "rank should be counted");
+  ASSERT_MSG(numc_array_size(arr) == 24, "size should be 24");
+  ASSERT_MSG(numc_array_reshape(arr, NUMC_SHAPE(6, 4)) == 0,
+             "reshape should accept NUMC_SHAPE");
+  ASSERT_MSG(numc_array_ndim(arr) == 2, "rank should be 2 after reshape");
+  numc_ctx_free(ctx);
+  return 0;
+}
+
+static int test_array_create_overflow(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  ASSERT_MSG(numc_array_create(ctx, NUMC_SHAPE(SIZE_MAX / 2, 3),
+                               NUMC_DTYPE_INT8, nullptr) == nullptr,
+             "element count overflow should be rejected");
+  ASSERT_MSG(numc_array_create(ctx, NUMC_SHAPE(SIZE_MAX / 2),
+                               NUMC_DTYPE_FLOAT64, nullptr) == nullptr,
+             "byte size overflow should be rejected");
+  NumcArray *arr =
+      numc_array_create(ctx, NUMC_SHAPE(2, 3), NUMC_DTYPE_FLOAT32, nullptr);
+  ASSERT_MSG(numc_array_reshape(arr, NUMC_SHAPE(SIZE_MAX, 2)) != 0,
+             "reshape overflow should be rejected");
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== core/test_create ===\n\n");
@@ -97,6 +128,8 @@ int main(void) {
   RUN_TEST(test_array_create_null_shape);
   RUN_TEST(test_array_create_zero_dim);
   RUN_TEST(test_array_create_all_dtypes);
+  RUN_TEST(test_array_create_shape_macro);
+  RUN_TEST(test_array_create_overflow);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

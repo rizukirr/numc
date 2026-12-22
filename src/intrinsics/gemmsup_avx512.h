@@ -9,13 +9,13 @@
 #define GEMMSUP512_MIN(a, b) ((a) < (b) ? (a) : (b))
 
 /* OMP gate for gemmsup: parallelize from ~128^3 and up. */
-#define GEMMSUP512_OMP_THRESHOLD (1ULL << 20)
+constexpr unsigned long long GEMMSUP_AVX512_OMP_THRESHOLD = 1ULL << 20;
 
 /* Threshold: M*K*N below which we use unpacked kernels.
  * Packing overhead dominates for matrices <= ~128x128.
  * AVX-512 packed GEMM has higher packing cost (larger MR/NR),
  * so the crossover may be slightly higher than AVX2. */
-#define GEMMSUP512_FLOPS_THRESHOLD (128UL * 128UL * 128UL)
+constexpr unsigned long GEMMSUP_AVX512_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
 
 /* =================================================================
    Float32 unpacked 12x32 micro-kernel (AVX-512)
@@ -166,8 +166,8 @@ static inline void gemmsup_f32_avx512(const float *a, const float *b,
                                       intptr_t rso) {
   const size_t MR = 12, NR = 32;
   size_t n_ir = (M + MR - 1) / MR;
-#pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP512_OMP_THRESHOLD)
+#pragma omp parallel for schedule( \
+        static) if ((uint64_t)M * K * N > GEMMSUP_AVX512_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP512_MIN(MR, M - i);
@@ -342,8 +342,8 @@ static inline void gemmsup_f64_avx512(const double *a, const double *b,
                                       intptr_t rso) {
   const size_t MR = 14, NR = 16;
   size_t n_ir = (M + MR - 1) / MR;
-#pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP512_OMP_THRESHOLD)
+#pragma omp parallel for schedule( \
+        static) if ((uint64_t)M * K * N > GEMMSUP_AVX512_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP512_MIN(MR, M - i);

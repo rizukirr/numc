@@ -10,14 +10,10 @@
 #define GEMMSUP_MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 
-#ifndef GEMMSUP_FLOPS_THRESHOLD
-#define GEMMSUP_FLOPS_THRESHOLD (128UL * 128UL * 128UL)
-#endif
+constexpr unsigned long GEMMSUP_RVV_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
 
 /* OMP gate for gemmsup: parallelize from ~128^3 and up. */
-#ifndef GEMMSUP_OMP_THRESHOLD
-#define GEMMSUP_OMP_THRESHOLD (1ULL << 20)
-#endif
+constexpr unsigned long long GEMMSUP_RVV_OMP_THRESHOLD = 1ULL << 20;
 
 /* =================================================================
    Float32 unpacked scalable micro-kernel (RVV)
@@ -112,7 +108,7 @@ static inline void gemmsup_f32_rvv(const float *a, const float *b, float *out,
   size_t NR = __riscv_vsetvlmax_e32m2();
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_RVV_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -220,7 +216,7 @@ static inline void gemmsup_f64_rvv(const double *a, const double *b,
   size_t NR = __riscv_vsetvlmax_e64m2();
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_RVV_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);

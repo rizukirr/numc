@@ -60,7 +60,7 @@ static void _numc_omp_init(void) {
 __declspec(allocate(".CRT$XCU")) static void (*_numc_omp_init_p)(void) =
     _numc_omp_init;
 #else
-__attribute__((constructor)) static void _numc_omp_init(void) {
+[[gnu::constructor]] static void _numc_omp_init(void) {
   if (!getenv("KMP_BLOCKTIME") && !getenv("OMP_WAIT_POLICY")) {
     setenv("KMP_BLOCKTIME", "200", 0);
   }
@@ -78,8 +78,6 @@ void _numc_runtime_init(void) {
 }
 
 /* -- SIMD gemm wrappers -------------------------------------------- */
-
-#define NUMC_DTYPE_COUNT (NUMC_DTYPE_FLOAT64 + 1)
 
 typedef void (*GemmSimdKernel)(const void *a, const void *b, void *out,
                                size_t M, size_t K, size_t N, intptr_t rsa,

@@ -4,7 +4,7 @@
 #include <numc/array.h>
 
 #include <assert.h>
-#include <stdbool.h>
+#include <stdckdint.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +22,7 @@ static inline bool _calculate_strides(size_t *strides, const size_t *shape,
                                       size_t dim, size_t elem_size) {
   strides[dim - 1] = elem_size;
   for (size_t i = dim - 1; i > 0; i--) {
-    if (__builtin_mul_overflow(strides[i], shape[i], &strides[i - 1]))
+    if (ckd_mul(&strides[i - 1], strides[i], shape[i]))
       return false;
   }
   return true;
@@ -45,10 +45,9 @@ static inline int _init_dims(struct NumcArray *arr, struct NumcCtx *ctx,
     arr->shape = arr->_shape_buf;
     arr->strides = arr->_strides_buf;
   } else {
-    arr->shape =
-        arena_alloc(ctx->arena, dim * sizeof(size_t), _Alignof(size_t));
+    arr->shape = arena_alloc(ctx->arena, dim * sizeof(size_t), alignof(size_t));
     arr->strides =
-        arena_alloc(ctx->arena, dim * sizeof(size_t), _Alignof(size_t));
+        arena_alloc(ctx->arena, dim * sizeof(size_t), alignof(size_t));
     if (!arr->shape || !arr->strides) {
       NUMC_SET_ERROR(NUMC_ERR_MALLOC, "failed to allocate strides/shape");
       return -1;
@@ -58,7 +57,7 @@ static inline int _init_dims(struct NumcArray *arr, struct NumcCtx *ctx,
 }
 
 NumcCtx *numc_ctx_create(void) {
-  NumcCtx *ctx = numc_malloc(NUMC_ALIGNOF(NumcCtx), sizeof(NumcCtx));
+  NumcCtx *ctx = numc_malloc(alignof(NumcCtx), sizeof(NumcCtx));
   if (!ctx) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "failed to allocate context (%zu bytes)",
                    sizeof(NumcCtx));
@@ -94,7 +93,7 @@ NumcArray *_numc_array_alloc(NumcCtx *ctx, const size_t *shape, size_t dim,
 
   if (dim > 0) {
     for (size_t i = 0; i < dim; i++) {
-      if (__builtin_mul_overflow(size, shape[i], &size)) {
+      if (ckd_mul(&size, size, shape[i])) {
         NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                        "array_create: element count overflow at dim %zu", i);
         return nullptr;
@@ -102,7 +101,7 @@ NumcArray *_numc_array_alloc(NumcCtx *ctx, const size_t *shape, size_t dim,
     }
   }
 
-  if (__builtin_mul_overflow(size, elem_size, &capacity)) {
+  if (ckd_mul(&capacity, size, elem_size)) {
     NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                    "array_create: byte-size overflow (size=%zu elem_size=%zu)",
                    size, elem_size);
@@ -110,7 +109,7 @@ NumcArray *_numc_array_alloc(NumcCtx *ctx, const size_t *shape, size_t dim,
   }
 
   NumcArray *arr =
-      arena_alloc(ctx->arena, sizeof(NumcArray), NUMC_ALIGNOF(NumcArray));
+      arena_alloc(ctx->arena, sizeof(NumcArray), alignof(NumcArray));
   if (!arr) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "array_create: failed to allocate header");
     return nullptr;
@@ -211,7 +210,7 @@ int numc_array_contiguous(NumcArray *arr) {
   }
 
   char *dst = (char *)new_data;
-  size_t coord[NUMC_MAX_DIMENSIONS] = {0};
+  size_t coord[NUMC_MAX_DIMENSIONS] = {};
 
   if (c_strides[cdim - 1] == arr->elem_size) {
     // Inner dim is contiguous -> memcpy whole chunks
@@ -286,7 +285,7 @@ NumcArray *numc_array_copy(const NumcArray *arr) {
      * iterate element-by-element using the source's strides */
     char *dst = (char *)copy->data;
     const char *src_base = (const char *)arr->data;
-    size_t coord[NUMC_MAX_DIMENSIONS] = {0};
+    size_t coord[NUMC_MAX_DIMENSIONS] = {};
     for (size_t i = 0; i < arr->size; i++) {
       /* Compute source offset from strides and coordinate */
       intptr_t offset = 0;
@@ -505,7 +504,7 @@ int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
 
   size_t size = 1;
   for (size_t i = 0; i < new_dim; i++) {
-    if (__builtin_mul_overflow(size, new_shape[i], &size)) {
+    if (ckd_mul(&size, size, new_shape[i])) {
       NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                      "reshape: element count overflow at dim %zu", i);
       return -1;
@@ -659,7 +658,7 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
   }
 
   NumcArray *view =
-      arena_alloc(arr->ctx->arena, sizeof(NumcArray), NUMC_ALIGNOF(NumcArray));
+      arena_alloc(arr->ctx->arena, sizeof(NumcArray), alignof(NumcArray));
   if (!view) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "slice: failed to allocate view header");
     return nullptr;

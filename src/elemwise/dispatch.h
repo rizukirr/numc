@@ -819,40 +819,12 @@ static inline void _double_to_dtype(double value, NumcDType dtype,
                                     char buf[static 8]) {
   memset(buf, 0, 8);
 
-  switch (dtype) {
-  case NUMC_DTYPE_INT8:
-    *(int8_t *)buf = (int8_t)value;
+#define STORE_CASE(TE, CT)  \
+  case TE:                  \
+    *(CT *)buf = (CT)value; \
     break;
-  case NUMC_DTYPE_INT16:
-    *(int16_t *)buf = (int16_t)value;
-    break;
-  case NUMC_DTYPE_INT32:
-    *(int32_t *)buf = (int32_t)value;
-    break;
-  case NUMC_DTYPE_INT64:
-    *(int64_t *)buf = (int64_t)value;
-    break;
-  case NUMC_DTYPE_UINT8:
-    *(uint8_t *)buf = (uint8_t)value;
-    break;
-  case NUMC_DTYPE_UINT16:
-    *(uint16_t *)buf = (uint16_t)value;
-    break;
-  case NUMC_DTYPE_UINT32:
-    *(uint32_t *)buf = (uint32_t)value;
-    break;
-  case NUMC_DTYPE_UINT64:
-    *(uint64_t *)buf = (uint64_t)value;
-    break;
-  case NUMC_DTYPE_FLOAT32:
-    *(float *)buf = (float)value;
-    break;
-  case NUMC_DTYPE_FLOAT64:
-    *(double *)buf = (double)value;
-    break;
-  default:
-    break;
-  }
+  switch (dtype) { GENERATE_NUMC_TYPES(STORE_CASE) }
+#undef STORE_CASE
 }
 
 /* -- Scalar op dispatch --------------------------------------------- */
@@ -876,7 +848,7 @@ static inline void _scalar_op(const struct NumcArray *a, const char *scalar_buf,
     kern((const char *)a->data, scalar_buf, (char *)out->data, a->size, es, 0,
          es);
   } else {
-    size_t zero_strides[NUMC_MAX_DIMENSIONS] = {0};
+    size_t zero_strides[NUMC_MAX_DIMENSIONS] = {};
     size_t ps[NUMC_MAX_DIMENSIONS], pa[NUMC_MAX_DIMENSIONS],
         pb[NUMC_MAX_DIMENSIONS], po[NUMC_MAX_DIMENSIONS];
     _sort_axes_binary(a->dim, a->shape, a->strides, zero_strides, out->strides,
@@ -909,7 +881,7 @@ static inline int _scalar_op_inplace(struct NumcArray *a, double scalar,
     intptr_t es = (intptr_t)a->elem_size;
     kern((const char *)a->data, buf, (char *)a->data, a->size, es, 0, es);
   } else {
-    size_t zero_strides[NUMC_MAX_DIMENSIONS] = {0};
+    size_t zero_strides[NUMC_MAX_DIMENSIONS] = {};
     size_t ps[NUMC_MAX_DIMENSIONS], pa[NUMC_MAX_DIMENSIONS],
         pb[NUMC_MAX_DIMENSIONS], po[NUMC_MAX_DIMENSIONS];
     _sort_axes_binary(a->dim, a->shape, a->strides, zero_strides, a->strides,

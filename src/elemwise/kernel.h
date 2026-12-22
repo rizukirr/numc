@@ -39,7 +39,7 @@ typedef void (*NumcQuaternaryKernel)(const char *a, const char *b,
 
 /* -- Stride-aware binary kernel macro ------------------------------ */
 
-#define NUMC_TILE_SIZE 256
+constexpr int NUMC_TILE_SIZE = 256;
 
 #define DEFINE_BINARY_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, EXPR)                \
   static void _kern_##OP_NAME##_##TYPE_ENUM(const char *a, const char *b,     \
