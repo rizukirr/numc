@@ -81,10 +81,10 @@ static void bench_matmul(size_t M, size_t K, size_t N, int warmup, int iters) {
        * which can overflow in matmul for large sizes) */
       char val[8] = {0};
       *(int32_t *)val = 2;
-      a = numc_array_fill(ctx, sha, 2, dt, val);
-      b = numc_array_fill(ctx, shb, 2, dt, val);
+      a = numc_array_create(ctx, sha, 2, dt, val);
+      b = numc_array_create(ctx, shb, 2, dt, val);
     }
-    NumcArray *out = numc_array_zeros(ctx, sho, 2, dt);
+    NumcArray *out = numc_array_create(ctx, sho, 2, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;

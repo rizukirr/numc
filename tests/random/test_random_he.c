@@ -12,7 +12,7 @@ static int test_he_float32_stats(void) {
   const size_t fan_in = 512;
   NumcArray *a =
       numc_array_random_he(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT32, fan_in);
-  ASSERT_MSG(a != NULL, "random_he float32 must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_he float32 must not be NULL");
 
   float *p = (float *)numc_array_data(a);
   double sum = 0.0, sum2 = 0.0;
@@ -42,7 +42,7 @@ static int test_he_float64_stats(void) {
   const size_t fan_in = 256;
   NumcArray *a =
       numc_array_random_he(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT64, fan_in);
-  ASSERT_MSG(a != NULL, "random_he float64 must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_he float64 must not be NULL");
 
   double *p = (double *)numc_array_data(a);
   double sum = 0.0, sum2 = 0.0;
@@ -71,7 +71,7 @@ static int test_he_2d(void) {
 
   NumcArray *a =
       numc_array_random_he(ctx, (size_t[]){32, 64}, 2, NUMC_DTYPE_FLOAT32, 64);
-  ASSERT_MSG(a != NULL, "random_he 2D must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_he 2D must not be NULL");
   ASSERT_MSG(numc_array_size(a) == 2048, "random_he 2D size should be 2048");
   ASSERT_MSG(numc_array_ndim(a) == 2, "random_he 2D ndim should be 2");
 
@@ -83,8 +83,8 @@ static int test_he_2d(void) {
 
 static int test_he_null_ctx(void) {
   NumcArray *a =
-      numc_array_random_he(NULL, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, 4);
-  ASSERT_MSG(a == NULL, "random_he with NULL ctx must return NULL");
+      numc_array_random_he(nullptr, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, 4);
+  ASSERT_MSG(a == nullptr, "random_he with NULL ctx must return NULL");
   return 0;
 }
 
@@ -92,7 +92,7 @@ static int test_he_zero_fan_in(void) {
   NumcCtx *ctx = numc_ctx_create();
   NumcArray *a =
       numc_array_random_he(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, 0);
-  ASSERT_MSG(a == NULL, "random_he with fan_in=0 must return NULL");
+  ASSERT_MSG(a == nullptr, "random_he with fan_in=0 must return NULL");
   numc_ctx_free(ctx);
   return 0;
 }

@@ -3,9 +3,10 @@
 static int test_div_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {20.0f, 30.0f, 40.0f, 50.0f};
   float db[] = {10.0f, 10.0f, 10.0f, 10.0f};
@@ -26,9 +27,9 @@ static int test_div_float32(void) {
 static int test_div_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {100, 200, 300, 400};
   int32_t db[] = {10, 20, 30, 40};
@@ -49,9 +50,10 @@ static int test_div_int32(void) {
 static int test_div_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {3.0, 6.0, 9.0};
   double db[] = {1.5, 1.5, 1.5};
@@ -72,7 +74,7 @@ static int test_div_float64(void) {
 static int test_div_scalar_inplace(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {10.0f, 20.0f, 30.0f, 40.0f};
   numc_array_write(a, da);
@@ -91,12 +93,13 @@ static int test_div_scalar_inplace(void) {
 static int test_div_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
-  ASSERT_MSG_CTX(numc_div(NULL, a, out) != 0, "div NULL a should fail", ctx);
-  ASSERT_MSG_CTX(numc_div(a, NULL, out) != 0, "div NULL b should fail", ctx);
-  ASSERT_MSG_CTX(numc_div(a, a, NULL) != 0, "div NULL out should fail", ctx);
+  ASSERT_MSG_CTX(numc_div(nullptr, a, out) != 0, "div NULL a should fail", ctx);
+  ASSERT_MSG_CTX(numc_div(a, nullptr, out) != 0, "div NULL b should fail", ctx);
+  ASSERT_MSG_CTX(numc_div(a, a, nullptr) != 0, "div NULL out should fail", ctx);
 
   numc_ctx_free(ctx);
   return 0;
@@ -105,9 +108,10 @@ static int test_div_null(void) {
 static int test_div_dtype_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   ASSERT_MSG_CTX(numc_div(a, b, out) != 0,
                  "div with dtype mismatch should fail", ctx);

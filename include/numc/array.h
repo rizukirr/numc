@@ -34,7 +34,7 @@ typedef struct {
  *
  * @return Pointer to a newly created context, or NULL on failure.
  */
-NUMC_API NumcCtx *numc_ctx_create(void);
+[[nodiscard]] NUMC_API NumcCtx *numc_ctx_create(void);
 
 /**
  * @brief Free the context and all arrays created from it.
@@ -67,42 +67,19 @@ NUMC_API void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint);
 /* --- Array creation --- */
 
 /**
- * @brief Create an uninitialized array with the given shape and dtype.
+ * @brief Create an array with every element set to a default value.
  *
  * @param ctx   Pointer to the context.
  * @param shape Array of dimensions.
  * @param dim   Number of dimensions.
  * @param dtype Data type of elements.
+ * @param value Pointer to a scalar matching `dtype`, or nullptr for zero.
  * @return Pointer to the newly created array, or NULL on failure.
  */
-NUMC_API NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape,
-                                      size_t dim, NumcDType dtype);
-
-/**
- * @brief Create an array with all elements set to zero.
- *
- * @param ctx   Pointer to the context.
- * @param shape Array of dimensions.
- * @param dim   Number of dimensions.
- * @param dtype Data type of elements.
- * @return Pointer to the newly created array, or NULL on failure.
- */
-NUMC_API NumcArray *numc_array_zeros(NumcCtx *ctx, const size_t *shape,
-                                     size_t dim, NumcDType dtype);
-
-/**
- * @brief Create an array with all elements set to a specific value.
- *
- * @param ctx   Pointer to the context.
- * @param shape Array of dimensions.
- * @param dim   Number of dimensions.
- * @param dtype Data type of elements.
- * @param value Pointer to a scalar value matching `dtype`.
- * @return Pointer to the newly created array, or NULL on failure.
- */
-NUMC_API NumcArray *numc_array_fill(NumcCtx *ctx, const size_t *shape,
-                                    size_t dim, NumcDType dtype,
-                                    const void *value);
+[[nodiscard]] NUMC_API NumcArray *numc_array_create(NumcCtx *ctx,
+                                                    const size_t *shape,
+                                                    size_t dim, NumcDType dtype,
+                                                    const void *value);
 
 /**
  * @brief Deep-copy an array within the same context.
@@ -110,7 +87,7 @@ NUMC_API NumcArray *numc_array_fill(NumcCtx *ctx, const size_t *shape,
  * @param arr Pointer to the array to be copied.
  * @return Pointer to the newly created copy, or NULL on failure.
  */
-NUMC_API NumcArray *numc_array_copy(const NumcArray *arr);
+[[nodiscard]] NUMC_API NumcArray *numc_array_copy(const NumcArray *arr);
 
 /**
  * @brief Copy raw bytes into the array's data buffer.
@@ -143,8 +120,8 @@ NUMC_API void numc_array_write(NumcArray *arr, const void *data);
  * @param axis  Axis along which to concatenate.
  * @param out   Preallocated output array with concatenated shape.
  */
-NUMC_API int numc_array_concat(NumcArray **arr, size_t n, size_t axis,
-                               NumcArray *out);
+[[nodiscard]] NUMC_API int numc_array_concat(NumcArray **arr, size_t n,
+                                             size_t axis, NumcArray *out);
 /**
  * @brief Stack multiple arrays along a New axis.
  *
@@ -156,8 +133,8 @@ NUMC_API int numc_array_concat(NumcArray **arr, size_t n, size_t axis,
  * @param axis	Position of the new axis, in range [0, rank].
  * @param out	Preallocated output array with the stacked shape.
  */
-NUMC_API int numc_array_stack(NumcArray **arr, size_t n, size_t axis,
-                              NumcArray *out);
+[[nodiscard]] NUMC_API int numc_array_stack(NumcArray **arr, size_t n,
+                                            size_t axis, NumcArray *out);
 
 /**
  * @brief Reshape an array in-place.
@@ -169,8 +146,8 @@ NUMC_API int numc_array_stack(NumcArray **arr, size_t n, size_t axis,
  * @param new_dim   Number of new dimensions.
  * @return 0 on success, -1 on error.
  */
-NUMC_API int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
-                                size_t new_dim);
+[[nodiscard]] NUMC_API int
+numc_array_reshape(NumcArray *arr, const size_t *new_shape, size_t new_dim);
 
 /**
  * @brief Create a copy of an array with a new shape.
@@ -180,9 +157,9 @@ NUMC_API int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
  * @param new_dim   Number of new dimensions.
  * @return Pointer to the newly created reshaped array, or NULL on failure.
  */
-NUMC_API NumcArray *numc_array_reshape_copy(const NumcArray *arr,
-                                            const size_t *new_shape,
-                                            size_t new_dim);
+[[nodiscard]] NUMC_API NumcArray *
+numc_array_reshape_copy(const NumcArray *arr, const size_t *new_shape,
+                        size_t new_dim);
 
 /**
  * @brief Swap dimensions of an array in-place.
@@ -191,7 +168,8 @@ NUMC_API NumcArray *numc_array_reshape_copy(const NumcArray *arr,
  * @param axes Array of dimension indices in the new order.
  * @return 0 on success, -1 on error.
  */
-NUMC_API int numc_array_transpose(NumcArray *arr, const size_t *axes);
+[[nodiscard]] NUMC_API int numc_array_transpose(NumcArray *arr,
+                                                const size_t *axes);
 
 /**
  * @brief Create a transposed copy of an array.
@@ -200,8 +178,8 @@ NUMC_API int numc_array_transpose(NumcArray *arr, const size_t *axes);
  * @param axes Array of dimension indices in the new order.
  * @return Pointer to the newly created transposed array, or NULL on failure.
  */
-NUMC_API NumcArray *numc_array_transpose_copy(const NumcArray *arr,
-                                              const size_t *axes);
+[[nodiscard]] NUMC_API NumcArray *
+numc_array_transpose_copy(const NumcArray *arr, const size_t *axes);
 
 /**
  * @brief Slice a single axis of an array.
@@ -213,7 +191,8 @@ NUMC_API NumcArray *numc_array_transpose_copy(const NumcArray *arr,
  * @param slice Pointer to the slice specification.
  * @return Pointer to the newly created array view, or NULL on failure.
  */
-NUMC_API NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice);
+[[nodiscard]] NUMC_API NumcArray *numc_array_slice(const NumcArray *arr,
+                                                   NumcSlice *slice);
 
 /**
  * @brief Check if the array is contiguous in memory.
@@ -229,7 +208,7 @@ NUMC_API bool numc_array_is_contiguous(NumcArray *arr);
  * @param arr Pointer to the array.
  * @return 0 on success, -1 on error.
  */
-NUMC_API int numc_array_contiguous(NumcArray *arr);
+[[nodiscard]] NUMC_API int numc_array_contiguous(NumcArray *arr);
 
 /* --- Properties --- */
 
@@ -316,8 +295,10 @@ NUMC_API void *numc_array_data(const NumcArray *arr);
  * @param dtype       Output dtype (must be NUMC_DTYPE_FLOAT32 or FLOAT64).
  * @return Pointer to the newly created (n, num_classes) array, or NULL.
  */
-NUMC_API NumcArray *numc_one_hot(NumcCtx *ctx, const NumcArray *labels,
-                                 size_t num_classes, NumcDType dtype);
+[[nodiscard]] NUMC_API NumcArray *numc_one_hot(NumcCtx *ctx,
+                                               const NumcArray *labels,
+                                               size_t num_classes,
+                                               NumcDType dtype);
 
 /* --- Print --- */
 

@@ -3,8 +3,9 @@
 static int test_array_create_basic(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3, 4};
-  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(arr != NULL, "array should not be NULL");
+  NumcArray *arr =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  ASSERT_MSG(arr != nullptr, "array should not be NULL");
   ASSERT_MSG(numc_array_size(arr) == 12, "size should be 12");
   ASSERT_MSG(numc_array_ndim(arr) == 2, "ndim should be 2");
   ASSERT_MSG(numc_array_elem_size(arr) == sizeof(float),
@@ -18,8 +19,8 @@ static int test_array_create_basic(void) {
 static int test_array_create_1d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {10};
-  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  ASSERT_MSG(arr != NULL, "array should not be NULL");
+  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  ASSERT_MSG(arr != nullptr, "array should not be NULL");
   ASSERT_MSG(numc_array_size(arr) == 10, "size should be 10");
   ASSERT_MSG(numc_array_ndim(arr) == 1, "ndim should be 1");
   numc_ctx_free(ctx);
@@ -29,8 +30,9 @@ static int test_array_create_1d(void) {
 static int test_array_create_high_dim(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2, 2, 2, 2, 2, 2, 2};
-  NumcArray *arr = numc_array_create(ctx, shape, 8, NUMC_DTYPE_FLOAT64);
-  ASSERT_MSG(arr != NULL, "8-dim array should not be NULL");
+  NumcArray *arr =
+      numc_array_create(ctx, shape, 8, NUMC_DTYPE_FLOAT64, nullptr);
+  ASSERT_MSG(arr != nullptr, "8-dim array should not be NULL");
   ASSERT_MSG(numc_array_size(arr) == 256, "size should be 256");
   ASSERT_MSG(numc_array_ndim(arr) == 8, "ndim should be 8");
   numc_ctx_free(ctx);
@@ -39,23 +41,26 @@ static int test_array_create_high_dim(void) {
 
 static int test_array_create_null_ctx(void) {
   size_t shape[] = {3};
-  NumcArray *arr = numc_array_create(NULL, shape, 1, NUMC_DTYPE_INT32);
-  ASSERT_MSG(arr == NULL, "should return NULL with NULL ctx");
+  NumcArray *arr =
+      numc_array_create(nullptr, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  ASSERT_MSG(arr == nullptr, "should return NULL with NULL ctx");
   return 0;
 }
 
 static int test_array_create_null_shape(void) {
   NumcCtx *ctx = numc_ctx_create();
-  NumcArray *arr = numc_array_create(ctx, NULL, 1, NUMC_DTYPE_INT32);
-  ASSERT_MSG(arr == NULL, "should return NULL with NULL shape");
+  NumcArray *arr =
+      numc_array_create(ctx, nullptr, 1, NUMC_DTYPE_INT32, nullptr);
+  ASSERT_MSG(arr == nullptr, "should return NULL with NULL shape");
   numc_ctx_free(ctx);
   return 0;
 }
 
 static int test_array_create_zero_dim(void) {
   NumcCtx *ctx = numc_ctx_create();
-  NumcArray *arr = numc_array_create(ctx, NULL, 0, NUMC_DTYPE_INT32);
-  ASSERT_MSG(arr != NULL, "should allow creating 0D scalar");
+  NumcArray *arr =
+      numc_array_create(ctx, nullptr, 0, NUMC_DTYPE_INT32, nullptr);
+  ASSERT_MSG(arr != nullptr, "should allow creating 0D scalar");
   ASSERT_MSG(numc_array_size(arr) == 1, "0D scalar should have size 1");
   ASSERT_MSG(numc_array_ndim(arr) == 0, "0D scalar should have dim 0");
   numc_ctx_free(ctx);
@@ -72,8 +77,8 @@ static int test_array_create_all_dtypes(void) {
       NUMC_DTYPE_FLOAT64,
   };
   for (int i = 0; i < 10; i++) {
-    NumcArray *arr = numc_array_create(ctx, shape, 1, dtypes[i]);
-    ASSERT_MSG(arr != NULL, "should create array for all dtypes");
+    NumcArray *arr = numc_array_create(ctx, shape, 1, dtypes[i], nullptr);
+    ASSERT_MSG(arr != nullptr, "should create array for all dtypes");
     ASSERT_MSG(numc_array_dtype(arr) == dtypes[i], "dtype should match");
   }
   numc_ctx_free(ctx);

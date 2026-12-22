@@ -27,7 +27,7 @@ static int elem_width(const char *data, size_t byte_offset, NumcDType dtype) {
   switch (dtype) {
 #define X(DT, CT, FMT) \
   case DT:             \
-    return snprintf(NULL, 0, "%" FMT, *(const CT *)elem);
+    return snprintf(nullptr, 0, "%" FMT, *(const CT *)elem);
     NUMC_PRINT_TYPES(X)
 #undef X
   }

@@ -24,7 +24,8 @@ void bench_1d(NumcCtx *ctx, size_t N, int iters) {
   size_t shape[] = {N};
   NumcArray *a = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
   NumcArray *b = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, (size_t[]){1}, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *out =
+      numc_array_create(ctx, (size_t[]){1}, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   /* Warmup */
   numc_dot(a, b, out);
@@ -45,7 +46,7 @@ void bench_2d(NumcCtx *ctx, size_t M, size_t K, size_t N, int iters) {
   size_t so[] = {M, N};
   NumcArray *a = numc_array_randn(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
   NumcArray *b = numc_array_randn(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   numc_dot(a, b, out);
 
@@ -67,7 +68,7 @@ void bench_nd(NumcCtx *ctx, int iters) {
   size_t so[] = {10, 20, 50};
   NumcArray *a = numc_array_randn(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
   NumcArray *b = numc_array_randn(ctx, sb, 3, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 3, NUMC_DTYPE_FLOAT32);
+  NumcArray *out = numc_array_create(ctx, so, 3, NUMC_DTYPE_FLOAT32, nullptr);
 
   numc_dot(a, b, out);
 

@@ -124,9 +124,9 @@ static void bench_square_scaling(void) {
     NumcCtx *ctx = numc_ctx_create();
     char val[8];
     fill_scalar(NUMC_DTYPE_FLOAT32, val);
-    NumcArray *a = numc_array_fill(ctx, sh, 2, NUMC_DTYPE_FLOAT32, val);
-    NumcArray *b = numc_array_fill(ctx, sh, 2, NUMC_DTYPE_FLOAT32, val);
-    NumcArray *out = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, val);
+    NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, val);
+    NumcArray *out = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -163,9 +163,9 @@ static void bench_dtype_comparison(void) {
     NumcCtx *ctx = numc_ctx_create();
     char val[8];
     fill_scalar(dt, val);
-    NumcArray *a = numc_array_fill(ctx, sh, 2, dt, val);
-    NumcArray *b = numc_array_fill(ctx, sh, 2, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, sh, 2, dt);
+    NumcArray *a = numc_array_create(ctx, sh, 2, dt, val);
+    NumcArray *b = numc_array_create(ctx, sh, 2, dt, val);
+    NumcArray *out = numc_array_create(ctx, sh, 2, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -210,9 +210,10 @@ static void bench_shape_variants(void) {
     NumcCtx *ctx = numc_ctx_create();
     char val[8];
     fill_scalar(NUMC_DTYPE_FLOAT32, val);
-    NumcArray *a = numc_array_fill(ctx, sha, 2, NUMC_DTYPE_FLOAT32, val);
-    NumcArray *b = numc_array_fill(ctx, shb, 2, NUMC_DTYPE_FLOAT32, val);
-    NumcArray *out = numc_array_zeros(ctx, sho, 2, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, sha, 2, NUMC_DTYPE_FLOAT32, val);
+    NumcArray *b = numc_array_create(ctx, shb, 2, NUMC_DTYPE_FLOAT32, val);
+    NumcArray *out =
+        numc_array_create(ctx, sho, 2, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;

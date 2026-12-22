@@ -24,11 +24,13 @@ int main() {
   size_t shape[] = {N};
   NumcCtx *ctx = numc_ctx_create();
 
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *c = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *tmp = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *tmp =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   int iters = 1000;
 

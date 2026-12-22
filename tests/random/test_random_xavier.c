@@ -14,7 +14,7 @@ static int test_xavier_float32_range(void) {
 
   NumcArray *a = numc_array_random_xavier(ctx, (size_t[]){n}, 1,
                                           NUMC_DTYPE_FLOAT32, fan_in, fan_out);
-  ASSERT_MSG(a != NULL, "random_xavier float32 must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_xavier float32 must not be NULL");
 
   float *p = (float *)numc_array_data(a);
   for (size_t i = 0; i < n; i++) {
@@ -36,7 +36,7 @@ static int test_xavier_float64_range(void) {
 
   NumcArray *a = numc_array_random_xavier(ctx, (size_t[]){n}, 1,
                                           NUMC_DTYPE_FLOAT64, fan_in, fan_out);
-  ASSERT_MSG(a != NULL, "random_xavier float64 must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_xavier float64 must not be NULL");
 
   double *p = (double *)numc_array_data(a);
   for (size_t i = 0; i < n; i++) {
@@ -59,7 +59,7 @@ static int test_xavier_float32_mean(void) {
 
   NumcArray *a = numc_array_random_xavier(ctx, (size_t[]){n}, 1,
                                           NUMC_DTYPE_FLOAT32, fan_in, fan_out);
-  ASSERT_MSG(a != NULL, "random_xavier float32 mean-check must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_xavier float32 mean-check must not be NULL");
 
   float *p = (float *)numc_array_data(a);
   double sum = 0.0;
@@ -82,7 +82,7 @@ static int test_xavier_2d(void) {
 
   NumcArray *a = numc_array_random_xavier(ctx, (size_t[]){16, 32}, 2,
                                           NUMC_DTYPE_FLOAT32, 32, 16);
-  ASSERT_MSG(a != NULL, "random_xavier 2D must not be NULL");
+  ASSERT_MSG(a != nullptr, "random_xavier 2D must not be NULL");
   ASSERT_MSG(numc_array_size(a) == 512, "random_xavier 2D size should be 512");
   ASSERT_MSG(numc_array_ndim(a) == 2, "random_xavier 2D ndim should be 2");
 
@@ -93,9 +93,9 @@ static int test_xavier_2d(void) {
 /* -- error cases ----------------------------------------------------*/
 
 static int test_xavier_null_ctx(void) {
-  NumcArray *a = numc_array_random_xavier(NULL, (size_t[]){4}, 1,
+  NumcArray *a = numc_array_random_xavier(nullptr, (size_t[]){4}, 1,
                                           NUMC_DTYPE_FLOAT32, 4, 4);
-  ASSERT_MSG(a == NULL, "random_xavier with NULL ctx must return NULL");
+  ASSERT_MSG(a == nullptr, "random_xavier with NULL ctx must return NULL");
   return 0;
 }
 
@@ -103,7 +103,7 @@ static int test_xavier_zero_fan_in(void) {
   NumcCtx *ctx = numc_ctx_create();
   NumcArray *a =
       numc_array_random_xavier(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, 0, 4);
-  ASSERT_MSG(a == NULL, "random_xavier with fan_in=0 must return NULL");
+  ASSERT_MSG(a == nullptr, "random_xavier with fan_in=0 must return NULL");
   numc_ctx_free(ctx);
   return 0;
 }
@@ -112,7 +112,7 @@ static int test_xavier_zero_fan_out(void) {
   NumcCtx *ctx = numc_ctx_create();
   NumcArray *a =
       numc_array_random_xavier(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, 4, 0);
-  ASSERT_MSG(a == NULL, "random_xavier with fan_out=0 must return NULL");
+  ASSERT_MSG(a == nullptr, "random_xavier with fan_out=0 must return NULL");
   numc_ctx_free(ctx);
   return 0;
 }

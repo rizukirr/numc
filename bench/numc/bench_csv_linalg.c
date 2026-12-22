@@ -12,7 +12,7 @@ static void bench_dot(size_t size) {
 
     NumcArray *a = numc_array_randn(ctx, shape, 1, dt);
     NumcArray *b = numc_array_randn(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, (size_t[]){1}, 1, dt);
+    NumcArray *out = numc_array_create(ctx, (size_t[]){1}, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;

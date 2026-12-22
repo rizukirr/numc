@@ -9,9 +9,10 @@
 static int test_pow_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {2.0f, 3.0f, 4.0f, 10.0f};
   float db[] = {3.0f, 2.0f, 0.5f, 2.0f};
@@ -34,9 +35,10 @@ static int test_pow_float32(void) {
 static int test_pow_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {2.0, 3.0, 4.0, 10.0};
   double db[] = {3.0, 2.0, 0.5, 2.0};
@@ -59,9 +61,9 @@ static int test_pow_float64(void) {
 static int test_pow_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {2, 3, 5, 10};
   int32_t db[] = {10, 5, 3, 2};
@@ -84,9 +86,9 @@ static int test_pow_int32(void) {
 static int test_pow_int8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {2, 3, 5, 2};
   int8_t db[] = {6, 4, 2, 3};
@@ -109,9 +111,9 @@ static int test_pow_int8(void) {
 static int test_pow_uint8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   uint8_t da[] = {2, 3, 5};
   uint8_t db[] = {7, 4, 2};
@@ -133,9 +135,9 @@ static int test_pow_uint8(void) {
 static int test_pow_int32_negative_base(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-3, -3, -2, -1};
   int32_t db[] = {2, 3, 4, 5};
@@ -158,9 +160,9 @@ static int test_pow_int32_negative_base(void) {
 static int test_pow_int32_zero_exp(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {0, 1, 42, -7};
   int32_t db[] = {0, 0, 0, 0};
@@ -183,9 +185,9 @@ static int test_pow_int32_zero_exp(void) {
 static int test_pow_int32_exp_one(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {0, 42, -7};
   int32_t db[] = {1, 1, 1};
@@ -208,9 +210,9 @@ static int test_pow_int32_neg_exp(void) {
   /* Negative exponent: integer truncation → 0 for |base| > 1 */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {2, 10, 3};
   int32_t db[] = {-1, -2, -3};
@@ -232,9 +234,9 @@ static int test_pow_int32_neg_exp(void) {
 static int test_pow_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {2, 3, 4, 5};
   int32_t db[] = {3, 2, 2, 3};
@@ -257,14 +259,15 @@ static int test_pow_2d(void) {
 static int test_pow_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
-  int err = numc_pow(NULL, a, out);
+  int err = numc_pow(nullptr, a, out);
   ASSERT_MSG(err == NUMC_ERR_NULL, "pow(NULL, a, out) should fail");
-  err = numc_pow(a, NULL, out);
+  err = numc_pow(a, nullptr, out);
   ASSERT_MSG(err == NUMC_ERR_NULL, "pow(a, NULL, out) should fail");
-  err = numc_pow(a, a, NULL);
+  err = numc_pow(a, a, nullptr);
   ASSERT_MSG(err == NUMC_ERR_NULL, "pow(a, a, NULL) should fail");
 
   numc_ctx_free(ctx);
@@ -274,9 +277,10 @@ static int test_pow_null(void) {
 static int test_pow_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   int err = numc_pow(a, b, out);
   ASSERT_MSG(err == NUMC_ERR_TYPE, "pow type mismatch should fail");
@@ -289,9 +293,12 @@ static int test_pow_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape_a[] = {4};
   size_t shape_b[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape_a, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape_b, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape_a, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a =
+      numc_array_create(ctx, shape_a, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b =
+      numc_array_create(ctx, shape_b, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape_a, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   int err = numc_pow(a, b, out);
   ASSERT_MSG(err == NUMC_ERR_SHAPE, "pow shape mismatch should fail");

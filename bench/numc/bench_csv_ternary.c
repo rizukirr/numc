@@ -12,10 +12,10 @@ static void bench_fma(size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *c = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *c = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !c || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -41,10 +41,10 @@ static void bench_where(size_t size) {
     char one[8] = {0};
     *(int8_t *)one = 1;
 
-    NumcArray *cond = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_INT8, one);
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, one);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!cond || !a || !b || !out) {
       numc_ctx_free(ctx);
       continue;

@@ -3,12 +3,12 @@
 static int test_array_copy(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *arr = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
   int32_t src[] = {1, 2, 3, 4};
   numc_array_write(arr, src);
 
   NumcArray *copy = numc_array_copy(arr);
-  ASSERT_MSG(copy != NULL, "copy should not be NULL");
+  ASSERT_MSG(copy != nullptr, "copy should not be NULL");
   ASSERT_MSG(numc_array_size(copy) == 4, "copy size should match");
   ASSERT_MSG(numc_array_dtype(copy) == NUMC_DTYPE_INT32,
              "copy dtype should match");
@@ -28,8 +28,8 @@ static int test_array_copy(void) {
 }
 
 static int test_array_copy_null(void) {
-  NumcArray *copy = numc_array_copy(NULL);
-  ASSERT_MSG(copy == NULL, "copy of NULL should return NULL");
+  NumcArray *copy = numc_array_copy(nullptr);
+  ASSERT_MSG(copy == nullptr, "copy of NULL should return NULL");
   return 0;
 }
 

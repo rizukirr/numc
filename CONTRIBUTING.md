@@ -49,7 +49,7 @@ find src include tests bench -iname *.c -o -iname *.h | xargs clang-format -i
 ```
 
 ### Technical Standards
-- **Standard:** Pure **C23**. Use modern features where they improve clarity or safety.
+- **Standard:** **C23** with GNU extensions (GCC or Clang). Use `nullptr` instead of `NULL`. Use modern features where they improve clarity or safety.
 - **Safety:** Always check for `NULL` pointers and valid shapes. Use `NUMC_SET_ERROR`.
 - **Memory:** Prefer the arena allocator (`NumcCtx`) for all tensor data. Avoid raw `malloc`/`free` inside core kernels.
 - **Performance:** 

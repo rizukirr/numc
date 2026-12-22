@@ -385,9 +385,9 @@ static void bench_binary(const char *name, BinaryOp op, size_t size) {
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *b = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -414,8 +414,8 @@ static void bench_scalar_op(const char *name, ScalarOp op, size_t size) {
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -442,7 +442,7 @@ static void bench_scalar_inplace(const char *name, ScalarInplace op,
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a) {
       numc_ctx_free(ctx);
       continue;
@@ -479,8 +479,8 @@ static void bench_unary(const char *name, UnaryOp op, size_t size,
     else
       fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -517,7 +517,7 @@ static void bench_unary_inplace(const char *name, UnaryInplace op, size_t size,
     else
       fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     if (!a) {
       numc_ctx_free(ctx);
       continue;
@@ -543,8 +543,8 @@ static void bench_clip(size_t size) {
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -568,9 +568,10 @@ static void bench_comparison(const char *name, BinaryOp op, size_t size) {
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *b = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -596,8 +597,9 @@ static void bench_comparison_scalar(const char *name, ScalarOp op,
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -625,9 +627,9 @@ static void bench_pow(size_t size) {
     fill_value(dt, vbase);
     fill_pow_exp(dt, vexp);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, vbase);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, vexp);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, vbase);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, vexp);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -651,10 +653,10 @@ static void bench_fma(size_t size) {
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *b = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *c = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *c = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !c || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -680,10 +682,10 @@ static void bench_where(size_t size) {
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *cond = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *b = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *cond = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!cond || !a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -712,10 +714,10 @@ static void bench_concat(size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, val);
     size_t out_shape[] = {2 * size};
-    NumcArray *out = numc_array_zeros(ctx, out_shape, 1, dt);
+    NumcArray *out = numc_array_create(ctx, out_shape, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -723,7 +725,7 @@ static void bench_concat(size_t size) {
 
     NumcArray *arr[2] = {a, b};
     double us;
-    BENCH_MIN(numc_array_concat(arr, 2, 0, out), ITERS, us);
+    BENCH_MIN((void)numc_array_concat(arr, 2, 0, out), ITERS, us);
 
     char shape_str[32];
     snprintf(shape_str, sizeof(shape_str), "(%zu)+(%zu)", size, size);
@@ -743,10 +745,10 @@ static void bench_reduce_full(const char *name, ReduceFullFn fn, size_t size,
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {size};
-    NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
     size_t sshape[] = {1};
     NumcDType odt = out_int64 ? NUMC_DTYPE_INT64 : dt;
-    NumcArray *out = numc_array_zeros(ctx, sshape, 1, odt);
+    NumcArray *out = numc_array_create(ctx, sshape, 1, odt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -774,10 +776,10 @@ static void bench_reduce_axis(const char *name, ReduceAxisFn fn, int axis,
     NumcDType dt = ALL_DTYPES[d];
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {rows, cols};
-    NumcArray *a = numc_array_zeros(ctx, shape, 2, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 2, dt, nullptr);
     size_t oshape[] = {axis == 0 ? cols : rows};
     NumcDType odt = out_int64 ? NUMC_DTYPE_INT64 : dt;
-    NumcArray *out = numc_array_zeros(ctx, oshape, 1, odt);
+    NumcArray *out = numc_array_create(ctx, oshape, 1, odt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -829,10 +831,10 @@ static void bench_matmul(size_t M, size_t K, size_t N, int warmup, int iters) {
     } else {
       char val[8] = {0};
       *(int32_t *)val = 2;
-      a = numc_array_fill(ctx, sha, 2, dt, val);
-      b = numc_array_fill(ctx, shb, 2, dt, val);
+      a = numc_array_create(ctx, sha, 2, dt, val);
+      b = numc_array_create(ctx, shb, 2, dt, val);
     }
-    NumcArray *out = numc_array_zeros(ctx, sho, 2, dt);
+    NumcArray *out = numc_array_create(ctx, sho, 2, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -869,7 +871,7 @@ static void bench_dot(size_t size) {
 
     NumcArray *a = numc_array_randn(ctx, shape, 1, dt);
     NumcArray *b = numc_array_randn(ctx, shape, 1, dt);
-    NumcArray *out = numc_array_zeros(ctx, (size_t[]){1}, 1, dt);
+    NumcArray *out = numc_array_create(ctx, (size_t[]){1}, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -943,9 +945,9 @@ static void bench_cache_sweep(void) {
       NumcDType dt = dts[d];
       NumcCtx *ctx = numc_ctx_create();
       size_t shape[] = {size};
-      NumcArray *a = numc_array_zeros(ctx, shape, 1, dt);
-      NumcArray *b = numc_array_zeros(ctx, shape, 1, dt);
-      NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+      NumcArray *a = numc_array_create(ctx, shape, 1, dt, nullptr);
+      NumcArray *b = numc_array_create(ctx, shape, 1, dt, nullptr);
+      NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
       if (!a || !b || !out) {
         numc_ctx_free(ctx);
         continue;

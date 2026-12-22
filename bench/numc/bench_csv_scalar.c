@@ -15,8 +15,8 @@ static void bench_scalar_op(const char *name, ScalarOp op, size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -41,7 +41,7 @@ static void bench_scalar_inplace(const char *name, ScalarInplace op,
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     if (!a) {
       numc_ctx_free(ctx);
       continue;

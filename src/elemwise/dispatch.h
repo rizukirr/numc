@@ -730,7 +730,7 @@ static inline void _binary_op_ex(const struct NumcArray *a,
 static inline void _binary_op(const struct NumcArray *a,
                               const struct NumcArray *b, struct NumcArray *out,
                               const NumcBinaryKernel *table) {
-  _binary_op_ex(a, b, out, table, NULL);
+  _binary_op_ex(a, b, out, table, nullptr);
 }
 
 /* -- Ternary op dispatch -------------------------------------------- */
@@ -881,7 +881,7 @@ static inline void _scalar_op(const struct NumcArray *a, const char *scalar_buf,
         pb[NUMC_MAX_DIMENSIONS], po[NUMC_MAX_DIMENSIONS];
     _sort_axes_binary(a->dim, a->shape, a->strides, zero_strides, out->strides,
                       ps, pa, pb, po);
-    _elemwise_binary_nd(kern, NULL, 0, (const char *)a->data, pa, scalar_buf,
+    _elemwise_binary_nd(kern, nullptr, 0, (const char *)a->data, pa, scalar_buf,
                         pb, (char *)out->data, po, ps, a->dim);
   }
 }
@@ -914,7 +914,7 @@ static inline int _scalar_op_inplace(struct NumcArray *a, double scalar,
         pb[NUMC_MAX_DIMENSIONS], po[NUMC_MAX_DIMENSIONS];
     _sort_axes_binary(a->dim, a->shape, a->strides, zero_strides, a->strides,
                       ps, pa, pb, po);
-    _elemwise_binary_nd(kern, NULL, 0, (const char *)a->data, pa, buf, pb,
+    _elemwise_binary_nd(kern, nullptr, 0, (const char *)a->data, pa, buf, pb,
                         (char *)a->data, po, ps, a->dim);
   }
   return 0;

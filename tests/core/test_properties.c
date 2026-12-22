@@ -3,7 +3,7 @@
 static int test_array_shape_strides(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3, 4};
-  NumcArray *arr = numc_array_create(ctx, shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[3];
   numc_array_shape(arr, out_shape);
@@ -24,8 +24,10 @@ static int test_array_shape_strides(void) {
 static int test_array_data_not_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {5};
-  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(numc_array_data(arr) != NULL, "data pointer should not be NULL");
+  NumcArray *arr =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  ASSERT_MSG(numc_array_data(arr) != nullptr,
+             "data pointer should not be NULL");
   numc_ctx_free(ctx);
   return 0;
 }
@@ -33,7 +35,8 @@ static int test_array_data_not_null(void) {
 static int test_array_capacity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {10};
-  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *arr =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
   ASSERT_MSG(numc_array_capacity(arr) == 10 * sizeof(double),
              "capacity should be size * elem_size");
   numc_ctx_free(ctx);
@@ -46,8 +49,8 @@ static int test_multiple_arrays_same_ctx(void) {
 
   NumcArray *arrays[10];
   for (int i = 0; i < 10; i++) {
-    arrays[i] = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-    ASSERT_MSG(arrays[i] != NULL,
+    arrays[i] = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+    ASSERT_MSG(arrays[i] != nullptr,
                "should create multiple arrays from same ctx");
   }
 

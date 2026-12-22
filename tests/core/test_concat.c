@@ -3,7 +3,7 @@
 #include "numc/dtype.h"
 
 static int test_array_concat_err_null(void) {
-  int err = numc_array_concat(NULL, 0, 0, NULL);
+  int err = numc_array_concat(nullptr, 0, 0, nullptr);
   ASSERT_MSG(err == -1, "concat should fail");
   return 0;
 }
@@ -12,11 +12,12 @@ static int test_array_concat_err_dim_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
   size_t dim = 2;
-  NumcArray *a = numc_array_zeros(ctx, shape, dim, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, dim, NUMC_DTYPE_INT32, nullptr);
 
   size_t shape2[] = {2, 2, 3};
   size_t dim2 = 3;
-  NumcArray *b = numc_array_zeros(ctx, shape2, dim2, NUMC_DTYPE_INT32);
+  NumcArray *b =
+      numc_array_create(ctx, shape2, dim2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
 
@@ -30,14 +31,16 @@ static int test_array_concat_err_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
   size_t dim = 2;
-  NumcArray *a = numc_array_zeros(ctx, shape, dim, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, dim, NUMC_DTYPE_INT32, nullptr);
 
   size_t shape2[] = {2, 2};
   size_t dim2 = 2;
-  NumcArray *b = numc_array_zeros(ctx, shape2, dim2, NUMC_DTYPE_INT32);
+  NumcArray *b =
+      numc_array_create(ctx, shape2, dim2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {2, 5};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 0, out);
@@ -50,14 +53,16 @@ static int test_array_concat_err_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
   size_t dim = 2;
-  NumcArray *a = numc_array_zeros(ctx, shape, dim, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, dim, NUMC_DTYPE_INT32, nullptr);
 
   size_t shape2[] = {2, 2};
   size_t dim2 = 2;
-  NumcArray *b = numc_array_zeros(ctx, shape2, dim2, NUMC_DTYPE_INT32);
+  NumcArray *b =
+      numc_array_create(ctx, shape2, dim2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {4, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT16);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT16, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 0, out);
@@ -70,13 +75,14 @@ static int test_array_concat_err_type_mismatch(void) {
 static int test_array_concat_axis(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t shape2[] = {2, 2};
-  NumcArray *b = numc_array_zeros(ctx, shape2, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape2, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {2, 5};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 1, out);
@@ -88,8 +94,8 @@ static int test_array_concat_axis(void) {
 static int test_array_concat_bad_axis(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 0, a);
@@ -101,16 +107,17 @@ static int test_array_concat_bad_axis(void) {
 static int test_array_concat_axis_0(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][2] = {{1, 2}, {3, 4}};
   numc_array_write(a, da);
 
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][2] = {{5, 6}, {7, 8}};
   numc_array_write(b, db);
 
   size_t out_shape[] = {4, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 0, out);
@@ -128,16 +135,17 @@ static int test_array_concat_axis_0(void) {
 static int test_array_concat_axis_1(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][2] = {{1, 2}, {3, 4}};
   numc_array_write(a, da);
 
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][2] = {{5, 6}, {7, 8}};
   numc_array_write(b, db);
 
   size_t out_shape[] = {2, 4};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 1, out);
@@ -157,11 +165,11 @@ static int test_array_concat_noncontig(void) {
 
   /* Two {2,4} parents; column-slice each to a NON-contiguous {2,2} view. */
   size_t shape[] = {2, 4};
-  NumcArray *af = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *af = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][4] = {{10, 11, 12, 13}, {14, 15, 16, 17}};
   numc_array_write(af, da);
 
-  NumcArray *bf = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *bf = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][4] = {{20, 21, 22, 23}, {24, 25, 26, 27}};
   numc_array_write(bf, db);
 
@@ -173,7 +181,8 @@ static int test_array_concat_noncontig(void) {
   ASSERT_MSG(!numc_array_is_contiguous(a), "slice view must be non-contiguous");
 
   size_t out_shape[] = {4, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_concat(arr, 2, 0, out);
@@ -190,8 +199,8 @@ static int test_array_concat_noncontig(void) {
 
 static int concat_dtype_case(NumcCtx *ctx, NumcDType dt) {
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, dt);
-  NumcArray *b = numc_array_create(ctx, shape, 2, dt);
+  NumcArray *a = numc_array_create(ctx, shape, 2, dt, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, dt, nullptr);
   size_t nbytes = numc_array_capacity(a); /* size * elem_size */
 
   unsigned char abuf[64], bbuf[64];
@@ -203,7 +212,7 @@ static int concat_dtype_case(NumcCtx *ctx, NumcDType dt) {
   numc_array_write(b, bbuf);
 
   size_t out_shape[] = {4, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, dt);
+  NumcArray *out = numc_array_create(ctx, out_shape, 2, dt, nullptr);
   NumcArray *arr[2] = {a, b};
   ASSERT_MSG(numc_array_concat(arr, 2, 0, out) == 0, "concat should succeed");
 

@@ -14,9 +14,9 @@ static void bench_binary(const char *name, BinaryOp op, size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -41,9 +41,9 @@ static void bench_pow(size_t size) {
     fill_value(dt, vbase);
     fill_pow_exp(dt, vexp);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, vbase);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, vexp);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, vbase);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, vexp);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !out) {
       numc_ctx_free(ctx);
       continue;

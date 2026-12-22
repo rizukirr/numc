@@ -10,7 +10,7 @@ static int test_randn_consecutive_differ(void) {
   numc_manual_seed(42);
 
   NumcArray *a = numc_array_randn(ctx, (size_t[]){64}, 1, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(a != NULL, "randn float32 must not be NULL");
+  ASSERT_MSG(a != nullptr, "randn float32 must not be NULL");
 
   float *p = (float *)numc_array_data(a);
   /* With Box-Muller spare, pairs of elements come from the same call.
@@ -35,7 +35,7 @@ static int test_randn_float32_stats(void) {
 
   const size_t n = 4096;
   NumcArray *a = numc_array_randn(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(a != NULL, "randn float32 large must not be NULL");
+  ASSERT_MSG(a != nullptr, "randn float32 large must not be NULL");
 
   float *p = (float *)numc_array_data(a);
   double sum = 0.0, sum2 = 0.0;
@@ -65,7 +65,7 @@ static int test_randn_float64_stats(void) {
 
   const size_t n = 4096;
   NumcArray *a = numc_array_randn(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT64);
-  ASSERT_MSG(a != NULL, "randn float64 large must not be NULL");
+  ASSERT_MSG(a != nullptr, "randn float64 large must not be NULL");
 
   double *p = (double *)numc_array_data(a);
   double sum = 0.0, sum2 = 0.0;
@@ -95,7 +95,7 @@ static int test_randn_seed_reproducible(void) {
   numc_manual_seed(99);
   NumcArray *b = numc_array_randn(ctx, (size_t[]){16}, 1, NUMC_DTYPE_FLOAT64);
 
-  ASSERT_MSG(a != NULL && b != NULL, "randn arrays must not be NULL");
+  ASSERT_MSG(a != nullptr && b != nullptr, "randn arrays must not be NULL");
 
   double *pa = (double *)numc_array_data(a);
   double *pb = (double *)numc_array_data(b);
@@ -115,7 +115,7 @@ static int test_randn_int32_near_zero(void) {
 
   const size_t n = 512;
   NumcArray *a = numc_array_randn(ctx, (size_t[]){n}, 1, NUMC_DTYPE_INT32);
-  ASSERT_MSG(a != NULL, "randn int32 must not be NULL");
+  ASSERT_MSG(a != nullptr, "randn int32 must not be NULL");
 
   int32_t *p = (int32_t *)numc_array_data(a);
   /* N(0,1) cast to int: ~99.7% of values in [-3, 3] */
@@ -139,7 +139,7 @@ static int test_randn_2d(void) {
 
   NumcArray *a =
       numc_array_randn(ctx, (size_t[]){8, 16}, 2, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(a != NULL, "randn 2D must not be NULL");
+  ASSERT_MSG(a != nullptr, "randn 2D must not be NULL");
   ASSERT_MSG(numc_array_size(a) == 128, "randn 2D size should be 128");
   ASSERT_MSG(numc_array_ndim(a) == 2, "randn 2D ndim should be 2");
 
@@ -150,15 +150,16 @@ static int test_randn_2d(void) {
 /* -- error cases ----------------------------------------------------*/
 
 static int test_randn_null_ctx(void) {
-  NumcArray *a = numc_array_randn(NULL, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(a == NULL, "randn with NULL ctx must return NULL");
+  NumcArray *a =
+      numc_array_randn(nullptr, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32);
+  ASSERT_MSG(a == nullptr, "randn with NULL ctx must return NULL");
   return 0;
 }
 
 static int test_randn_null_shape(void) {
   NumcCtx *ctx = numc_ctx_create();
-  NumcArray *a = numc_array_randn(ctx, NULL, 1, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG(a == NULL, "randn with NULL shape must return NULL");
+  NumcArray *a = numc_array_randn(ctx, nullptr, 1, NUMC_DTYPE_FLOAT32);
+  ASSERT_MSG(a == nullptr, "randn with NULL shape must return NULL");
   numc_ctx_free(ctx);
   return 0;
 }

@@ -2,13 +2,13 @@
 
 static int test_ctx_create(void) {
   NumcCtx *ctx = numc_ctx_create();
-  ASSERT_MSG(ctx != NULL, "ctx should not be NULL");
+  ASSERT_MSG(ctx != nullptr, "ctx should not be NULL");
   numc_ctx_free(ctx);
   return 0;
 }
 
 static int test_ctx_free_null(void) {
-  numc_ctx_free(NULL); // should not crash
+  numc_ctx_free(nullptr); // should not crash
   return 0;
 }
 

@@ -17,9 +17,9 @@ static int test_matmul_f32_identity(void) {
   size_t sh[] = {N, N};
 
   /* A = sequential values, B = identity matrix */
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float *da = (float *)numc_array_data(a);
   float *db = (float *)numc_array_data(b);
@@ -47,9 +47,9 @@ static int test_matmul_f32_known_result(void) {
   size_t shb[] = {N, 2};
   size_t shc[] = {2, 2};
 
-  NumcArray *a = numc_array_zeros(ctx, sha, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, shb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c = numc_array_zeros(ctx, shc, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sha, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, shc, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   /* a[i][j] = 1.0 for all, b[i][j] = 1.0 for all
    * C = A @ B => each element = N (dot product of N ones) */
@@ -79,9 +79,9 @@ static int test_matmul_f64_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
 
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
 
   double *da = (double *)numc_array_data(a);
   double *db = (double *)numc_array_data(b);
@@ -108,9 +108,9 @@ static int test_matmul_f64_known_result(void) {
   size_t shb[] = {N, 2};
   size_t shc[] = {2, 2};
 
-  NumcArray *a = numc_array_zeros(ctx, sha, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *b = numc_array_zeros(ctx, shb, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *c = numc_array_zeros(ctx, shc, 2, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, sha, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, shb, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *c = numc_array_create(ctx, shc, 2, NUMC_DTYPE_FLOAT64, nullptr);
 
   double *da = (double *)numc_array_data(a);
   double *db = (double *)numc_array_data(b);
@@ -140,9 +140,9 @@ static int test_matmul_f32_rect(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sha[] = {M, K}, shb[] = {K, NN}, shc[] = {M, NN};
 
-  NumcArray *a = numc_array_zeros(ctx, sha, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, shb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c = numc_array_zeros(ctx, shc, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sha, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, shc, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   /* Fill with 1s: each output element = K */
   float *da = (float *)numc_array_data(a);
@@ -171,10 +171,12 @@ static int test_matmul_gemm_vs_naive_f32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
 
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c_gemm = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c_naive = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c_gemm =
+      numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c_naive =
+      numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   /* Fill with small integers to avoid float rounding differences */
   float *da = (float *)numc_array_data(a);
@@ -205,10 +207,12 @@ static int test_matmul_gemm_vs_naive_f64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
 
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *c_gemm = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *c_naive = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *c_gemm =
+      numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *c_naive =
+      numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT64, nullptr);
 
   double *da = (double *)numc_array_data(a);
   double *db = (double *)numc_array_data(b);
@@ -237,10 +241,12 @@ static int test_matmul_gemm_vs_naive_f64(void) {
 static int test_matmul_packed_256_f32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {256, 256};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c_fast = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c_naive = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c_fast =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c_naive =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float *ad = (float *)numc_array_data(a);
   float *bd = (float *)numc_array_data(b);
@@ -270,10 +276,12 @@ static int test_matmul_packed_256_f32(void) {
 static int test_matmul_packed_256_f64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {256, 256};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *c_fast = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64);
-  NumcArray *c_naive = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *c_fast =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *c_naive =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
 
   double *ad = (double *)numc_array_data(a);
   double *bd = (double *)numc_array_data(b);
@@ -305,9 +313,9 @@ static int test_matmul_packed_256_f64(void) {
 static int test_matmul_i32_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
   int32_t *da = (int32_t *)numc_array_data(a);
   int32_t *db = (int32_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -326,10 +334,10 @@ static int test_matmul_i32_identity(void) {
 static int test_matmul_gemm_vs_naive_i32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *c_gemm = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *c_naive = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c_gemm = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c_naive = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
   int32_t *da = (int32_t *)numc_array_data(a);
   int32_t *db = (int32_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++) {
@@ -354,9 +362,9 @@ static int test_matmul_gemm_vs_naive_i32(void) {
 static int test_matmul_u32_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT32);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT32, nullptr);
   uint32_t *da = (uint32_t *)numc_array_data(a);
   uint32_t *db = (uint32_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -377,9 +385,9 @@ static int test_matmul_u32_identity(void) {
 static int test_matmul_i16_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
   int16_t *da = (int16_t *)numc_array_data(a);
   int16_t *db = (int16_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -398,10 +406,10 @@ static int test_matmul_i16_identity(void) {
 static int test_matmul_gemm_vs_naive_i16(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
-  NumcArray *c_gemm = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
-  NumcArray *c_naive = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT16);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *c_gemm = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *c_naive = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT16, nullptr);
   int16_t *da = (int16_t *)numc_array_data(a);
   int16_t *db = (int16_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++) {
@@ -424,9 +432,9 @@ static int test_matmul_gemm_vs_naive_i16(void) {
 static int test_matmul_u16_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT16);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT16);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT16);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT16, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT16, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT16, nullptr);
   uint16_t *da = (uint16_t *)numc_array_data(a);
   uint16_t *db = (uint16_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -447,9 +455,9 @@ static int test_matmul_u16_identity(void) {
 static int test_matmul_i64_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
   int64_t *da = (int64_t *)numc_array_data(a);
   int64_t *db = (int64_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -468,10 +476,10 @@ static int test_matmul_i64_identity(void) {
 static int test_matmul_gemm_vs_naive_i64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
-  NumcArray *c_gemm = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
-  NumcArray *c_naive = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT64);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *c_gemm = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *c_naive = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT64, nullptr);
   int64_t *da = (int64_t *)numc_array_data(a);
   int64_t *db = (int64_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++) {
@@ -494,9 +502,9 @@ static int test_matmul_gemm_vs_naive_i64(void) {
 static int test_matmul_u64_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT64);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT64);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT64);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT64, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT64, nullptr);
   uint64_t *da = (uint64_t *)numc_array_data(a);
   uint64_t *db = (uint64_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -517,9 +525,9 @@ static int test_matmul_u64_identity(void) {
 static int test_matmul_i8_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
   int8_t *da = (int8_t *)numc_array_data(a);
   int8_t *db = (int8_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -538,10 +546,10 @@ static int test_matmul_i8_identity(void) {
 static int test_matmul_gemm_vs_naive_i8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
-  NumcArray *c_gemm = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
-  NumcArray *c_naive = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *c_gemm = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *c_naive = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT8, nullptr);
   int8_t *da = (int8_t *)numc_array_data(a);
   int8_t *db = (int8_t *)numc_array_data(b);
   /* Use small values so accumulation stays within i8 range [-128,127].
@@ -567,9 +575,9 @@ static int test_matmul_gemm_vs_naive_i8(void) {
 static int test_matmul_u8_identity(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT8);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT8);
-  NumcArray *c = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *c = numc_array_create(ctx, sh, 2, NUMC_DTYPE_UINT8, nullptr);
   uint8_t *da = (uint8_t *)numc_array_data(a);
   uint8_t *db = (uint8_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++)
@@ -591,10 +599,10 @@ static int test_matmul_f32_transposed_b(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
   size_t axes[] = {1, 0};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c1 = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *c2 = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c1 = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *c2 = numc_array_create(ctx, sh, 2, NUMC_DTYPE_FLOAT32, nullptr);
   float *da = (float *)numc_array_data(a);
   float *db = (float *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++) {
@@ -605,8 +613,8 @@ static int test_matmul_f32_transposed_b(void) {
   int err1 = numc_matmul(a, b, c1);
   ASSERT_MSG_CTX(err1 == 0, "normal matmul should succeed", ctx);
   /* c2 = A @ (B^T)^T — double in-place transpose is identity (same data) */
-  numc_array_transpose(b, axes);
-  numc_array_transpose(b, axes);
+  ASSERT_MSG(numc_array_transpose(b, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(b, axes) == 0, "transpose should succeed");
   int err2 = numc_matmul(a, b, c2);
   ASSERT_MSG_CTX(err2 == 0, "transposed matmul should succeed", ctx);
   float *r1 = (float *)numc_array_data(c1);
@@ -625,10 +633,10 @@ static int test_matmul_i32_transposed_a(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sh[] = {N, N};
   size_t axes[] = {1, 0};
-  NumcArray *a = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *c1 = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
-  NumcArray *c2 = numc_array_zeros(ctx, sh, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c1 = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c2 = numc_array_create(ctx, sh, 2, NUMC_DTYPE_INT32, nullptr);
   int32_t *da = (int32_t *)numc_array_data(a);
   int32_t *db = (int32_t *)numc_array_data(b);
   for (size_t i = 0; i < (size_t)N * N; i++) {
@@ -638,8 +646,8 @@ static int test_matmul_i32_transposed_a(void) {
   int err1 = numc_matmul(a, b, c1);
   ASSERT_MSG_CTX(err1 == 0, "normal matmul should succeed", ctx);
   /* double in-place transpose is identity */
-  numc_array_transpose(a, axes);
-  numc_array_transpose(a, axes);
+  ASSERT_MSG(numc_array_transpose(a, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(a, axes) == 0, "transpose should succeed");
   int err2 = numc_matmul(a, b, c2);
   ASSERT_MSG_CTX(err2 == 0, "transposed matmul should succeed", ctx);
   int32_t *r1 = (int32_t *)numc_array_data(c1);
@@ -656,10 +664,12 @@ static int test_matmul_i32_transposed_a(void) {
 static int test_matmul_packed_128_i32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {128, 128};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *c_fast = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *c_naive = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c_fast =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c_naive =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int32_t *ad = (int32_t *)numc_array_data(a);
   int32_t *bd = (int32_t *)numc_array_data(b);
   for (size_t i = 0; i < 128 * 128; i++) {
@@ -682,10 +692,12 @@ static int test_matmul_packed_128_i32(void) {
 static int test_matmul_packed_67_i16(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {67, 67};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16);
-  NumcArray *c_fast = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16);
-  NumcArray *c_naive = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *c_fast =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *c_naive =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT16, nullptr);
   int16_t *ad = (int16_t *)numc_array_data(a);
   int16_t *bd = (int16_t *)numc_array_data(b);
   for (size_t i = 0; i < 67 * 67; i++) {
@@ -714,10 +726,10 @@ static int test_matmul_packed_67_i16(void) {
   static int NAME(void) {                                                  \
     NumcCtx *ctx = numc_ctx_create();                                      \
     size_t sha[] = {M, K}, shb[] = {K, NN}, shc[] = {M, NN};               \
-    NumcArray *a = numc_array_zeros(ctx, sha, 2, DTYPE);                   \
-    NumcArray *b = numc_array_zeros(ctx, shb, 2, DTYPE);                   \
-    NumcArray *c1 = numc_array_zeros(ctx, shc, 2, DTYPE);                  \
-    NumcArray *c2 = numc_array_zeros(ctx, shc, 2, DTYPE);                  \
+    NumcArray *a = numc_array_create(ctx, sha, 2, DTYPE, nullptr);         \
+    NumcArray *b = numc_array_create(ctx, shb, 2, DTYPE, nullptr);         \
+    NumcArray *c1 = numc_array_create(ctx, shc, 2, DTYPE, nullptr);        \
+    NumcArray *c2 = numc_array_create(ctx, shc, 2, DTYPE, nullptr);        \
     CTYPE *da = (CTYPE *)numc_array_data(a);                               \
     CTYPE *db = (CTYPE *)numc_array_data(b);                               \
     for (size_t i = 0; i < (size_t)(M) * (K); i++)                         \

@@ -6,18 +6,19 @@
 
 int main() {
   NumcCtx *ctx = numc_ctx_create();
-  assert(ctx != NULL);
+  assert(ctx != nullptr);
 
   /* 1. Scalar (0D) . ND */
   {
     float val = 2.0f;
     float data[] = {1, 2, 3, 4};
     NumcArray *a =
-        numc_array_fill(ctx, (size_t[]){0}, 0, NUMC_DTYPE_FLOAT32, &val);
-    NumcArray *b = numc_array_create(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32);
+        numc_array_create(ctx, (size_t[]){0}, 0, NUMC_DTYPE_FLOAT32, &val);
+    NumcArray *b =
+        numc_array_create(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, nullptr);
     numc_array_write(b, data);
     NumcArray *out =
-        numc_array_create(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32);
+        numc_array_create(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
     int err = numc_dot(a, b, out);
     assert(err == 0);
@@ -31,12 +32,14 @@ int main() {
   {
     float d1[] = {1, 2, 3};
     float d2[] = {4, 5, 6};
-    NumcArray *a = numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32);
-    NumcArray *b = numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *a =
+        numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32, nullptr);
+    NumcArray *b =
+        numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32, nullptr);
     numc_array_write(a, d1);
     numc_array_write(b, d2);
     NumcArray *out =
-        numc_array_zeros(ctx, (size_t[]){1}, 1, NUMC_DTYPE_FLOAT32);
+        numc_array_create(ctx, (size_t[]){1}, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
     int err = numc_dot(a, b, out);
     assert(err == 0);
@@ -50,14 +53,14 @@ int main() {
     /* A (2, 3) @ B (3, 2) -> (2, 2) */
     float d1[] = {1, 2, 3, 4, 5, 6};
     float d2[] = {7, 8, 9, 10, 11, 12};
-    NumcArray *a =
-        numc_array_create(ctx, (size_t[]){2, 3}, 2, NUMC_DTYPE_FLOAT32);
-    NumcArray *b =
-        numc_array_create(ctx, (size_t[]){3, 2}, 2, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, (size_t[]){2, 3}, 2,
+                                     NUMC_DTYPE_FLOAT32, nullptr);
+    NumcArray *b = numc_array_create(ctx, (size_t[]){3, 2}, 2,
+                                     NUMC_DTYPE_FLOAT32, nullptr);
     numc_array_write(a, d1);
     numc_array_write(b, d2);
-    NumcArray *out =
-        numc_array_create(ctx, (size_t[]){2, 2}, 2, NUMC_DTYPE_FLOAT32);
+    NumcArray *out = numc_array_create(ctx, (size_t[]){2, 2}, 2,
+                                       NUMC_DTYPE_FLOAT32, nullptr);
 
     int err = numc_dot(a, b, out);
     assert(err == 0);
@@ -76,13 +79,14 @@ int main() {
     /* (2, 3) . (3) -> (2) */
     float d1[] = {1, 2, 3, 4, 5, 6};
     float d2[] = {1, 1, 1};
-    NumcArray *a =
-        numc_array_create(ctx, (size_t[]){2, 3}, 2, NUMC_DTYPE_FLOAT32);
-    NumcArray *b = numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, (size_t[]){2, 3}, 2,
+                                     NUMC_DTYPE_FLOAT32, nullptr);
+    NumcArray *b =
+        numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32, nullptr);
     numc_array_write(a, d1);
     numc_array_write(b, d2);
     NumcArray *out =
-        numc_array_create(ctx, (size_t[]){2}, 1, NUMC_DTYPE_FLOAT32);
+        numc_array_create(ctx, (size_t[]){2}, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
     int err = numc_dot(a, b, out);
     assert(err == 0);
@@ -98,10 +102,11 @@ int main() {
     size_t s_b[] = {4, 3, 5};
     size_t s_o[] = {2, 4, 5};
     NumcArray *a =
-        numc_array_fill(ctx, s_a, 2, NUMC_DTYPE_FLOAT32, &(float){1.0f});
+        numc_array_create(ctx, s_a, 2, NUMC_DTYPE_FLOAT32, &(float){1.0f});
     NumcArray *b =
-        numc_array_fill(ctx, s_b, 3, NUMC_DTYPE_FLOAT32, &(float){1.0f});
-    NumcArray *out = numc_array_zeros(ctx, s_o, 3, NUMC_DTYPE_FLOAT32);
+        numc_array_create(ctx, s_b, 3, NUMC_DTYPE_FLOAT32, &(float){1.0f});
+    NumcArray *out =
+        numc_array_create(ctx, s_o, 3, NUMC_DTYPE_FLOAT32, nullptr);
 
     int err = numc_dot(a, b, out);
     assert(err == 0);
