@@ -43,7 +43,7 @@
  * 8 accumulators: fills one ymm (float32) or two ymm (float64).
  */
 
-#define PAIRWISE_BLOCKSIZE 128
+constexpr int PAIRWISE_BLOCKSIZE = 128;
 
 /**
  * @brief Pairwise summation for float32 (accurate and vectorizable).

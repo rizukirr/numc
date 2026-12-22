@@ -105,7 +105,7 @@ static inline void _reduce_full_op(const struct NumcArray *a,
     }
 
     char *dst = buf;
-    size_t coord[NUMC_MAX_DIMENSIONS] = {0};
+    size_t coord[NUMC_MAX_DIMENSIONS] = {};
 
     if (c_strides[cdim - 1] == a->elem_size) {
       /* Inner dim is contiguous → memcpy whole chunks */

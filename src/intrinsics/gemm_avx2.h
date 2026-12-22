@@ -18,50 +18,50 @@
  * is maintained via 2D IC×JR parallelism: tasks = ceil(M/MC) × ceil(N/NR),
  * giving many more work items than 1D IC-loop alone.
  */
-#define GEMM_F32_MR 6
-#define GEMM_F32_NR 16
-#define GEMM_F32_MC 144
-#define GEMM_F32_KC 256
+constexpr int GEMM_AVX2_F32_MR = 6;
+constexpr int GEMM_AVX2_F32_NR = 16;
+constexpr int GEMM_AVX2_F32_MC = 144;
+constexpr int GEMM_AVX2_F32_KC = 256;
 
-#define GEMM_F64_MR 6
-#define GEMM_F64_NR 8
-#define GEMM_F64_MC 72
-#define GEMM_F64_KC 256
+constexpr int GEMM_AVX2_F64_MR = 6;
+constexpr int GEMM_AVX2_F64_NR = 8;
+constexpr int GEMM_AVX2_F64_MC = 72;
+constexpr int GEMM_AVX2_F64_KC = 256;
 
-#define GEMM_I32_MR 6
-#define GEMM_I32_NR 16
-#define GEMM_I32_MC 72
-#define GEMM_I32_KC 256
+constexpr int GEMM_AVX2_I32_MR = 6;
+constexpr int GEMM_AVX2_I32_NR = 16;
+constexpr int GEMM_AVX2_I32_MC = 72;
+constexpr int GEMM_AVX2_I32_KC = 256;
 
-#define GEMM_I16_MR 6
-#define GEMM_I16_NR 32
-#define GEMM_I16_MC 72
-#define GEMM_I16_KC 512
+constexpr int GEMM_AVX2_I16_MR = 6;
+constexpr int GEMM_AVX2_I16_NR = 32;
+constexpr int GEMM_AVX2_I16_MC = 72;
+constexpr int GEMM_AVX2_I16_KC = 512;
 
-#define GEMM_I64_MR 6
-#define GEMM_I64_NR 8
-#define GEMM_I64_MC 72
-#define GEMM_I64_KC 64
+constexpr int GEMM_AVX2_I64_MR = 6;
+constexpr int GEMM_AVX2_I64_NR = 8;
+constexpr int GEMM_AVX2_I64_MC = 72;
+constexpr int GEMM_AVX2_I64_KC = 64;
 
 /* i8/u8: promoted to i32 accumulators, KC-blocked packed GEMM */
-#define GEMM_I8_MR 6
-#define GEMM_I8_NR 16
-#define GEMM_I8_MC 72
-#define GEMM_I8_KC 512
-#define GEMM_I8_NC 4080
+constexpr int GEMM_AVX2_I8_MR = 6;
+constexpr int GEMM_AVX2_I8_NR = 16;
+constexpr int GEMM_AVX2_I8_MC = 72;
+constexpr int GEMM_AVX2_I8_KC = 512;
+constexpr int GEMM_AVX2_I8_NC = 4080;
 
 /* GEMM OMP threshold on compute volume (M × K × N operations).
  * Threading pays off when compute dominates OMP fork cost (~20-50μs).
  * 256×256: 16.8M ops → ~330μs single-threaded → threading helps.
  * 128×128: 2.1M ops → ~44μs single-threaded → marginal, but threading
  *          still pays off at this size, so we enable it here too. */
-#define GEMM_OMP_THRESHOLD (1 << 20)
+constexpr int GEMM_AVX2_OMP_THRESHOLD = 1 << 20;
 
 /* N-dimension blocking for L3 residency (B panel: KC × NC elements) */
-#define GEMM_F32_NC 4080
-#define GEMM_F64_NC 4080
-#define GEMM_I32_NC 4080
-#define GEMM_I16_NC 4096
+constexpr int GEMM_AVX2_F32_NC = 4080;
+constexpr int GEMM_AVX2_F64_NC = 4080;
+constexpr int GEMM_AVX2_I32_NC = 4080;
+constexpr int GEMM_AVX2_I16_NC = 4096;
 
 /* --- Dedicated .S assembly micro-kernels (x86_64, SysV + Win64 ABI) --- */
 #if (defined(__x86_64__) || defined(_M_X64)) && \
@@ -81,17 +81,9 @@ extern void numc_gemm_f64_6x8_avx2_loop(const double *a, const double *b,
 extern void numc_gemm_ukernel_i32_6x16_avx2(const int32_t *a, const int32_t *b,
                                             int32_t *c, uint64_t kc,
                                             int64_t rso, int first);
-extern void numc_gemm_ukernel_u32_6x16_avx2(const uint32_t *a,
-                                            const uint32_t *b, uint32_t *c,
-                                            uint64_t kc, int64_t rso,
-                                            int first);
 extern void numc_gemm_ukernel_i16_6x32_avx2(const int16_t *a, const int16_t *b,
                                             int16_t *c, uint64_t kc,
                                             int64_t rso, int first);
-extern void numc_gemm_ukernel_u16_6x32_avx2(const uint16_t *a,
-                                            const uint16_t *b, uint16_t *c,
-                                            uint64_t kc, int64_t rso,
-                                            int first);
 extern void numc_gemm_ukernel_i8_6x16_avx2(const int8_t *a, const int8_t *b,
                                            int8_t *c, uint64_t kc, int64_t rso,
                                            int first);
@@ -130,13 +122,14 @@ static inline __m256i _gemm_mask_i64_lanes(size_t lanes) {
 static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_F32_NR <= nc; jr += GEMM_F32_NR) {
+  for (; jr + GEMM_AVX2_F32_NR <= nc; jr += GEMM_AVX2_F32_NR) {
     float *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb + jr;
       _mm_prefetch((const char *)(src + 4 * rsb), _MM_HINT_T0);
-      _mm256_storeu_ps(dest + p * GEMM_F32_NR, _mm256_loadu_ps(src));
-      _mm256_storeu_ps(dest + p * GEMM_F32_NR + 8, _mm256_loadu_ps(src + 8));
+      _mm256_storeu_ps(dest + p * GEMM_AVX2_F32_NR, _mm256_loadu_ps(src));
+      _mm256_storeu_ps(dest + p * GEMM_AVX2_F32_NR + 8,
+                       _mm256_loadu_ps(src + 8));
     }
   }
   if (jr < nc) {
@@ -147,7 +140,7 @@ static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
     __m256i m1 = _gemm_mask_i32_lanes(rem > 8 ? rem - 8 : 0);
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb + jr;
-      float *d = dest + p * GEMM_F32_NR;
+      float *d = dest + p * GEMM_AVX2_F32_NR;
       _mm256_storeu_ps(d, _mm256_maskload_ps(src, m0));
       if (rem > 8) {
         _mm256_storeu_ps(d + 8, _mm256_maskload_ps(src + 8, m1));
@@ -162,12 +155,13 @@ static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
 static inline void _gemm_pack_b_strip_f32(const float *b, float *dest,
                                           size_t kc, size_t nr_pack,
                                           intptr_t rsb) {
-  if (nr_pack == GEMM_F32_NR) {
+  if (nr_pack == GEMM_AVX2_F32_NR) {
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb;
       _mm_prefetch((const char *)(src + 4 * rsb), _MM_HINT_T0);
-      _mm256_storeu_ps(dest + p * GEMM_F32_NR, _mm256_loadu_ps(src));
-      _mm256_storeu_ps(dest + p * GEMM_F32_NR + 8, _mm256_loadu_ps(src + 8));
+      _mm256_storeu_ps(dest + p * GEMM_AVX2_F32_NR, _mm256_loadu_ps(src));
+      _mm256_storeu_ps(dest + p * GEMM_AVX2_F32_NR + 8,
+                       _mm256_loadu_ps(src + 8));
     }
   } else {
     __m256 z = _mm256_setzero_ps();
@@ -175,7 +169,7 @@ static inline void _gemm_pack_b_strip_f32(const float *b, float *dest,
     __m256i m1 = _gemm_mask_i32_lanes(nr_pack > 8 ? nr_pack - 8 : 0);
     for (size_t p = 0; p < kc; p++) {
       const float *src = b + p * rsb;
-      float *d = dest + p * GEMM_F32_NR;
+      float *d = dest + p * GEMM_AVX2_F32_NR;
       _mm256_storeu_ps(d, _mm256_maskload_ps(src, m0));
       if (nr_pack > 8) {
         _mm256_storeu_ps(d + 8, _mm256_maskload_ps(src + 8, m1));
@@ -194,7 +188,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
   size_t ir = 0;
   /* Fast path: csa=1 (row-major A) — gather MR rows with pointer arithmetic */
   if (csa == 1) {
-    for (; ir + GEMM_F32_MR <= mc; ir += GEMM_F32_MR) {
+    for (; ir + GEMM_AVX2_F32_MR <= mc; ir += GEMM_AVX2_F32_MR) {
       float *dest = packed + ir * kc;
       const float *r0 = a + (ir + 0) * rsa;
       const float *r1 = a + (ir + 1) * rsa;
@@ -203,18 +197,18 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
       const float *r4 = a + (ir + 4) * rsa;
       const float *r5 = a + (ir + 5) * rsa;
       /* Prefetch next MR-panel's rows */
-      if (ir + 2 * GEMM_F32_MR <= mc) {
-        _mm_prefetch((const char *)(a + (ir + GEMM_F32_MR + 0) * rsa),
+      if (ir + 2 * GEMM_AVX2_F32_MR <= mc) {
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 0) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F32_MR + 1) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 1) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F32_MR + 2) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 2) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F32_MR + 3) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 3) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F32_MR + 4) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 4) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F32_MR + 5) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 5) * rsa),
                      _MM_HINT_T0);
       }
       /* SIMD transpose: process 8 K-columns at a time.
@@ -264,7 +258,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
         __m128d u_hi_4 = _mm_castps_pd(_mm256_extractf128_ps(u_hi, 1));
         /* Store 8 packed columns of 6 floats (24 bytes each).
          * Layout: [r0,r1,r2,r3] (4 floats) + [r4,r5] (lo/hi of u_*_*) */
-        float *d = dest + p * GEMM_F32_MR;
+        float *d = dest + p * GEMM_AVX2_F32_MR;
         _mm_storeu_ps(d + 0 * 6, c0);
         _mm_storel_pd((double *)(d + 0 * 6 + 4), u_lo_0);
         _mm_storeu_ps(d + 1 * 6, c1);
@@ -284,7 +278,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
       }
       /* Scalar cleanup for kc % 8 remainder */
       for (; p < kc; p++) {
-        float *d = dest + p * GEMM_F32_MR;
+        float *d = dest + p * GEMM_AVX2_F32_MR;
         d[0] = r0[p];
         d[1] = r1[p];
         d[2] = r2[p];
@@ -296,7 +290,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
     if (ir < mc) {
       float *dest = packed + ir * kc;
       size_t rem = mc - ir;
-      __m256i m6 = _gemm_mask_i32_lanes(GEMM_F32_MR);
+      __m256i m6 = _gemm_mask_i32_lanes(GEMM_AVX2_F32_MR);
       for (size_t p = 0; p < kc; p++) {
         float v0 = rem > 0 ? a[(ir + 0) * rsa + p] : 0.0f;
         float v1 = rem > 1 ? a[(ir + 1) * rsa + p] : 0.0f;
@@ -305,22 +299,22 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
         float v4 = rem > 4 ? a[(ir + 4) * rsa + p] : 0.0f;
         float v5 = rem > 5 ? a[(ir + 5) * rsa + p] : 0.0f;
         __m256 vv = _mm256_setr_ps(v0, v1, v2, v3, v4, v5, 0.0f, 0.0f);
-        _mm256_maskstore_ps(dest + p * GEMM_F32_MR, m6, vv);
+        _mm256_maskstore_ps(dest + p * GEMM_AVX2_F32_MR, m6, vv);
       }
     }
     return;
   }
-  for (; ir + GEMM_F32_MR <= mc; ir += GEMM_F32_MR) {
+  for (; ir + GEMM_AVX2_F32_MR <= mc; ir += GEMM_AVX2_F32_MR) {
     float *dest = packed + ir * kc;
     for (size_t p = 0; p < kc; p++) {
-      for (size_t i = 0; i < GEMM_F32_MR; i++)
-        dest[p * GEMM_F32_MR + i] = a[(ir + i) * rsa + p * csa];
+      for (size_t i = 0; i < GEMM_AVX2_F32_MR; i++)
+        dest[p * GEMM_AVX2_F32_MR + i] = a[(ir + i) * rsa + p * csa];
     }
   }
   if (ir < mc) {
     float *dest = packed + ir * kc;
     size_t rem = mc - ir;
-    __m256i m6 = _gemm_mask_i32_lanes(GEMM_F32_MR);
+    __m256i m6 = _gemm_mask_i32_lanes(GEMM_AVX2_F32_MR);
     for (size_t p = 0; p < kc; p++) {
       float v0 = rem > 0 ? a[(ir + 0) * rsa + p * csa] : 0.0f;
       float v1 = rem > 1 ? a[(ir + 1) * rsa + p * csa] : 0.0f;
@@ -329,7 +323,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
       float v4 = rem > 4 ? a[(ir + 4) * rsa + p * csa] : 0.0f;
       float v5 = rem > 5 ? a[(ir + 5) * rsa + p * csa] : 0.0f;
       __m256 vv = _mm256_setr_ps(v0, v1, v2, v3, v4, v5, 0.0f, 0.0f);
-      _mm256_maskstore_ps(dest + p * GEMM_F32_MR, m6, vv);
+      _mm256_maskstore_ps(dest + p * GEMM_AVX2_F32_MR, m6, vv);
     }
   }
 }
@@ -339,13 +333,14 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
 static inline void gemm_pack_b_f64(const double *b, double *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_F64_NR <= nc; jr += GEMM_F64_NR) {
+  for (; jr + GEMM_AVX2_F64_NR <= nc; jr += GEMM_AVX2_F64_NR) {
     double *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb + jr;
       _mm_prefetch((const char *)(src + 4 * rsb), _MM_HINT_T0);
-      _mm256_storeu_pd(dest + p * GEMM_F64_NR, _mm256_loadu_pd(src));
-      _mm256_storeu_pd(dest + p * GEMM_F64_NR + 4, _mm256_loadu_pd(src + 4));
+      _mm256_storeu_pd(dest + p * GEMM_AVX2_F64_NR, _mm256_loadu_pd(src));
+      _mm256_storeu_pd(dest + p * GEMM_AVX2_F64_NR + 4,
+                       _mm256_loadu_pd(src + 4));
     }
   }
   if (jr < nc) {
@@ -356,7 +351,7 @@ static inline void gemm_pack_b_f64(const double *b, double *packed, size_t kc,
     __m256i m1 = _gemm_mask_i64_lanes(rem > 4 ? rem - 4 : 0);
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb + jr;
-      double *d = dest + p * GEMM_F64_NR;
+      double *d = dest + p * GEMM_AVX2_F64_NR;
       _mm256_storeu_pd(d, _mm256_maskload_pd(src, m0));
       if (rem > 4) {
         _mm256_storeu_pd(d + 4, _mm256_maskload_pd(src + 4, m1));
@@ -370,12 +365,13 @@ static inline void gemm_pack_b_f64(const double *b, double *packed, size_t kc,
 static inline void _gemm_pack_b_strip_f64(const double *b, double *dest,
                                           size_t kc, size_t nr_pack,
                                           intptr_t rsb) {
-  if (nr_pack == GEMM_F64_NR) {
+  if (nr_pack == GEMM_AVX2_F64_NR) {
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb;
       _mm_prefetch((const char *)(src + 4 * rsb), _MM_HINT_T0);
-      _mm256_storeu_pd(dest + p * GEMM_F64_NR, _mm256_loadu_pd(src));
-      _mm256_storeu_pd(dest + p * GEMM_F64_NR + 4, _mm256_loadu_pd(src + 4));
+      _mm256_storeu_pd(dest + p * GEMM_AVX2_F64_NR, _mm256_loadu_pd(src));
+      _mm256_storeu_pd(dest + p * GEMM_AVX2_F64_NR + 4,
+                       _mm256_loadu_pd(src + 4));
     }
   } else {
     __m256d z = _mm256_setzero_pd();
@@ -383,7 +379,7 @@ static inline void _gemm_pack_b_strip_f64(const double *b, double *dest,
     __m256i m1 = _gemm_mask_i64_lanes(nr_pack > 4 ? nr_pack - 4 : 0);
     for (size_t p = 0; p < kc; p++) {
       const double *src = b + p * rsb;
-      double *d = dest + p * GEMM_F64_NR;
+      double *d = dest + p * GEMM_AVX2_F64_NR;
       _mm256_storeu_pd(d, _mm256_maskload_pd(src, m0));
       if (nr_pack > 4) {
         _mm256_storeu_pd(d + 4, _mm256_maskload_pd(src + 4, m1));
@@ -399,7 +395,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
   size_t ir = 0;
   /* Fast path: csa=1 (row-major A) — gather MR rows with pointer arithmetic */
   if (csa == 1) {
-    for (; ir + GEMM_F64_MR <= mc; ir += GEMM_F64_MR) {
+    for (; ir + GEMM_AVX2_F64_MR <= mc; ir += GEMM_AVX2_F64_MR) {
       double *dest = packed + ir * kc;
       const double *r0 = a + (ir + 0) * rsa;
       const double *r1 = a + (ir + 1) * rsa;
@@ -408,18 +404,18 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
       const double *r4 = a + (ir + 4) * rsa;
       const double *r5 = a + (ir + 5) * rsa;
       /* Prefetch next MR-panel's rows */
-      if (ir + 2 * GEMM_F64_MR <= mc) {
-        _mm_prefetch((const char *)(a + (ir + GEMM_F64_MR + 0) * rsa),
+      if (ir + 2 * GEMM_AVX2_F64_MR <= mc) {
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 0) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F64_MR + 1) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 1) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F64_MR + 2) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 2) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F64_MR + 3) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 3) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F64_MR + 4) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 4) * rsa),
                      _MM_HINT_T0);
-        _mm_prefetch((const char *)(a + (ir + GEMM_F64_MR + 5) * rsa),
+        _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 5) * rsa),
                      _MM_HINT_T0);
       }
       /* BLIS-style SIMD transpose: process 4 K-columns at a time.
@@ -449,7 +445,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
         __m128d u2 = _mm256_extractf128_pd(u0, 1); /* [r4_2,r5_2] */
         __m128d u3 = _mm256_extractf128_pd(u1, 1); /* [r4_3,r5_3] */
         /* Store 4 packed columns of 6 doubles (48 bytes each) */
-        double *d = dest + p * GEMM_F64_MR;
+        double *d = dest + p * GEMM_AVX2_F64_MR;
         _mm256_storeu_pd(d + 0 * 6, c0);
         _mm_storeu_pd(d + 0 * 6 + 4, _mm256_castpd256_pd128(u0));
         _mm256_storeu_pd(d + 1 * 6, c1);
@@ -461,7 +457,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
       }
       /* Scalar cleanup for kc % 4 remainder */
       for (; p < kc; p++) {
-        double *d = dest + p * GEMM_F64_MR;
+        double *d = dest + p * GEMM_AVX2_F64_MR;
         d[0] = r0[p];
         d[1] = r1[p];
         d[2] = r2[p];
@@ -481,19 +477,19 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
         double v3 = rem > 3 ? a[(ir + 3) * rsa + p] : 0.0;
         double v4 = rem > 4 ? a[(ir + 4) * rsa + p] : 0.0;
         double v5 = rem > 5 ? a[(ir + 5) * rsa + p] : 0.0;
-        _mm256_storeu_pd(dest + p * GEMM_F64_MR,
+        _mm256_storeu_pd(dest + p * GEMM_AVX2_F64_MR,
                          _mm256_setr_pd(v0, v1, v2, v3));
-        _mm256_maskstore_pd(dest + p * GEMM_F64_MR + 4, m2,
+        _mm256_maskstore_pd(dest + p * GEMM_AVX2_F64_MR + 4, m2,
                             _mm256_setr_pd(v4, v5, 0.0, 0.0));
       }
     }
     return;
   }
-  for (; ir + GEMM_F64_MR <= mc; ir += GEMM_F64_MR) {
+  for (; ir + GEMM_AVX2_F64_MR <= mc; ir += GEMM_AVX2_F64_MR) {
     double *dest = packed + ir * kc;
     for (size_t p = 0; p < kc; p++) {
-      for (size_t i = 0; i < GEMM_F64_MR; i++)
-        dest[p * GEMM_F64_MR + i] = a[(ir + i) * rsa + p * csa];
+      for (size_t i = 0; i < GEMM_AVX2_F64_MR; i++)
+        dest[p * GEMM_AVX2_F64_MR + i] = a[(ir + i) * rsa + p * csa];
     }
   }
   if (ir < mc) {
@@ -507,8 +503,9 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
       double v3 = rem > 3 ? a[(ir + 3) * rsa + p * csa] : 0.0;
       double v4 = rem > 4 ? a[(ir + 4) * rsa + p * csa] : 0.0;
       double v5 = rem > 5 ? a[(ir + 5) * rsa + p * csa] : 0.0;
-      _mm256_storeu_pd(dest + p * GEMM_F64_MR, _mm256_setr_pd(v0, v1, v2, v3));
-      _mm256_maskstore_pd(dest + p * GEMM_F64_MR + 4, m2,
+      _mm256_storeu_pd(dest + p * GEMM_AVX2_F64_MR,
+                       _mm256_setr_pd(v0, v1, v2, v3));
+      _mm256_maskstore_pd(dest + p * GEMM_AVX2_F64_MR + 4, m2,
                           _mm256_setr_pd(v4, v5, 0.0, 0.0));
     }
   }
@@ -853,43 +850,43 @@ static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
                                  size_t m_dim, size_t k_dim, size_t n_dim,
                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
                                  intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_F32_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_AVX2_F32_NC, n_dim);
   float *packed_b = (float *)numc_malloc(
-      32, GEMM_F32_KC * (nc_max + GEMM_F32_NR) * sizeof(float));
+      32, GEMM_AVX2_F32_KC * (nc_max + GEMM_AVX2_F32_NR) * sizeof(float));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_F32_NC) {
-    size_t nc = GEMM_MIN(GEMM_F32_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_F32_NR - 1) / GEMM_F32_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_F32_NC) {
+    size_t nc = GEMM_MIN(GEMM_AVX2_F32_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_AVX2_F32_NR - 1) / GEMM_AVX2_F32_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_AVX2_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(32) float packed_a[GEMM_F32_MC * GEMM_F32_KC];
+      alignas(32) float packed_a[GEMM_AVX2_F32_MC * GEMM_AVX2_F32_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F32_KC) {
-        size_t kc = GEMM_MIN(GEMM_F32_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_F32_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_F32_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_F32_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_F32_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_AVX2_F32_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_AVX2_F32_NR, nc - jj);
           _gemm_pack_b_strip_f32(b + pc * rsb + (jc + jj), packed_b + jj * kc,
                                  kc, nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_F32_MC - 1) / GEMM_F32_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_F32_MC - 1) / GEMM_AVX2_F32_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F32_MC;
-          size_t jr = (task % n_jr) * GEMM_F32_NR;
-          size_t mc = GEMM_MIN(GEMM_F32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F32_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_F32_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_F32_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_F32_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_F32_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_f32(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
@@ -898,53 +895,55 @@ static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
           }
 
           {
-            size_t mr_full = mc / GEMM_F32_MR;
-            size_t mr_rem = mc % GEMM_F32_MR;
-            if (nr_cur == GEMM_F32_NR && mr_full > 0) {
+            size_t mr_full = mc / GEMM_AVX2_F32_MR;
+            size_t mr_rem = mc % GEMM_AVX2_F32_MR;
+            if (nr_cur == GEMM_AVX2_F32_NR && mr_full > 0) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_f32_6x16_avx2_loop(
                   packed_a, packed_b + jr * kc, out + ic * rso + (jc + jr),
                   (uint64_t)kc, (int64_t)rso, first, mr_full);
 #else
-              for (size_t ir = 0; ir < mr_full * GEMM_F32_MR; ir += GEMM_F32_MR)
+              for (size_t ir = 0; ir < mr_full * GEMM_AVX2_F32_MR;
+                   ir += GEMM_AVX2_F32_MR)
                 gemm_ukernel_f32_6x16(packed_a + ir * kc, packed_b + jr * kc,
                                       out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                      GEMM_F32_MR, GEMM_F32_NR, rso, first);
+                                      GEMM_AVX2_F32_MR, GEMM_AVX2_F32_NR, rso,
+                                      first);
 #endif
             }
-            if (nr_cur == GEMM_F32_NR && mr_rem > 0) {
-              size_t ir = mr_full * GEMM_F32_MR;
-              NUMC_ALIGNAS(32) float tmp[GEMM_F32_MR * GEMM_F32_NR];
+            if (nr_cur == GEMM_AVX2_F32_NR && mr_rem > 0) {
+              size_t ir = mr_full * GEMM_AVX2_F32_MR;
+              alignas(32) float tmp[GEMM_AVX2_F32_MR * GEMM_AVX2_F32_NR];
               gemm_ukernel_f32_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_F32_MR, GEMM_F32_NR,
-                                    GEMM_F32_NR, 1);
+                                    kc, 1, GEMM_AVX2_F32_MR, GEMM_AVX2_F32_NR,
+                                    GEMM_AVX2_F32_NR, 1);
               float *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F32_NR; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F32_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F32_NR; jj++)
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F32_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F32_NR; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F32_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F32_NR; jj++)
+                    dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F32_NR + jj];
               }
             }
-            if (nr_cur != GEMM_F32_NR) {
-              for (size_t ir = 0; ir < mc; ir += GEMM_F32_MR) {
-                size_t mr_cur = GEMM_MIN(GEMM_F32_MR, mc - ir);
-                NUMC_ALIGNAS(32) float tmp[GEMM_F32_MR * GEMM_F32_NR];
+            if (nr_cur != GEMM_AVX2_F32_NR) {
+              for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_F32_MR) {
+                size_t mr_cur = GEMM_MIN(GEMM_AVX2_F32_MR, mc - ir);
+                alignas(32) float tmp[GEMM_AVX2_F32_MR * GEMM_AVX2_F32_NR];
                 gemm_ukernel_f32_6x16(packed_a + ir * kc, packed_b + jr * kc,
-                                      tmp, kc, 1, GEMM_F32_MR, GEMM_F32_NR,
-                                      GEMM_F32_NR, 1);
+                                      tmp, kc, 1, GEMM_AVX2_F32_MR,
+                                      GEMM_AVX2_F32_NR, GEMM_AVX2_F32_NR, 1);
                 float *dst = out + (ic + ir) * rso + (jc + jr);
                 if (first) {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] = tmp[ii * GEMM_F32_NR + jj];
+                      dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F32_NR + jj];
                 } else {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] += tmp[ii * GEMM_F32_NR + jj];
+                      dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F32_NR + jj];
                 }
               }
             }
@@ -954,75 +953,77 @@ static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
     }
 #else
     {
-      NUMC_ALIGNAS(32) float packed_a[GEMM_F32_MC * GEMM_F32_KC];
+      alignas(32) float packed_a[GEMM_AVX2_F32_MC * GEMM_AVX2_F32_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F32_KC) {
-        size_t kc = GEMM_MIN(GEMM_F32_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_F32_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_F32_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_f32(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_F32_MC - 1) / GEMM_F32_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_F32_MC - 1) / GEMM_AVX2_F32_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F32_MC;
-          size_t jr = (task % n_jr) * GEMM_F32_NR;
-          size_t mc = GEMM_MIN(GEMM_F32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F32_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_F32_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_F32_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_F32_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_F32_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_f32(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
                             csa);
 
           {
-            size_t mr_full = mc / GEMM_F32_MR;
-            size_t mr_rem = mc % GEMM_F32_MR;
-            if (nr_cur == GEMM_F32_NR && mr_full > 0) {
+            size_t mr_full = mc / GEMM_AVX2_F32_MR;
+            size_t mr_rem = mc % GEMM_AVX2_F32_MR;
+            if (nr_cur == GEMM_AVX2_F32_NR && mr_full > 0) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_f32_6x16_avx2_loop(
                   packed_a, packed_b + jr * kc, out + ic * rso + (jc + jr),
                   (uint64_t)kc, (int64_t)rso, first, mr_full);
 #else
-              for (size_t ir = 0; ir < mr_full * GEMM_F32_MR; ir += GEMM_F32_MR)
+              for (size_t ir = 0; ir < mr_full * GEMM_AVX2_F32_MR;
+                   ir += GEMM_AVX2_F32_MR)
                 gemm_ukernel_f32_6x16(packed_a + ir * kc, packed_b + jr * kc,
                                       out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                      GEMM_F32_MR, GEMM_F32_NR, rso, first);
+                                      GEMM_AVX2_F32_MR, GEMM_AVX2_F32_NR, rso,
+                                      first);
 #endif
             }
-            if (nr_cur == GEMM_F32_NR && mr_rem > 0) {
-              size_t ir = mr_full * GEMM_F32_MR;
-              NUMC_ALIGNAS(32) float tmp[GEMM_F32_MR * GEMM_F32_NR];
+            if (nr_cur == GEMM_AVX2_F32_NR && mr_rem > 0) {
+              size_t ir = mr_full * GEMM_AVX2_F32_MR;
+              alignas(32) float tmp[GEMM_AVX2_F32_MR * GEMM_AVX2_F32_NR];
               gemm_ukernel_f32_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_F32_MR, GEMM_F32_NR,
-                                    GEMM_F32_NR, 1);
+                                    kc, 1, GEMM_AVX2_F32_MR, GEMM_AVX2_F32_NR,
+                                    GEMM_AVX2_F32_NR, 1);
               float *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F32_NR; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F32_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F32_NR; jj++)
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F32_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F32_NR; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F32_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F32_NR; jj++)
+                    dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F32_NR + jj];
               }
             }
-            if (nr_cur != GEMM_F32_NR) {
-              for (size_t ir = 0; ir < mc; ir += GEMM_F32_MR) {
-                size_t mr_cur = GEMM_MIN(GEMM_F32_MR, mc - ir);
-                NUMC_ALIGNAS(32) float tmp[GEMM_F32_MR * GEMM_F32_NR];
+            if (nr_cur != GEMM_AVX2_F32_NR) {
+              for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_F32_MR) {
+                size_t mr_cur = GEMM_MIN(GEMM_AVX2_F32_MR, mc - ir);
+                alignas(32) float tmp[GEMM_AVX2_F32_MR * GEMM_AVX2_F32_NR];
                 gemm_ukernel_f32_6x16(packed_a + ir * kc, packed_b + jr * kc,
-                                      tmp, kc, 1, GEMM_F32_MR, GEMM_F32_NR,
-                                      GEMM_F32_NR, 1);
+                                      tmp, kc, 1, GEMM_AVX2_F32_MR,
+                                      GEMM_AVX2_F32_NR, GEMM_AVX2_F32_NR, 1);
                 float *dst = out + (ic + ir) * rso + (jc + jr);
                 if (first) {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] = tmp[ii * GEMM_F32_NR + jj];
+                      dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F32_NR + jj];
                 } else {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] += tmp[ii * GEMM_F32_NR + jj];
+                      dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F32_NR + jj];
                 }
               }
             }
@@ -1378,43 +1379,43 @@ static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
                                  size_t m_dim, size_t k_dim, size_t n_dim,
                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
                                  intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_F64_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_AVX2_F64_NC, n_dim);
   double *packed_b = (double *)numc_malloc(
-      32, GEMM_F64_KC * (nc_max + GEMM_F64_NR) * sizeof(double));
+      32, GEMM_AVX2_F64_KC * (nc_max + GEMM_AVX2_F64_NR) * sizeof(double));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_F64_NC) {
-    size_t nc = GEMM_MIN(GEMM_F64_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_F64_NR - 1) / GEMM_F64_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_F64_NC) {
+    size_t nc = GEMM_MIN(GEMM_AVX2_F64_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_AVX2_F64_NR - 1) / GEMM_AVX2_F64_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_AVX2_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(32) double packed_a[GEMM_F64_MC * GEMM_F64_KC];
+      alignas(32) double packed_a[GEMM_AVX2_F64_MC * GEMM_AVX2_F64_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F64_KC) {
-        size_t kc = GEMM_MIN(GEMM_F64_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_F64_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_F64_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_F64_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_F64_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_AVX2_F64_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_AVX2_F64_NR, nc - jj);
           _gemm_pack_b_strip_f64(b + pc * rsb + (jc + jj), packed_b + jj * kc,
                                  kc, nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_F64_MC - 1) / GEMM_F64_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_F64_MC - 1) / GEMM_AVX2_F64_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F64_MC;
-          size_t jr = (task % n_jr) * GEMM_F64_NR;
-          size_t mc = GEMM_MIN(GEMM_F64_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F64_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_F64_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_F64_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_F64_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_F64_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_f64(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
@@ -1423,53 +1424,55 @@ static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
           }
 
           {
-            size_t mr_full = mc / GEMM_F64_MR;
-            size_t mr_rem = mc % GEMM_F64_MR;
-            if (nr_cur == GEMM_F64_NR && mr_full > 0) {
+            size_t mr_full = mc / GEMM_AVX2_F64_MR;
+            size_t mr_rem = mc % GEMM_AVX2_F64_MR;
+            if (nr_cur == GEMM_AVX2_F64_NR && mr_full > 0) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_f64_6x8_avx2_loop(
                   packed_a, packed_b + jr * kc, out + ic * rso + (jc + jr),
                   (uint64_t)kc, (int64_t)rso, first, mr_full);
 #else
-              for (size_t ir = 0; ir < mr_full * GEMM_F64_MR; ir += GEMM_F64_MR)
+              for (size_t ir = 0; ir < mr_full * GEMM_AVX2_F64_MR;
+                   ir += GEMM_AVX2_F64_MR)
                 gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc,
                                      out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                     GEMM_F64_MR, GEMM_F64_NR, rso, first);
+                                     GEMM_AVX2_F64_MR, GEMM_AVX2_F64_NR, rso,
+                                     first);
 #endif
             }
-            if (nr_cur == GEMM_F64_NR && mr_rem > 0) {
-              size_t ir = mr_full * GEMM_F64_MR;
-              NUMC_ALIGNAS(32) double tmp[GEMM_F64_MR * GEMM_F64_NR];
+            if (nr_cur == GEMM_AVX2_F64_NR && mr_rem > 0) {
+              size_t ir = mr_full * GEMM_AVX2_F64_MR;
+              alignas(32) double tmp[GEMM_AVX2_F64_MR * GEMM_AVX2_F64_NR];
               gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, 1, GEMM_F64_MR, GEMM_F64_NR, GEMM_F64_NR,
-                                   1);
+                                   kc, 1, GEMM_AVX2_F64_MR, GEMM_AVX2_F64_NR,
+                                   GEMM_AVX2_F64_NR, 1);
               double *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F64_NR; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F64_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F64_NR; jj++)
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F64_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F64_NR; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F64_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F64_NR; jj++)
+                    dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F64_NR + jj];
               }
             }
-            if (nr_cur != GEMM_F64_NR) {
-              for (size_t ir = 0; ir < mc; ir += GEMM_F64_MR) {
-                size_t mr_cur = GEMM_MIN(GEMM_F64_MR, mc - ir);
-                NUMC_ALIGNAS(32) double tmp[GEMM_F64_MR * GEMM_F64_NR];
+            if (nr_cur != GEMM_AVX2_F64_NR) {
+              for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_F64_MR) {
+                size_t mr_cur = GEMM_MIN(GEMM_AVX2_F64_MR, mc - ir);
+                alignas(32) double tmp[GEMM_AVX2_F64_MR * GEMM_AVX2_F64_NR];
                 gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc,
-                                     tmp, kc, 1, GEMM_F64_MR, GEMM_F64_NR,
-                                     GEMM_F64_NR, 1);
+                                     tmp, kc, 1, GEMM_AVX2_F64_MR,
+                                     GEMM_AVX2_F64_NR, GEMM_AVX2_F64_NR, 1);
                 double *dst = out + (ic + ir) * rso + (jc + jr);
                 if (first) {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] = tmp[ii * GEMM_F64_NR + jj];
+                      dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F64_NR + jj];
                 } else {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] += tmp[ii * GEMM_F64_NR + jj];
+                      dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F64_NR + jj];
                 }
               }
             }
@@ -1479,75 +1482,77 @@ static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
     }
 #else
     {
-      NUMC_ALIGNAS(32) double packed_a[GEMM_F64_MC * GEMM_F64_KC];
+      alignas(32) double packed_a[GEMM_AVX2_F64_MC * GEMM_AVX2_F64_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_F64_KC) {
-        size_t kc = GEMM_MIN(GEMM_F64_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_F64_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_F64_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_f64(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_F64_MC - 1) / GEMM_F64_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_F64_MC - 1) / GEMM_AVX2_F64_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_F64_MC;
-          size_t jr = (task % n_jr) * GEMM_F64_NR;
-          size_t mc = GEMM_MIN(GEMM_F64_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_F64_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_F64_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_F64_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_F64_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_F64_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_f64(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
                             csa);
 
           {
-            size_t mr_full = mc / GEMM_F64_MR;
-            size_t mr_rem = mc % GEMM_F64_MR;
-            if (nr_cur == GEMM_F64_NR && mr_full > 0) {
+            size_t mr_full = mc / GEMM_AVX2_F64_MR;
+            size_t mr_rem = mc % GEMM_AVX2_F64_MR;
+            if (nr_cur == GEMM_AVX2_F64_NR && mr_full > 0) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_f64_6x8_avx2_loop(
                   packed_a, packed_b + jr * kc, out + ic * rso + (jc + jr),
                   (uint64_t)kc, (int64_t)rso, first, mr_full);
 #else
-              for (size_t ir = 0; ir < mr_full * GEMM_F64_MR; ir += GEMM_F64_MR)
+              for (size_t ir = 0; ir < mr_full * GEMM_AVX2_F64_MR;
+                   ir += GEMM_AVX2_F64_MR)
                 gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc,
                                      out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                     GEMM_F64_MR, GEMM_F64_NR, rso, first);
+                                     GEMM_AVX2_F64_MR, GEMM_AVX2_F64_NR, rso,
+                                     first);
 #endif
             }
-            if (nr_cur == GEMM_F64_NR && mr_rem > 0) {
-              size_t ir = mr_full * GEMM_F64_MR;
-              NUMC_ALIGNAS(32) double tmp[GEMM_F64_MR * GEMM_F64_NR];
+            if (nr_cur == GEMM_AVX2_F64_NR && mr_rem > 0) {
+              size_t ir = mr_full * GEMM_AVX2_F64_MR;
+              alignas(32) double tmp[GEMM_AVX2_F64_MR * GEMM_AVX2_F64_NR];
               gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, 1, GEMM_F64_MR, GEMM_F64_NR, GEMM_F64_NR,
-                                   1);
+                                   kc, 1, GEMM_AVX2_F64_MR, GEMM_AVX2_F64_NR,
+                                   GEMM_AVX2_F64_NR, 1);
               double *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F64_NR; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_F64_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F64_NR; jj++)
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F64_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_rem; ii++)
-                  for (size_t jj = 0; jj < GEMM_F64_NR; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_F64_NR + jj];
+                  for (size_t jj = 0; jj < GEMM_AVX2_F64_NR; jj++)
+                    dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F64_NR + jj];
               }
             }
-            if (nr_cur != GEMM_F64_NR) {
-              for (size_t ir = 0; ir < mc; ir += GEMM_F64_MR) {
-                size_t mr_cur = GEMM_MIN(GEMM_F64_MR, mc - ir);
-                NUMC_ALIGNAS(32) double tmp[GEMM_F64_MR * GEMM_F64_NR];
+            if (nr_cur != GEMM_AVX2_F64_NR) {
+              for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_F64_MR) {
+                size_t mr_cur = GEMM_MIN(GEMM_AVX2_F64_MR, mc - ir);
+                alignas(32) double tmp[GEMM_AVX2_F64_MR * GEMM_AVX2_F64_NR];
                 gemm_ukernel_f64_6x8(packed_a + ir * kc, packed_b + jr * kc,
-                                     tmp, kc, 1, GEMM_F64_MR, GEMM_F64_NR,
-                                     GEMM_F64_NR, 1);
+                                     tmp, kc, 1, GEMM_AVX2_F64_MR,
+                                     GEMM_AVX2_F64_NR, GEMM_AVX2_F64_NR, 1);
                 double *dst = out + (ic + ir) * rso + (jc + jr);
                 if (first) {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] = tmp[ii * GEMM_F64_NR + jj];
+                      dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_F64_NR + jj];
                 } else {
                   for (size_t ii = 0; ii < mr_cur; ii++)
                     for (size_t jj = 0; jj < nr_cur; jj++)
-                      dst[ii * rso + jj] += tmp[ii * GEMM_F64_NR + jj];
+                      dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_F64_NR + jj];
                 }
               }
             }
@@ -1569,13 +1574,13 @@ static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
 static inline void gemm_pack_b_i32(const int32_t *b, int32_t *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_I32_NR <= nc; jr += GEMM_I32_NR) {
+  for (; jr + GEMM_AVX2_I32_NR <= nc; jr += GEMM_AVX2_I32_NR) {
     int32_t *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const int32_t *src = b + p * rsb + jr;
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I32_NR),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I32_NR),
                           _mm256_loadu_si256((__m256i *)src));
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I32_NR + 8),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I32_NR + 8),
                           _mm256_loadu_si256((__m256i *)(src + 8)));
     }
   }
@@ -1587,7 +1592,7 @@ static inline void gemm_pack_b_i32(const int32_t *b, int32_t *packed, size_t kc,
     __m256i m1 = _gemm_mask_i32_lanes(rem > 8 ? rem - 8 : 0);
     for (size_t p = 0; p < kc; p++) {
       const int32_t *src = b + p * rsb + jr;
-      int32_t *d = dest + p * GEMM_I32_NR;
+      int32_t *d = dest + p * GEMM_AVX2_I32_NR;
       _mm256_storeu_si256((__m256i *)d, _mm256_maskload_epi32(src, m0));
       if (rem > 8) {
         _mm256_storeu_si256((__m256i *)(d + 8),
@@ -1603,12 +1608,12 @@ static inline void gemm_pack_b_i32(const int32_t *b, int32_t *packed, size_t kc,
 static inline void _gemm_pack_b_strip_i32(const int32_t *b, int32_t *dest,
                                           size_t kc, size_t nr_pack,
                                           intptr_t rsb) {
-  if (nr_pack == GEMM_I32_NR) {
+  if (nr_pack == GEMM_AVX2_I32_NR) {
     for (size_t p = 0; p < kc; p++) {
       const int32_t *src = b + p * rsb;
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I32_NR),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I32_NR),
                           _mm256_loadu_si256((__m256i *)src));
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I32_NR + 8),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I32_NR + 8),
                           _mm256_loadu_si256((__m256i *)(src + 8)));
     }
   } else {
@@ -1617,7 +1622,7 @@ static inline void _gemm_pack_b_strip_i32(const int32_t *b, int32_t *dest,
     __m256i m1 = _gemm_mask_i32_lanes(nr_pack > 8 ? nr_pack - 8 : 0);
     for (size_t p = 0; p < kc; p++) {
       const int32_t *src = b + p * rsb;
-      int32_t *d = dest + p * GEMM_I32_NR;
+      int32_t *d = dest + p * GEMM_AVX2_I32_NR;
       _mm256_storeu_si256((__m256i *)d, _mm256_maskload_epi32(src, m0));
       if (nr_pack > 8) {
         _mm256_storeu_si256((__m256i *)(d + 8),
@@ -1637,7 +1642,7 @@ static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
   size_t ir = 0;
   /* Fast path: csa=1 (row-major A) — gather MR rows with SIMD transpose */
   if (csa == 1) {
-    for (; ir + GEMM_I32_MR <= mc; ir += GEMM_I32_MR) {
+    for (; ir + GEMM_AVX2_I32_MR <= mc; ir += GEMM_AVX2_I32_MR) {
       int32_t *dest = packed + ir * kc;
       const int32_t *r0 = a + (ir + 0) * rsa;
       const int32_t *r1 = a + (ir + 1) * rsa;
@@ -1680,7 +1685,7 @@ static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
         __m128d u_lo_4 = _mm_castps_pd(_mm256_extractf128_ps(u_lo, 1));
         __m128d u_hi_0 = _mm_castps_pd(_mm256_castps256_ps128(u_hi));
         __m128d u_hi_4 = _mm_castps_pd(_mm256_extractf128_ps(u_hi, 1));
-        float *d = (float *)(dest + p * GEMM_I32_MR);
+        float *d = (float *)(dest + p * GEMM_AVX2_I32_MR);
         _mm_storeu_ps(d + 0 * 6, c0);
         _mm_storel_pd((double *)(d + 0 * 6 + 4), u_lo_0);
         _mm_storeu_ps(d + 1 * 6, c1);
@@ -1699,7 +1704,7 @@ static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
         _mm_storeh_pd((double *)(d + 7 * 6 + 4), u_hi_4);
       }
       for (; p < kc; p++) {
-        int32_t *d = dest + p * GEMM_I32_MR;
+        int32_t *d = dest + p * GEMM_AVX2_I32_MR;
         d[0] = r0[p];
         d[1] = r1[p];
         d[2] = r2[p];
@@ -1712,7 +1717,7 @@ static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
       int32_t *dest = packed + ir * kc;
       size_t rem = mc - ir;
       for (size_t p = 0; p < kc; p++) {
-        int32_t *d = dest + p * GEMM_I32_MR;
+        int32_t *d = dest + p * GEMM_AVX2_I32_MR;
         d[0] = rem > 0 ? a[(ir + 0) * rsa + p] : 0;
         d[1] = rem > 1 ? a[(ir + 1) * rsa + p] : 0;
         d[2] = rem > 2 ? a[(ir + 2) * rsa + p] : 0;
@@ -1723,18 +1728,18 @@ static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
     }
     return;
   }
-  for (; ir + GEMM_I32_MR <= mc; ir += GEMM_I32_MR) {
+  for (; ir + GEMM_AVX2_I32_MR <= mc; ir += GEMM_AVX2_I32_MR) {
     int32_t *dest = packed + ir * kc;
     for (size_t p = 0; p < kc; p++) {
-      for (size_t i = 0; i < GEMM_I32_MR; i++)
-        dest[p * GEMM_I32_MR + i] = a[(ir + i) * rsa + p * csa];
+      for (size_t i = 0; i < GEMM_AVX2_I32_MR; i++)
+        dest[p * GEMM_AVX2_I32_MR + i] = a[(ir + i) * rsa + p * csa];
     }
   }
   if (ir < mc) {
     int32_t *dest = packed + ir * kc;
     size_t rem = mc - ir;
     for (size_t p = 0; p < kc; p++) {
-      int32_t *d = dest + p * GEMM_I32_MR;
+      int32_t *d = dest + p * GEMM_AVX2_I32_MR;
       d[0] = rem > 0 ? a[(ir + 0) * rsa + p * csa] : 0;
       d[1] = rem > 1 ? a[(ir + 1) * rsa + p * csa] : 0;
       d[2] = rem > 2 ? a[(ir + 2) * rsa + p * csa] : 0;
@@ -1842,43 +1847,43 @@ static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
                                  int32_t *out, size_t m_dim, size_t k_dim,
                                  size_t n_dim, intptr_t rsa, intptr_t csa,
                                  intptr_t rsb, intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_I32_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_AVX2_I32_NC, n_dim);
   int32_t *packed_b = (int32_t *)numc_malloc(
-      32, GEMM_I32_KC * (nc_max + GEMM_I32_NR) * sizeof(int32_t));
+      32, GEMM_AVX2_I32_KC * (nc_max + GEMM_AVX2_I32_NR) * sizeof(int32_t));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_I32_NC) {
-    size_t nc = GEMM_MIN(GEMM_I32_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_I32_NR - 1) / GEMM_I32_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I32_NC) {
+    size_t nc = GEMM_MIN(GEMM_AVX2_I32_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_AVX2_I32_NR - 1) / GEMM_AVX2_I32_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_AVX2_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(32) int32_t packed_a[GEMM_I32_MC * GEMM_I32_KC];
+      alignas(32) int32_t packed_a[GEMM_AVX2_I32_MC * GEMM_AVX2_I32_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I32_KC) {
-        size_t kc = GEMM_MIN(GEMM_I32_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I32_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I32_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_I32_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_I32_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_AVX2_I32_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_AVX2_I32_NR, nc - jj);
           _gemm_pack_b_strip_i32(b + pc * rsb + (jc + jj), packed_b + jj * kc,
                                  kc, nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_I32_MC - 1) / GEMM_I32_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I32_MC - 1) / GEMM_AVX2_I32_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I32_MC;
-          size_t jr = (task % n_jr) * GEMM_I32_NR;
-          size_t mc = GEMM_MIN(GEMM_I32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I32_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I32_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I32_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I32_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I32_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_i32(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
@@ -1886,9 +1891,9 @@ static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
             last_ic = ic;
           }
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I32_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I32_MR, mc - ir);
-            if (mr_cur == GEMM_I32_MR && nr_cur == GEMM_I32_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I32_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I32_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I32_MR && nr_cur == GEMM_AVX2_I32_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_i32_6x16_avx2(
                   packed_a + ir * kc, packed_b + jr * kc,
@@ -1897,22 +1902,23 @@ static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
 #else
               gemm_ukernel_i32_6x16(packed_a + ir * kc, packed_b + jr * kc,
                                     out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                    GEMM_I32_MR, GEMM_I32_NR, rso, first);
+                                    GEMM_AVX2_I32_MR, GEMM_AVX2_I32_NR, rso,
+                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) int32_t tmp[GEMM_I32_MR * GEMM_I32_NR];
+              alignas(32) int32_t tmp[GEMM_AVX2_I32_MR * GEMM_AVX2_I32_NR];
               gemm_ukernel_i32_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_I32_MR, GEMM_I32_NR,
-                                    GEMM_I32_NR, 1);
+                                    kc, 1, GEMM_AVX2_I32_MR, GEMM_AVX2_I32_NR,
+                                    GEMM_AVX2_I32_NR, 1);
               int32_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I32_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I32_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_I32_NR + jj];
+                    dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_I32_NR + jj];
               }
             }
           }
@@ -1921,30 +1927,30 @@ static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
     }
 #else
     {
-      NUMC_ALIGNAS(32) int32_t packed_a[GEMM_I32_MC * GEMM_I32_KC];
+      alignas(32) int32_t packed_a[GEMM_AVX2_I32_MC * GEMM_AVX2_I32_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I32_KC) {
-        size_t kc = GEMM_MIN(GEMM_I32_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I32_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I32_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_i32(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_I32_MC - 1) / GEMM_I32_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I32_MC - 1) / GEMM_AVX2_I32_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I32_MC;
-          size_t jr = (task % n_jr) * GEMM_I32_NR;
-          size_t mc = GEMM_MIN(GEMM_I32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I32_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I32_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I32_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I32_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I32_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_i32(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
                             csa);
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I32_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I32_MR, mc - ir);
-            if (mr_cur == GEMM_I32_MR && nr_cur == GEMM_I32_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I32_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I32_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I32_MR && nr_cur == GEMM_AVX2_I32_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_i32_6x16_avx2(
                   packed_a + ir * kc, packed_b + jr * kc,
@@ -1953,22 +1959,23 @@ static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
 #else
               gemm_ukernel_i32_6x16(packed_a + ir * kc, packed_b + jr * kc,
                                     out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                    GEMM_I32_MR, GEMM_I32_NR, rso, first);
+                                    GEMM_AVX2_I32_MR, GEMM_AVX2_I32_NR, rso,
+                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) int32_t tmp[GEMM_I32_MR * GEMM_I32_NR];
+              alignas(32) int32_t tmp[GEMM_AVX2_I32_MR * GEMM_AVX2_I32_NR];
               gemm_ukernel_i32_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_I32_MR, GEMM_I32_NR,
-                                    GEMM_I32_NR, 1);
+                                    kc, 1, GEMM_AVX2_I32_MR, GEMM_AVX2_I32_NR,
+                                    GEMM_AVX2_I32_NR, 1);
               int32_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I32_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I32_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_I32_NR + jj];
+                    dst[ii * rso + jj] += tmp[ii * GEMM_AVX2_I32_NR + jj];
               }
             }
           }
@@ -1987,151 +1994,8 @@ static inline void gemm_u32_avx2(const uint32_t *a, const uint32_t *b,
                                  uint32_t *out, size_t m_dim, size_t k_dim,
                                  size_t n_dim, intptr_t rsa, intptr_t csa,
                                  intptr_t rsb, intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_I32_NC, n_dim);
-  uint32_t *packed_b = (uint32_t *)numc_malloc(
-      32, GEMM_I32_KC * (nc_max + GEMM_I32_NR) * sizeof(uint32_t));
-  if (!packed_b)
-    return;
-
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_I32_NC) {
-    size_t nc = GEMM_MIN(GEMM_I32_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_I32_NR - 1) / GEMM_I32_NR;
-
-#ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
-    {
-      NUMC_ALIGNAS(32) uint32_t packed_a[GEMM_I32_MC * GEMM_I32_KC];
-
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I32_KC) {
-        size_t kc = GEMM_MIN(GEMM_I32_KC, k_dim - pc);
-        int first = (pc == 0);
-        size_t last_ic = (size_t)-1;
-
-#pragma omp for schedule(static)
-        for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_I32_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_I32_NR, nc - jj);
-          _gemm_pack_b_strip_i32((const int32_t *)(b + pc * rsb + (jc + jj)),
-                                 (int32_t *)(packed_b + jj * kc), kc, nr_pack,
-                                 rsb);
-        }
-
-        size_t n_ic = (m_dim + GEMM_I32_MC - 1) / GEMM_I32_MC;
-        size_t n_tasks = n_ic * n_jr;
-
-#pragma omp for schedule(static)
-        for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I32_MC;
-          size_t jr = (task % n_jr) * GEMM_I32_NR;
-          size_t mc = GEMM_MIN(GEMM_I32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I32_NR, nc - jr);
-
-          if (ic != last_ic) {
-            gemm_pack_a_i32((const int32_t *)(a + ic * rsa + pc * csa),
-                            (int32_t *)packed_a, mc, kc, rsa, csa);
-            last_ic = ic;
-          }
-
-          for (size_t ir = 0; ir < mc; ir += GEMM_I32_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I32_MR, mc - ir);
-            if (mr_cur == GEMM_I32_MR && nr_cur == GEMM_I32_NR) {
-#if NUMC_HAVE_ASM_UKERNEL
-              numc_gemm_ukernel_u32_6x16_avx2(
-                  packed_a + ir * kc, packed_b + jr * kc,
-                  out + (ic + ir) * rso + (jc + jr), (uint64_t)kc, (int64_t)rso,
-                  first);
-#else
-              gemm_ukernel_i32_6x16(
-                  (const int32_t *)(packed_a + ir * kc),
-                  (const int32_t *)(packed_b + jr * kc),
-                  (int32_t *)(out + (ic + ir) * rso + (jc + jr)), kc, 1,
-                  GEMM_I32_MR, GEMM_I32_NR, rso, first);
-#endif
-            } else {
-              NUMC_ALIGNAS(32) uint32_t tmp[GEMM_I32_MR * GEMM_I32_NR];
-              gemm_ukernel_i32_6x16((const int32_t *)(packed_a + ir * kc),
-                                    (const int32_t *)(packed_b + jr * kc),
-                                    (int32_t *)tmp, kc, 1, GEMM_I32_MR,
-                                    GEMM_I32_NR, GEMM_I32_NR, 1);
-              uint32_t *dst = out + (ic + ir) * rso + (jc + jr);
-              if (first) {
-                for (size_t ii = 0; ii < mr_cur; ii++)
-                  for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I32_NR + jj];
-              } else {
-                for (size_t ii = 0; ii < mr_cur; ii++)
-                  for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_I32_NR + jj];
-              }
-            }
-          }
-        }
-      }
-    }
-#else
-    {
-      NUMC_ALIGNAS(32) uint32_t packed_a[GEMM_I32_MC * GEMM_I32_KC];
-
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I32_KC) {
-        size_t kc = GEMM_MIN(GEMM_I32_KC, k_dim - pc);
-        int first = (pc == 0);
-
-        gemm_pack_b_i32((const int32_t *)(b + pc * rsb + jc),
-                        (int32_t *)packed_b, kc, nc, rsb);
-
-        size_t n_ic = (m_dim + GEMM_I32_MC - 1) / GEMM_I32_MC;
-        size_t n_tasks = n_ic * n_jr;
-
-        for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I32_MC;
-          size_t jr = (task % n_jr) * GEMM_I32_NR;
-          size_t mc = GEMM_MIN(GEMM_I32_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I32_NR, nc - jr);
-
-          if (task % n_jr == 0)
-            gemm_pack_a_i32((const int32_t *)(a + ic * rsa + pc * csa),
-                            (int32_t *)packed_a, mc, kc, rsa, csa);
-
-          for (size_t ir = 0; ir < mc; ir += GEMM_I32_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I32_MR, mc - ir);
-            if (mr_cur == GEMM_I32_MR && nr_cur == GEMM_I32_NR) {
-#if NUMC_HAVE_ASM_UKERNEL
-              numc_gemm_ukernel_u32_6x16_avx2(
-                  packed_a + ir * kc, packed_b + jr * kc,
-                  out + (ic + ir) * rso + (jc + jr), (uint64_t)kc, (int64_t)rso,
-                  first);
-#else
-              gemm_ukernel_i32_6x16(
-                  (const int32_t *)(packed_a + ir * kc),
-                  (const int32_t *)(packed_b + jr * kc),
-                  (int32_t *)(out + (ic + ir) * rso + (jc + jr)), kc, 1,
-                  GEMM_I32_MR, GEMM_I32_NR, rso, first);
-#endif
-            } else {
-              NUMC_ALIGNAS(32) uint32_t tmp[GEMM_I32_MR * GEMM_I32_NR];
-              gemm_ukernel_i32_6x16((const int32_t *)(packed_a + ir * kc),
-                                    (const int32_t *)(packed_b + jr * kc),
-                                    (int32_t *)tmp, kc, 1, GEMM_I32_MR,
-                                    GEMM_I32_NR, GEMM_I32_NR, 1);
-              uint32_t *dst = out + (ic + ir) * rso + (jc + jr);
-              if (first) {
-                for (size_t ii = 0; ii < mr_cur; ii++)
-                  for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I32_NR + jj];
-              } else {
-                for (size_t ii = 0; ii < mr_cur; ii++)
-                  for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] += tmp[ii * GEMM_I32_NR + jj];
-              }
-            }
-          }
-        }
-      }
-    }
-#endif
-  }
-
-  numc_free(packed_b);
+  gemm_i32_avx2((const int32_t *)a, (const int32_t *)b, (int32_t *)out, m_dim,
+                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
 /* ===========================================================================
@@ -2232,13 +2096,13 @@ static inline void gemm_edge_i16(const int16_t *a, const int16_t *b, int16_t *c,
 static inline void gemm_pack_b_i16(const int16_t *b, int16_t *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_I16_NR <= nc; jr += GEMM_I16_NR) {
+  for (; jr + GEMM_AVX2_I16_NR <= nc; jr += GEMM_AVX2_I16_NR) {
     int16_t *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const int16_t *src = b + p * rsb + jr;
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I16_NR),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I16_NR),
                           _mm256_loadu_si256((__m256i *)src));
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I16_NR + 16),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I16_NR + 16),
                           _mm256_loadu_si256((__m256i *)(src + 16)));
     }
   }
@@ -2247,9 +2111,9 @@ static inline void gemm_pack_b_i16(const int16_t *b, int16_t *packed, size_t kc,
     size_t rem = nc - jr;
     for (size_t p = 0; p < kc; p++) {
       const int16_t *src = b + p * rsb + jr;
-      int16_t *d = dest + p * GEMM_I16_NR;
+      int16_t *d = dest + p * GEMM_AVX2_I16_NR;
       /* Scalar remainder copy with zero-padding */
-      for (size_t j = 0; j < GEMM_I16_NR; j++)
+      for (size_t j = 0; j < GEMM_AVX2_I16_NR; j++)
         d[j] = j < rem ? src[j] : 0;
     }
   }
@@ -2259,19 +2123,19 @@ static inline void gemm_pack_b_i16(const int16_t *b, int16_t *packed, size_t kc,
 static inline void _gemm_pack_b_strip_i16(const int16_t *b, int16_t *dest,
                                           size_t kc, size_t nr_pack,
                                           intptr_t rsb) {
-  if (nr_pack == GEMM_I16_NR) {
+  if (nr_pack == GEMM_AVX2_I16_NR) {
     for (size_t p = 0; p < kc; p++) {
       const int16_t *src = b + p * rsb;
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I16_NR),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I16_NR),
                           _mm256_loadu_si256((__m256i *)src));
-      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_I16_NR + 16),
+      _mm256_storeu_si256((__m256i *)(dest + p * GEMM_AVX2_I16_NR + 16),
                           _mm256_loadu_si256((__m256i *)(src + 16)));
     }
   } else {
     for (size_t p = 0; p < kc; p++) {
       const int16_t *src = b + p * rsb;
-      int16_t *d = dest + p * GEMM_I16_NR;
-      for (size_t j = 0; j < GEMM_I16_NR; j++)
+      int16_t *d = dest + p * GEMM_AVX2_I16_NR;
+      for (size_t j = 0; j < GEMM_AVX2_I16_NR; j++)
         d[j] = j < nr_pack ? src[j] : 0;
     }
   }
@@ -2282,10 +2146,10 @@ static inline void _gemm_pack_b_strip_i16(const int16_t *b, int16_t *dest,
 static inline void gemm_pack_a_i16(const int16_t *a, int16_t *packed, size_t mc,
                                    size_t kc, intptr_t rsa, intptr_t csa) {
   size_t ir = 0;
-  for (; ir + GEMM_I16_MR <= mc; ir += GEMM_I16_MR) {
+  for (; ir + GEMM_AVX2_I16_MR <= mc; ir += GEMM_AVX2_I16_MR) {
     int16_t *dest = packed + ir * kc;
     for (size_t p = 0; p < kc; p++) {
-      int16_t *d = dest + p * GEMM_I16_MR;
+      int16_t *d = dest + p * GEMM_AVX2_I16_MR;
       d[0] = a[(ir + 0) * rsa + p * csa];
       d[1] = a[(ir + 1) * rsa + p * csa];
       d[2] = a[(ir + 2) * rsa + p * csa];
@@ -2298,7 +2162,7 @@ static inline void gemm_pack_a_i16(const int16_t *a, int16_t *packed, size_t mc,
     int16_t *dest = packed + ir * kc;
     size_t rem = mc - ir;
     for (size_t p = 0; p < kc; p++) {
-      int16_t *d = dest + p * GEMM_I16_MR;
+      int16_t *d = dest + p * GEMM_AVX2_I16_MR;
       d[0] = rem > 0 ? a[(ir + 0) * rsa + p * csa] : 0;
       d[1] = rem > 1 ? a[(ir + 1) * rsa + p * csa] : 0;
       d[2] = rem > 2 ? a[(ir + 2) * rsa + p * csa] : 0;
@@ -2313,43 +2177,43 @@ static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
                                  int16_t *out, size_t m_dim, size_t k_dim,
                                  size_t n_dim, intptr_t rsa, intptr_t csa,
                                  intptr_t rsb, intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_I16_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_AVX2_I16_NC, n_dim);
   int16_t *packed_b = (int16_t *)numc_malloc(
-      32, GEMM_I16_KC * (nc_max + GEMM_I16_NR) * sizeof(int16_t));
+      32, GEMM_AVX2_I16_KC * (nc_max + GEMM_AVX2_I16_NR) * sizeof(int16_t));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_I16_NC) {
-    size_t nc = GEMM_MIN(GEMM_I16_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_I16_NR - 1) / GEMM_I16_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I16_NC) {
+    size_t nc = GEMM_MIN(GEMM_AVX2_I16_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_AVX2_I16_NR - 1) / GEMM_AVX2_I16_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_AVX2_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(32) int16_t packed_a[GEMM_I16_MC * GEMM_I16_KC];
+      alignas(32) int16_t packed_a[GEMM_AVX2_I16_MC * GEMM_AVX2_I16_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I16_KC) {
-        size_t kc = GEMM_MIN(GEMM_I16_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I16_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I16_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_I16_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_I16_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_AVX2_I16_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_AVX2_I16_NR, nc - jj);
           _gemm_pack_b_strip_i16(b + pc * rsb + (jc + jj), packed_b + jj * kc,
                                  kc, nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_I16_MC - 1) / GEMM_I16_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I16_MC - 1) / GEMM_AVX2_I16_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I16_MC;
-          size_t jr = (task % n_jr) * GEMM_I16_NR;
-          size_t mc = GEMM_MIN(GEMM_I16_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I16_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I16_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I16_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I16_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I16_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_i16(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
@@ -2357,9 +2221,9 @@ static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
             last_ic = ic;
           }
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I16_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I16_MR, mc - ir);
-            if (mr_cur == GEMM_I16_MR && nr_cur == GEMM_I16_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I16_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I16_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I16_MR && nr_cur == GEMM_AVX2_I16_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_i16_6x32_avx2(
                   packed_a + ir * kc, packed_b + jr * kc,
@@ -2368,23 +2232,25 @@ static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
 #else
               gemm_ukernel_i16_6x32(packed_a + ir * kc, packed_b + jr * kc,
                                     out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                    GEMM_I16_MR, GEMM_I16_NR, rso, first);
+                                    GEMM_AVX2_I16_MR, GEMM_AVX2_I16_NR, rso,
+                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) int16_t tmp[GEMM_I16_MR * GEMM_I16_NR];
+              alignas(32) int16_t tmp[GEMM_AVX2_I16_MR * GEMM_AVX2_I16_NR];
               gemm_ukernel_i16_6x32(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_I16_MR, GEMM_I16_NR,
-                                    GEMM_I16_NR, 1);
+                                    kc, 1, GEMM_AVX2_I16_MR, GEMM_AVX2_I16_NR,
+                                    GEMM_AVX2_I16_NR, 1);
               int16_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I16_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I16_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = (int16_t)(dst[ii * rso + jj] +
-                                                   tmp[ii * GEMM_I16_NR + jj]);
+                    dst[ii * rso + jj] =
+                        (int16_t)(dst[ii * rso + jj] +
+                                  tmp[ii * GEMM_AVX2_I16_NR + jj]);
               }
             }
           }
@@ -2393,30 +2259,30 @@ static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
     }
 #else
     {
-      NUMC_ALIGNAS(32) int16_t packed_a[GEMM_I16_MC * GEMM_I16_KC];
+      alignas(32) int16_t packed_a[GEMM_AVX2_I16_MC * GEMM_AVX2_I16_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I16_KC) {
-        size_t kc = GEMM_MIN(GEMM_I16_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I16_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I16_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_i16(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_I16_MC - 1) / GEMM_I16_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I16_MC - 1) / GEMM_AVX2_I16_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I16_MC;
-          size_t jr = (task % n_jr) * GEMM_I16_NR;
-          size_t mc = GEMM_MIN(GEMM_I16_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I16_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I16_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I16_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I16_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I16_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_i16(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa,
                             csa);
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I16_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I16_MR, mc - ir);
-            if (mr_cur == GEMM_I16_MR && nr_cur == GEMM_I16_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I16_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I16_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I16_MR && nr_cur == GEMM_AVX2_I16_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_i16_6x32_avx2(
                   packed_a + ir * kc, packed_b + jr * kc,
@@ -2425,23 +2291,25 @@ static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
 #else
               gemm_ukernel_i16_6x32(packed_a + ir * kc, packed_b + jr * kc,
                                     out + (ic + ir) * rso + (jc + jr), kc, 1,
-                                    GEMM_I16_MR, GEMM_I16_NR, rso, first);
+                                    GEMM_AVX2_I16_MR, GEMM_AVX2_I16_NR, rso,
+                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) int16_t tmp[GEMM_I16_MR * GEMM_I16_NR];
+              alignas(32) int16_t tmp[GEMM_AVX2_I16_MR * GEMM_AVX2_I16_NR];
               gemm_ukernel_i16_6x32(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                    kc, 1, GEMM_I16_MR, GEMM_I16_NR,
-                                    GEMM_I16_NR, 1);
+                                    kc, 1, GEMM_AVX2_I16_MR, GEMM_AVX2_I16_NR,
+                                    GEMM_AVX2_I16_NR, 1);
               int16_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I16_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I16_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = (int16_t)(dst[ii * rso + jj] +
-                                                   tmp[ii * GEMM_I16_NR + jj]);
+                    dst[ii * rso + jj] =
+                        (int16_t)(dst[ii * rso + jj] +
+                                  tmp[ii * GEMM_AVX2_I16_NR + jj]);
               }
             }
           }
@@ -2554,25 +2422,25 @@ static inline void gemm_i64_avx2(const int64_t *a, const int64_t *b,
   for (size_t i = 0; i < m_dim; i++)
     memset(out + i * rso, 0, n_dim * sizeof(int64_t));
 
-  for (size_t pc = 0; pc < k_dim; pc += GEMM_I64_KC) {
-    size_t kc = GEMM_MIN(GEMM_I64_KC, k_dim - pc);
+  for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I64_KC) {
+    size_t kc = GEMM_MIN(GEMM_AVX2_I64_KC, k_dim - pc);
 #ifdef _OPENMP
 #pragma omp parallel for schedule( \
-        static) if (m_dim * n_dim * sizeof(int64_t) > GEMM_OMP_THRESHOLD)
+        static) if (m_dim * n_dim * sizeof(int64_t) > GEMM_AVX2_OMP_THRESHOLD)
 #endif
-    for (size_t ic = 0; ic < m_dim; ic += GEMM_I64_MC) {
-      size_t mc = GEMM_MIN(GEMM_I64_MC, m_dim - ic);
+    for (size_t ic = 0; ic < m_dim; ic += GEMM_AVX2_I64_MC) {
+      size_t mc = GEMM_MIN(GEMM_AVX2_I64_MC, m_dim - ic);
       size_t jr = 0;
-      for (; jr + GEMM_I64_NR <= n_dim; jr += GEMM_I64_NR) {
+      for (; jr + GEMM_AVX2_I64_NR <= n_dim; jr += GEMM_AVX2_I64_NR) {
         size_t ir = 0;
-        for (; ir + GEMM_I64_MR <= mc; ir += GEMM_I64_MR)
+        for (; ir + GEMM_AVX2_I64_MR <= mc; ir += GEMM_AVX2_I64_MR)
           gemm_ukernel_i64_6x8(a + (ic + ir) * rsa + pc * csa,
                                b + pc * rsb + jr, out + (ic + ir) * rso + jr,
                                kc, rsa, csa, rsb, rso);
         if (ir < mc)
           gemm_edge_i64(a + (ic + ir) * rsa + pc * csa, b + pc * rsb + jr,
-                        out + (ic + ir) * rso + jr, mc - ir, GEMM_I64_NR, kc,
-                        rsa, csa, rsb, rso);
+                        out + (ic + ir) * rso + jr, mc - ir, GEMM_AVX2_I64_NR,
+                        kc, rsa, csa, rsb, rso);
       }
       if (jr < n_dim)
         gemm_edge_i64(a + ic * rsa + pc * csa, b + pc * rsb + jr,
@@ -2601,11 +2469,11 @@ static inline void gemm_u64_avx2(const uint64_t *a, const uint64_t *b,
 static inline void gemm_pack_b_i8(const int8_t *b, int8_t *packed, size_t kc,
                                   size_t nc, intptr_t rsb) {
   size_t jr = 0;
-  for (; jr + GEMM_I8_NR <= nc; jr += GEMM_I8_NR) {
+  for (; jr + GEMM_AVX2_I8_NR <= nc; jr += GEMM_AVX2_I8_NR) {
     int8_t *dest = packed + jr * kc;
     for (size_t p = 0; p < kc; p++) {
       const int8_t *src = b + p * rsb + jr;
-      _mm_storeu_si128((__m128i *)(dest + p * GEMM_I8_NR),
+      _mm_storeu_si128((__m128i *)(dest + p * GEMM_AVX2_I8_NR),
                        _mm_loadu_si128((const __m128i *)src));
     }
   }
@@ -2613,8 +2481,8 @@ static inline void gemm_pack_b_i8(const int8_t *b, int8_t *packed, size_t kc,
     int8_t *dest = packed + jr * kc;
     size_t rem = nc - jr;
     for (size_t p = 0; p < kc; p++) {
-      memset(dest + p * GEMM_I8_NR, 0, GEMM_I8_NR);
-      memcpy(dest + p * GEMM_I8_NR, b + p * rsb + jr, rem);
+      memset(dest + p * GEMM_AVX2_I8_NR, 0, GEMM_AVX2_I8_NR);
+      memcpy(dest + p * GEMM_AVX2_I8_NR, b + p * rsb + jr, rem);
     }
   }
 }
@@ -2622,16 +2490,16 @@ static inline void gemm_pack_b_i8(const int8_t *b, int8_t *packed, size_t kc,
 static inline void _gemm_pack_b_strip_i8(const int8_t *b, int8_t *dest,
                                          size_t kc, size_t nr_pack,
                                          intptr_t rsb) {
-  if (nr_pack == GEMM_I8_NR) {
+  if (nr_pack == GEMM_AVX2_I8_NR) {
     for (size_t p = 0; p < kc; p++) {
       const int8_t *src = b + p * rsb;
-      _mm_storeu_si128((__m128i *)(dest + p * GEMM_I8_NR),
+      _mm_storeu_si128((__m128i *)(dest + p * GEMM_AVX2_I8_NR),
                        _mm_loadu_si128((const __m128i *)src));
     }
   } else {
     for (size_t p = 0; p < kc; p++) {
-      memset(dest + p * GEMM_I8_NR, 0, GEMM_I8_NR);
-      memcpy(dest + p * GEMM_I8_NR, b + p * rsb, nr_pack);
+      memset(dest + p * GEMM_AVX2_I8_NR, 0, GEMM_AVX2_I8_NR);
+      memcpy(dest + p * GEMM_AVX2_I8_NR, b + p * rsb, nr_pack);
     }
   }
 }
@@ -2639,21 +2507,21 @@ static inline void _gemm_pack_b_strip_i8(const int8_t *b, int8_t *dest,
 static inline void gemm_pack_a_i8(const int8_t *a, int8_t *packed, size_t mc,
                                   size_t kc, intptr_t rsa, intptr_t csa) {
   size_t ir = 0;
-  for (; ir + GEMM_I8_MR <= mc; ir += GEMM_I8_MR) {
+  for (; ir + GEMM_AVX2_I8_MR <= mc; ir += GEMM_AVX2_I8_MR) {
     int8_t *dest = packed + ir * kc;
     for (size_t p = 0; p < kc; p++) {
-      for (size_t i = 0; i < GEMM_I8_MR; i++)
-        dest[p * GEMM_I8_MR + i] = a[(ir + i) * rsa + p * csa];
+      for (size_t i = 0; i < GEMM_AVX2_I8_MR; i++)
+        dest[p * GEMM_AVX2_I8_MR + i] = a[(ir + i) * rsa + p * csa];
     }
   }
   if (ir < mc) {
     int8_t *dest = packed + ir * kc;
     size_t rem = mc - ir;
     for (size_t p = 0; p < kc; p++) {
-      int8_t *d = dest + p * GEMM_I8_MR;
+      int8_t *d = dest + p * GEMM_AVX2_I8_MR;
       for (size_t i = 0; i < rem; i++)
         d[i] = a[(ir + i) * rsa + p * csa];
-      for (size_t i = rem; i < GEMM_I8_MR; i++)
+      for (size_t i = rem; i < GEMM_AVX2_I8_MR; i++)
         d[i] = 0;
     }
   }
@@ -2713,8 +2581,8 @@ static inline void gemm_ukernel_i8_6x16(const int8_t *a, const int8_t *b,
     av = _mm256_set1_epi32((int32_t)ap[5]);
     c50 = _mm256_add_epi32(c50, _mm256_mullo_epi32(av, b0));
     c51 = _mm256_add_epi32(c51, _mm256_mullo_epi32(av, b1));
-    ap += GEMM_I8_MR;
-    bp += GEMM_I8_NR;
+    ap += GEMM_AVX2_I8_MR;
+    bp += GEMM_AVX2_I8_NR;
   }
 
   /* Truncate i32 → i8 via signed saturation packing and store NR=16 per row */
@@ -2742,52 +2610,52 @@ static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
                                 size_t m_dim, size_t k_dim, size_t n_dim,
                                 intptr_t rsa, intptr_t csa, intptr_t rsb,
                                 intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_I8_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim);
   int8_t *packed_b = (int8_t *)numc_malloc(
-      32, GEMM_I8_KC * (nc_max + GEMM_I8_NR) * sizeof(int8_t));
+      32, GEMM_AVX2_I8_KC * (nc_max + GEMM_AVX2_I8_NR) * sizeof(int8_t));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_I8_NC) {
-    size_t nc = GEMM_MIN(GEMM_I8_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_I8_NR - 1) / GEMM_I8_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I8_NC) {
+    size_t nc = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_AVX2_I8_NR - 1) / GEMM_AVX2_I8_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_AVX2_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(32) int8_t packed_a[GEMM_I8_MC * GEMM_I8_KC];
+      alignas(32) int8_t packed_a[GEMM_AVX2_I8_MC * GEMM_AVX2_I8_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I8_KC) {
-        size_t kc = GEMM_MIN(GEMM_I8_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I8_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I8_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_I8_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_I8_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_AVX2_I8_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_AVX2_I8_NR, nc - jj);
           _gemm_pack_b_strip_i8(b + pc * rsb + (jc + jj), packed_b + jj * kc,
                                 kc, nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_I8_MC - 1) / GEMM_I8_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I8_MC - 1) / GEMM_AVX2_I8_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I8_MC;
-          size_t jr = (task % n_jr) * GEMM_I8_NR;
-          size_t mc = GEMM_MIN(GEMM_I8_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I8_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I8_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I8_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I8_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I8_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_i8(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa, csa);
             last_ic = ic;
           }
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I8_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I8_MR, mc - ir);
-            if (mr_cur == GEMM_I8_MR && nr_cur == GEMM_I8_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I8_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I8_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I8_MR && nr_cur == GEMM_AVX2_I8_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_i8_6x16_avx2(packed_a + ir * kc,
                                              packed_b + jr * kc,
@@ -2799,20 +2667,20 @@ static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) int8_t tmp[GEMM_I8_MR * GEMM_I8_NR];
+              alignas(32) int8_t tmp[GEMM_AVX2_I8_MR * GEMM_AVX2_I8_NR];
               gemm_ukernel_i8_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, GEMM_I8_NR, 1);
+                                   kc, GEMM_AVX2_I8_NR, 1);
               int8_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I8_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I8_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
                     dst[ii * rso + jj] =
                         (int8_t)((int32_t)dst[ii * rso + jj] +
-                                 (int32_t)tmp[ii * GEMM_I8_NR + jj]);
+                                 (int32_t)tmp[ii * GEMM_AVX2_I8_NR + jj]);
               }
             }
           }
@@ -2821,29 +2689,29 @@ static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
     }
 #else
     {
-      NUMC_ALIGNAS(32) int8_t packed_a[GEMM_I8_MC * GEMM_I8_KC];
+      alignas(32) int8_t packed_a[GEMM_AVX2_I8_MC * GEMM_AVX2_I8_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I8_KC) {
-        size_t kc = GEMM_MIN(GEMM_I8_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I8_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I8_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_i8(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_I8_MC - 1) / GEMM_I8_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I8_MC - 1) / GEMM_AVX2_I8_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I8_MC;
-          size_t jr = (task % n_jr) * GEMM_I8_NR;
-          size_t mc = GEMM_MIN(GEMM_I8_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I8_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I8_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I8_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I8_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I8_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_i8(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa, csa);
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I8_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I8_MR, mc - ir);
-            if (mr_cur == GEMM_I8_MR && nr_cur == GEMM_I8_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I8_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I8_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I8_MR && nr_cur == GEMM_AVX2_I8_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_i8_6x16_avx2(packed_a + ir * kc,
                                              packed_b + jr * kc,
@@ -2855,20 +2723,20 @@ static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) int8_t tmp[GEMM_I8_MR * GEMM_I8_NR];
+              alignas(32) int8_t tmp[GEMM_AVX2_I8_MR * GEMM_AVX2_I8_NR];
               gemm_ukernel_i8_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, GEMM_I8_NR, 1);
+                                   kc, GEMM_AVX2_I8_NR, 1);
               int8_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I8_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I8_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
                     dst[ii * rso + jj] =
                         (int8_t)((int32_t)dst[ii * rso + jj] +
-                                 (int32_t)tmp[ii * GEMM_I8_NR + jj]);
+                                 (int32_t)tmp[ii * GEMM_AVX2_I8_NR + jj]);
               }
             }
           }
@@ -2954,8 +2822,8 @@ static inline void gemm_ukernel_u8_6x16(const uint8_t *a, const uint8_t *b,
     av = _mm256_set1_epi32((int32_t)(uint32_t)ap[5]);
     c50 = _mm256_add_epi32(c50, _mm256_mullo_epi32(av, b0));
     c51 = _mm256_add_epi32(c51, _mm256_mullo_epi32(av, b1));
-    ap += GEMM_I8_MR;
-    bp += GEMM_I8_NR;
+    ap += GEMM_AVX2_I8_MR;
+    bp += GEMM_AVX2_I8_NR;
   }
 
   /* Truncate i32 → u8 via unsigned saturation packing and store NR=16 per row
@@ -2984,52 +2852,52 @@ static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,
                                 uint8_t *out, size_t m_dim, size_t k_dim,
                                 size_t n_dim, intptr_t rsa, intptr_t csa,
                                 intptr_t rsb, intptr_t rso) {
-  size_t nc_max = GEMM_MIN(GEMM_I8_NC, n_dim);
+  size_t nc_max = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim);
   uint8_t *packed_b = (uint8_t *)numc_malloc(
-      32, GEMM_I8_KC * (nc_max + GEMM_I8_NR) * sizeof(uint8_t));
+      32, GEMM_AVX2_I8_KC * (nc_max + GEMM_AVX2_I8_NR) * sizeof(uint8_t));
   if (!packed_b)
     return;
 
-  for (size_t jc = 0; jc < n_dim; jc += GEMM_I8_NC) {
-    size_t nc = GEMM_MIN(GEMM_I8_NC, n_dim - jc);
-    size_t n_jr = (nc + GEMM_I8_NR - 1) / GEMM_I8_NR;
+  for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I8_NC) {
+    size_t nc = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim - jc);
+    size_t n_jr = (nc + GEMM_AVX2_I8_NR - 1) / GEMM_AVX2_I8_NR;
 
 #ifdef _OPENMP
-#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_OMP_THRESHOLD)
+#pragma omp parallel if ((uint64_t)m_dim * k_dim * nc > GEMM_AVX2_OMP_THRESHOLD)
     {
-      NUMC_ALIGNAS(32) uint8_t packed_a[GEMM_I8_MC * GEMM_I8_KC];
+      alignas(32) uint8_t packed_a[GEMM_AVX2_I8_MC * GEMM_AVX2_I8_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I8_KC) {
-        size_t kc = GEMM_MIN(GEMM_I8_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I8_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I8_KC, k_dim - pc);
         int first = (pc == 0);
         size_t last_ic = (size_t)-1;
 
 #pragma omp for schedule(static)
         for (size_t jr_idx = 0; jr_idx < n_jr; jr_idx++) {
-          size_t jj = jr_idx * GEMM_I8_NR;
-          size_t nr_pack = GEMM_MIN(GEMM_I8_NR, nc - jj);
+          size_t jj = jr_idx * GEMM_AVX2_I8_NR;
+          size_t nr_pack = GEMM_MIN(GEMM_AVX2_I8_NR, nc - jj);
           _gemm_pack_b_strip_u8(b + pc * rsb + (jc + jj), packed_b + jj * kc,
                                 kc, nr_pack, rsb);
         }
 
-        size_t n_ic = (m_dim + GEMM_I8_MC - 1) / GEMM_I8_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I8_MC - 1) / GEMM_AVX2_I8_MC;
         size_t n_tasks = n_ic * n_jr;
 
 #pragma omp for schedule(static)
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I8_MC;
-          size_t jr = (task % n_jr) * GEMM_I8_NR;
-          size_t mc = GEMM_MIN(GEMM_I8_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I8_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I8_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I8_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I8_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I8_NR, nc - jr);
 
           if (ic != last_ic) {
             gemm_pack_a_u8(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa, csa);
             last_ic = ic;
           }
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I8_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I8_MR, mc - ir);
-            if (mr_cur == GEMM_I8_MR && nr_cur == GEMM_I8_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I8_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I8_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I8_MR && nr_cur == GEMM_AVX2_I8_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_u8_6x16_avx2(packed_a + ir * kc,
                                              packed_b + jr * kc,
@@ -3041,20 +2909,20 @@ static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,
                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) uint8_t tmp[GEMM_I8_MR * GEMM_I8_NR];
+              alignas(32) uint8_t tmp[GEMM_AVX2_I8_MR * GEMM_AVX2_I8_NR];
               gemm_ukernel_u8_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, GEMM_I8_NR, 1);
+                                   kc, GEMM_AVX2_I8_NR, 1);
               uint8_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I8_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I8_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
                     dst[ii * rso + jj] =
                         (uint8_t)((uint32_t)dst[ii * rso + jj] +
-                                  (uint32_t)tmp[ii * GEMM_I8_NR + jj]);
+                                  (uint32_t)tmp[ii * GEMM_AVX2_I8_NR + jj]);
               }
             }
           }
@@ -3063,29 +2931,29 @@ static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,
     }
 #else
     {
-      NUMC_ALIGNAS(32) uint8_t packed_a[GEMM_I8_MC * GEMM_I8_KC];
+      alignas(32) uint8_t packed_a[GEMM_AVX2_I8_MC * GEMM_AVX2_I8_KC];
 
-      for (size_t pc = 0; pc < k_dim; pc += GEMM_I8_KC) {
-        size_t kc = GEMM_MIN(GEMM_I8_KC, k_dim - pc);
+      for (size_t pc = 0; pc < k_dim; pc += GEMM_AVX2_I8_KC) {
+        size_t kc = GEMM_MIN(GEMM_AVX2_I8_KC, k_dim - pc);
         int first = (pc == 0);
 
         gemm_pack_b_u8(b + pc * rsb + jc, packed_b, kc, nc, rsb);
 
-        size_t n_ic = (m_dim + GEMM_I8_MC - 1) / GEMM_I8_MC;
+        size_t n_ic = (m_dim + GEMM_AVX2_I8_MC - 1) / GEMM_AVX2_I8_MC;
         size_t n_tasks = n_ic * n_jr;
 
         for (size_t task = 0; task < n_tasks; task++) {
-          size_t ic = (task / n_jr) * GEMM_I8_MC;
-          size_t jr = (task % n_jr) * GEMM_I8_NR;
-          size_t mc = GEMM_MIN(GEMM_I8_MC, m_dim - ic);
-          size_t nr_cur = GEMM_MIN(GEMM_I8_NR, nc - jr);
+          size_t ic = (task / n_jr) * GEMM_AVX2_I8_MC;
+          size_t jr = (task % n_jr) * GEMM_AVX2_I8_NR;
+          size_t mc = GEMM_MIN(GEMM_AVX2_I8_MC, m_dim - ic);
+          size_t nr_cur = GEMM_MIN(GEMM_AVX2_I8_NR, nc - jr);
 
           if (task % n_jr == 0)
             gemm_pack_a_u8(a + ic * rsa + pc * csa, packed_a, mc, kc, rsa, csa);
 
-          for (size_t ir = 0; ir < mc; ir += GEMM_I8_MR) {
-            size_t mr_cur = GEMM_MIN(GEMM_I8_MR, mc - ir);
-            if (mr_cur == GEMM_I8_MR && nr_cur == GEMM_I8_NR) {
+          for (size_t ir = 0; ir < mc; ir += GEMM_AVX2_I8_MR) {
+            size_t mr_cur = GEMM_MIN(GEMM_AVX2_I8_MR, mc - ir);
+            if (mr_cur == GEMM_AVX2_I8_MR && nr_cur == GEMM_AVX2_I8_NR) {
 #if NUMC_HAVE_ASM_UKERNEL
               numc_gemm_ukernel_u8_6x16_avx2(packed_a + ir * kc,
                                              packed_b + jr * kc,
@@ -3097,20 +2965,20 @@ static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,
                                    first);
 #endif
             } else {
-              NUMC_ALIGNAS(32) uint8_t tmp[GEMM_I8_MR * GEMM_I8_NR];
+              alignas(32) uint8_t tmp[GEMM_AVX2_I8_MR * GEMM_AVX2_I8_NR];
               gemm_ukernel_u8_6x16(packed_a + ir * kc, packed_b + jr * kc, tmp,
-                                   kc, GEMM_I8_NR, 1);
+                                   kc, GEMM_AVX2_I8_NR, 1);
               uint8_t *dst = out + (ic + ir) * rso + (jc + jr);
               if (first) {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
-                    dst[ii * rso + jj] = tmp[ii * GEMM_I8_NR + jj];
+                    dst[ii * rso + jj] = tmp[ii * GEMM_AVX2_I8_NR + jj];
               } else {
                 for (size_t ii = 0; ii < mr_cur; ii++)
                   for (size_t jj = 0; jj < nr_cur; jj++)
                     dst[ii * rso + jj] =
                         (uint8_t)((uint32_t)dst[ii * rso + jj] +
-                                  (uint32_t)tmp[ii * GEMM_I8_NR + jj]);
+                                  (uint32_t)tmp[ii * GEMM_AVX2_I8_NR + jj]);
               }
             }
           }

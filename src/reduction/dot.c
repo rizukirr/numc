@@ -14,7 +14,7 @@
 #include "intrinsics/gemm_avx512.h"
 #endif
 
-#define NUMC_DTYPE_COUNT (NUMC_DTYPE_FLOAT64 + 1)
+constexpr int NUMC_DTYPE_COUNT = NUMC_DTYPE_FLOAT64 + 1;
 
 /* -- Dot product reduction kernels ----------------------------------- */
 

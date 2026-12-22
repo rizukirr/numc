@@ -484,29 +484,29 @@ static inline double _cos_f64(double x) {
 
 /* -- 8/16-bit: branchless fixed-iteration (vectorizable) ------------- */
 
-#define DEFINE_POWI_SIGNED(NAME, CT, UCT, BITS)                           \
-  __attribute__((always_inline)) static inline CT NAME(CT base, CT exp) { \
-    int neg = exp < 0;                                                    \
-    UCT uexp = neg ? 0 : (UCT)exp;                                        \
-    UCT ubase = (UCT)base;                                                \
-    UCT result = 1;                                                       \
-    for (int bit = 0; bit < BITS; bit++) {                                \
-      UCT mask = -((uexp >> bit) & 1);                                    \
-      result *= ((ubase - 1) & mask) + 1;                                 \
-      ubase *= ubase;                                                     \
-    }                                                                     \
-    return neg ? 0 : (CT)result;                                          \
+#define DEFINE_POWI_SIGNED(NAME, CT, UCT, BITS)                   \
+  [[gnu::always_inline]] static inline CT NAME(CT base, CT exp) { \
+    int neg = exp < 0;                                            \
+    UCT uexp = neg ? 0 : (UCT)exp;                                \
+    UCT ubase = (UCT)base;                                        \
+    UCT result = 1;                                               \
+    for (int bit = 0; bit < BITS; bit++) {                        \
+      UCT mask = -((uexp >> bit) & 1);                            \
+      result *= ((ubase - 1) & mask) + 1;                         \
+      ubase *= ubase;                                             \
+    }                                                             \
+    return neg ? 0 : (CT)result;                                  \
   }
 
-#define DEFINE_POWI_UNSIGNED(NAME, UCT, BITS)                                \
-  __attribute__((always_inline)) static inline UCT NAME(UCT base, UCT exp) { \
-    UCT result = 1;                                                          \
-    for (int bit = 0; bit < BITS; bit++) {                                   \
-      UCT mask = -((exp >> bit) & 1);                                        \
-      result *= ((base - 1) & mask) + 1;                                     \
-      base *= base;                                                          \
-    }                                                                        \
-    return result;                                                           \
+#define DEFINE_POWI_UNSIGNED(NAME, UCT, BITS)                        \
+  [[gnu::always_inline]] static inline UCT NAME(UCT base, UCT exp) { \
+    UCT result = 1;                                                  \
+    for (int bit = 0; bit < BITS; bit++) {                           \
+      UCT mask = -((exp >> bit) & 1);                                \
+      result *= ((base - 1) & mask) + 1;                             \
+      base *= base;                                                  \
+    }                                                                \
+    return result;                                                   \
   }
 
 DEFINE_POWI_SIGNED(_powi_i8, int8_t, uint8_t, 7)

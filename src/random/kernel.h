@@ -11,7 +11,6 @@
 #include "internal.h"
 #include "math_helpers.h"
 #include <numc/dtype.h>
-#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -36,10 +35,10 @@
  * Gap between streams: 2^128 steps  (~3.4 * 10^38)
  */
 
-#define NUMC_PRNG_LANES 4
+constexpr int NUMC_PRNG_LANES = 4;
 
-static _Thread_local uint64_t prng_s[4][NUMC_PRNG_LANES];
-static _Thread_local bool prng_seeded = false;
+static thread_local uint64_t prng_s[4][NUMC_PRNG_LANES];
+static thread_local bool prng_seeded = false;
 
 /* -- splitmix64: seed expansion -------------------------------------*/
 
@@ -226,8 +225,8 @@ static inline float _prng_f32(void) {
  * Box-Muller remains sequential; the spare caches one extra sample.
  */
 
-static _Thread_local double bm_spare;
-static _Thread_local bool bm_spare_ready = false;
+static thread_local double bm_spare;
+static thread_local bool bm_spare_ready = false;
 
 static inline double _prng_normal_f64(void) {
   if (bm_spare_ready) {
@@ -427,10 +426,10 @@ static inline int _prng_get_tid(void) {
  *
  * randn uses Box-Muller (log/sin/cos) which cannot be auto-vectorized
  * without libmvec. Parallelized with NUMC_OMP_FOR over a simple scalar
- * loop — each OMP thread has its own _Thread_local PRNG state so there
+ * loop — each OMP thread has its own thread_local PRNG state so there
  * is no contention; the spare cache (_bm_spare) is also thread-local.
  *
- * Note: _Thread_local state is initialized lazily per thread via
+ * Note: thread_local state is initialized lazily per thread via
  * _prng_ensure_seeded(), so worker threads auto-seed from the default
  * constant unless numc_manual_seed() was called on that thread.
  * For reproducible parallel randn the caller should seed each thread

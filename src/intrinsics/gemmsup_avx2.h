@@ -9,11 +9,11 @@
 #define GEMMSUP_MIN(a, b) ((a) < (b) ? (a) : (b))
 
 /* OMP gate for gemmsup: parallelize from ~128^3 and up. */
-#define GEMMSUP_OMP_THRESHOLD (1ULL << 20)
+constexpr unsigned long long GEMMSUP_AVX2_OMP_THRESHOLD = 1ULL << 20;
 
 /* Threshold: M*K*N below which we use unpacked kernels.
  * Packing overhead dominates for matrices <= ~128x128. */
-#define GEMMSUP_FLOPS_THRESHOLD (128UL * 128UL * 128UL)
+constexpr unsigned long GEMMSUP_AVX2_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
 
 /* =================================================================
    Float32 unpacked 6x16 micro-kernel
@@ -126,7 +126,7 @@ static inline void gemmsup_f32_avx2(const float *a, const float *b, float *out,
   const size_t MR = 6, NR = 16;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -250,7 +250,7 @@ static inline void gemmsup_f64_avx2(const double *a, const double *b,
   const size_t MR = 6, NR = 8;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -373,7 +373,7 @@ static inline void gemmsup_i32_avx2(const int32_t *a, const int32_t *b,
   const size_t MR = 6, NR = 16;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -507,7 +507,7 @@ static inline void gemmsup_i16_avx2(const int16_t *a, const int16_t *b,
   const size_t MR = 6, NR = 32;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -644,7 +644,7 @@ static inline void gemmsup_i64_avx2(const int64_t *a, const int64_t *b,
   const size_t MR = 6, NR = 8;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -776,7 +776,7 @@ static inline void gemmsup_i8_avx2(const int8_t *a, const int8_t *b,
   const size_t MR = 6, NR = 16;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);
@@ -898,7 +898,7 @@ static inline void gemmsup_u8_avx2(const uint8_t *a, const uint8_t *b,
   const size_t MR = 6, NR = 16;
   size_t n_ir = (M + MR - 1) / MR;
 #pragma omp parallel for schedule(static) if ((uint64_t)M * K * N > \
-                                                  GEMMSUP_OMP_THRESHOLD)
+                                                  GEMMSUP_AVX2_OMP_THRESHOLD)
   for (size_t ir = 0; ir < n_ir; ir++) {
     size_t i = ir * MR;
     size_t mr = GEMMSUP_MIN(MR, M - i);

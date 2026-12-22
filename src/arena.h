@@ -29,17 +29,9 @@ extern "C" {
 
 #include <assert.h>
 #include <limits.h>
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-
-#if defined(__cplusplus) || \
-    (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L)
-#define ARENA_NULLPTR nullptr
-#else
-#define ARENA_NULLPTR NULL
-#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -63,28 +55,6 @@ extern "C" {
 #define REALLOC(ptr, size)  realloc(ptr, size)
 #define FREE(ptr)           free(ptr)
 
-#endif
-
-/**
- * @brief Get alignment of a type in a portable way.
- *
- * This macro expands to `alignof(type)` when compiling under C11 or newer, and
- * otherwise computes alignment using struct offset hack. This ensures the arena
- * allocator can correctly align memory on all compilers.
- *
- * @param type  Any C type whose alignment is needed.
- */
-#if __STDC_VERSION__ >= 201112L
-#include <stdalign.h>
-#define ARENA_ALIGNOF(type) alignof(type)
-#else
-#define ARENA_ALIGNOF(type) \
-  offsetof(                 \
-      struct {              \
-        char c;             \
-        type d;             \
-      },                    \
-      d)
 #endif
 
 // -----------------------------------------------------------------------------
@@ -294,13 +264,13 @@ static bool arena_min_needed(size_t size, size_t alignment, size_t *out) {
 static struct ArenaBlock *arena_block_create(size_t capacity) {
   size_t total_size = 0;
   if (arena_add_overflow(sizeof(struct ArenaBlock), capacity, &total_size))
-    return ARENA_NULLPTR;
+    return nullptr;
 
   struct ArenaBlock *block = (struct ArenaBlock *)MALLOC(total_size);
   if (!block)
-    return ARENA_NULLPTR;
+    return nullptr;
 
-  block->next = ARENA_NULLPTR;
+  block->next = nullptr;
   block->capacity = capacity;
   block->index = 0;
   return block;
@@ -308,11 +278,11 @@ static struct ArenaBlock *arena_block_create(size_t capacity) {
 
 Arena *arena_create(size_t default_block_size) {
   if (default_block_size == 0)
-    return ARENA_NULLPTR;
+    return nullptr;
 
   Arena *arena = (Arena *)CALLOC(1, sizeof(Arena));
   if (!arena)
-    return ARENA_NULLPTR;
+    return nullptr;
 
   arena->default_block_size = default_block_size;
   return arena;
@@ -320,15 +290,15 @@ Arena *arena_create(size_t default_block_size) {
 
 void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
   if (!arena || size == 0 || alignment == 0)
-    return ARENA_NULLPTR;
+    return nullptr;
 
   // Ensure alignment is power of two.
   if (alignment & (alignment - 1))
-    return ARENA_NULLPTR;
+    return nullptr;
 
   size_t min_needed = 0;
   if (!arena_min_needed(size, alignment, &min_needed))
-    return ARENA_NULLPTR;
+    return nullptr;
 
   // Lazily allocate first block.
   if (!arena->current) {
@@ -337,7 +307,7 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
                             : arena->default_block_size;
     struct ArenaBlock *block = arena_block_create(block_size);
     if (!block)
-      return ARENA_NULLPTR;
+      return nullptr;
     arena->head = arena->current = block;
   }
 
@@ -350,7 +320,7 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
     size_t used = 0;
     if (arena_add_overflow(arena->current->index, padding, &used) ||
         arena_add_overflow(used, size, &used))
-      return ARENA_NULLPTR;
+      return nullptr;
 
     if (used <= arena->current->capacity) {
       arena->current->index += padding;
@@ -377,7 +347,7 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
 
     struct ArenaBlock *new_block = arena_block_create(next_capacity);
     if (!new_block)
-      return ARENA_NULLPTR;
+      return nullptr;
 
     arena->current->next = new_block;
     arena->current = new_block;
@@ -410,9 +380,9 @@ void arena_free(Arena *arena) {
 }
 
 ArenaCheckpoint arena_checkpoint(Arena *arena) {
-  assert(arena != ARENA_NULLPTR && "arena_checkpoint: arena is NULL");
+  assert(arena != nullptr && "arena_checkpoint: arena is NULL");
 
-  ArenaCheckpoint cp = {0};
+  ArenaCheckpoint cp = {};
   if (!arena->current) {
     // Arena not yet allocated - return zero checkpoint (valid for initial
     // state)
@@ -425,10 +395,10 @@ ArenaCheckpoint arena_checkpoint(Arena *arena) {
 }
 
 void arena_restore(Arena *arena, ArenaCheckpoint checkpoint) {
-  assert(arena != ARENA_NULLPTR && "arena_restore: arena is NULL");
+  assert(arena != nullptr && "arena_restore: arena is NULL");
 
   // Restore to initial empty state (checkpoint taken before first allocation).
-  if (checkpoint.block == ARENA_NULLPTR) {
+  if (checkpoint.block == nullptr) {
     assert(checkpoint.index == 0 &&
            "arena_restore: invalid empty-state checkpoint index");
     struct ArenaBlock *block = arena->head;
@@ -437,8 +407,8 @@ void arena_restore(Arena *arena, ArenaCheckpoint checkpoint) {
       FREE(block);
       block = next;
     }
-    arena->head = ARENA_NULLPTR;
-    arena->current = ARENA_NULLPTR;
+    arena->head = nullptr;
+    arena->current = nullptr;
     return;
   }
 
@@ -465,7 +435,7 @@ void arena_restore(Arena *arena, ArenaCheckpoint checkpoint) {
     FREE(orphan);
     orphan = next;
   }
-  checkpoint.block->next = ARENA_NULLPTR;
+  checkpoint.block->next = nullptr;
 
   // Reset current block to checkpoint position
   checkpoint.block->index = checkpoint.index;

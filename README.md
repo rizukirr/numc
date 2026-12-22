@@ -8,10 +8,9 @@ A fast N-dimensional tensor library in C23 for scientific computing and AI workl
 int main(void) {
   NumcCtx *ctx = numc_ctx_create();
 
-  size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, &(float){1.0f});
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, &(float){2.0f});
-  NumcArray *c = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr); // zeros
+  NumcArray *a = numc_array_create(ctx, NUMC_SHAPE(2, 3), NUMC_DTYPE_FLOAT32, &(float){1.0f});
+  NumcArray *b = numc_array_create(ctx, NUMC_SHAPE(2, 3), NUMC_DTYPE_FLOAT32, &(float){2.0f});
+  NumcArray *c = numc_array_create(ctx, NUMC_SHAPE(2, 3), NUMC_DTYPE_FLOAT32, nullptr); // zeros
 
   numc_add(a, b, c);       // c = a + b
   numc_array_print(c);     // [[3, 3, 3], [3, 3, 3]]
