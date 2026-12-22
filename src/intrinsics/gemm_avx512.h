@@ -944,7 +944,7 @@ static inline void gemm_ukernel_i32_12x32(const int32_t *a, const int32_t *b,
     __m512i b0 = _mm512_loadu_si512(bp);
     __m512i b1 = _mm512_loadu_si512(bp + 16);
     for (size_t i = 0; i < GEMM_I32_MR; i++) {
-      __m512i av = _mm512_set1_epi32(ap[i]);
+      __m512i av = _mm512_set1_epi32(ap[i * rsa]);
       c0[i] = _mm512_add_epi32(c0[i], _mm512_mullo_epi32(av, b0));
       c1[i] = _mm512_add_epi32(c1[i], _mm512_mullo_epi32(av, b1));
     }
@@ -1059,7 +1059,7 @@ static inline void gemm_ukernel_i16_12x64(const int16_t *a, const int16_t *b,
     __m512i b0 = _mm512_loadu_si512(bp);
     __m512i b1 = _mm512_loadu_si512(bp + 32);
     for (size_t i = 0; i < GEMM_I16_MR; i++) {
-      __m512i av = _mm512_set1_epi16(ap[i]);
+      __m512i av = _mm512_set1_epi16(ap[i * rsa]);
       c0[i] = _mm512_add_epi16(c0[i], _mm512_mullo_epi16(av, b0));
       c1[i] = _mm512_add_epi16(c1[i], _mm512_mullo_epi16(av, b1));
     }
@@ -1185,7 +1185,7 @@ static inline void gemm_ukernel_i64_14x16(const int64_t *a, const int64_t *b,
     __m512i b0 = _mm512_loadu_si512(bp);
     __m512i b1 = _mm512_loadu_si512(bp + 8);
     for (size_t i = 0; i < GEMM_I64_MR; i++) {
-      __m512i av = _mm512_set1_epi64(ap[i]);
+      __m512i av = _mm512_set1_epi64(ap[i * rsa]);
 #ifdef __AVX512DQ__
       c0[i] = _mm512_add_epi64(c0[i], _mm512_mullo_epi64(av, b0));
       c1[i] = _mm512_add_epi64(c1[i], _mm512_mullo_epi64(av, b1));
