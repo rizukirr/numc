@@ -15,7 +15,7 @@ static int test_he_float32_shape(void) {
 
   NumcArray *w = numc_array_random_he(ctx, (size_t[]){256, 128}, 2,
                                       NUMC_DTYPE_FLOAT32, 256);
-  ASSERT_MSG(w != NULL, "he float32 must not be NULL");
+  ASSERT_MSG(w != nullptr, "he float32 must not be NULL");
   ASSERT_MSG(numc_array_ndim(w) == 2, "he ndim should be 2");
   ASSERT_MSG(numc_array_size(w) == 256 * 128, "he size should be 256*128");
 
@@ -31,7 +31,7 @@ static int test_he_float32_stats(void) {
   const size_t n = 4096;
   NumcArray *w =
       numc_array_random_he(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT32, fan_in);
-  ASSERT_MSG(w != NULL, "he float32 stats must not be NULL");
+  ASSERT_MSG(w != nullptr, "he float32 stats must not be NULL");
 
   float *p = (float *)numc_array_data(w);
   double sum = 0.0, sum2 = 0.0;
@@ -62,7 +62,7 @@ static int test_he_float64_stats(void) {
   const size_t n = 4096;
   NumcArray *w =
       numc_array_random_he(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT64, fan_in);
-  ASSERT_MSG(w != NULL, "he float64 stats must not be NULL");
+  ASSERT_MSG(w != nullptr, "he float64 stats must not be NULL");
 
   double *p = (double *)numc_array_data(w);
   double sum = 0.0, sum2 = 0.0;
@@ -88,7 +88,7 @@ static int test_he_error_zero_fan_in(void) {
   NumcCtx *ctx = numc_ctx_create();
   NumcArray *w =
       numc_array_random_he(ctx, (size_t[]){4}, 1, NUMC_DTYPE_FLOAT32, 0);
-  ASSERT_MSG(w == NULL, "he with fan_in=0 must return NULL");
+  ASSERT_MSG(w == nullptr, "he with fan_in=0 must return NULL");
   numc_ctx_free(ctx);
   return 0;
 }
@@ -105,7 +105,7 @@ static int test_xavier_float32_shape(void) {
 
   NumcArray *w = numc_array_random_xavier(ctx, (size_t[]){128, 64}, 2,
                                           NUMC_DTYPE_FLOAT32, 128, 64);
-  ASSERT_MSG(w != NULL, "xavier float32 must not be NULL");
+  ASSERT_MSG(w != nullptr, "xavier float32 must not be NULL");
   ASSERT_MSG(numc_array_ndim(w) == 2, "xavier ndim should be 2");
   ASSERT_MSG(numc_array_size(w) == 128 * 64, "xavier size should be 128*64");
 
@@ -121,7 +121,7 @@ static int test_xavier_float32_range(void) {
   const size_t n = 2048;
   NumcArray *w = numc_array_random_xavier(ctx, (size_t[]){n}, 1,
                                           NUMC_DTYPE_FLOAT32, fan_in, fan_out);
-  ASSERT_MSG(w != NULL, "xavier float32 range must not be NULL");
+  ASSERT_MSG(w != nullptr, "xavier float32 range must not be NULL");
 
   double limit = sqrt(6.0 / (double)(fan_in + fan_out));
   float flimit = (float)limit;
@@ -144,7 +144,7 @@ static int test_xavier_float32_stats(void) {
   const size_t n = 4096;
   NumcArray *w = numc_array_random_xavier(ctx, (size_t[]){n}, 1,
                                           NUMC_DTYPE_FLOAT32, fan_in, fan_out);
-  ASSERT_MSG(w != NULL, "xavier float32 stats must not be NULL");
+  ASSERT_MSG(w != nullptr, "xavier float32 stats must not be NULL");
 
   float *p = (float *)numc_array_data(w);
   double sum = 0.0;
@@ -166,7 +166,7 @@ static int test_xavier_float64_range(void) {
   const size_t n = 1024;
   NumcArray *w = numc_array_random_xavier(ctx, (size_t[]){n}, 1,
                                           NUMC_DTYPE_FLOAT64, fan_in, fan_out);
-  ASSERT_MSG(w != NULL, "xavier float64 range must not be NULL");
+  ASSERT_MSG(w != nullptr, "xavier float64 range must not be NULL");
 
   double limit = sqrt(6.0 / (double)(fan_in + fan_out));
   double *p = (double *)numc_array_data(w);
@@ -184,11 +184,11 @@ static int test_xavier_error_zero_fan(void) {
 
   NumcArray *a = numc_array_random_xavier(ctx, (size_t[]){4}, 1,
                                           NUMC_DTYPE_FLOAT32, 0, 64);
-  ASSERT_MSG(a == NULL, "xavier with fan_in=0 must return NULL");
+  ASSERT_MSG(a == nullptr, "xavier with fan_in=0 must return NULL");
 
   NumcArray *b = numc_array_random_xavier(ctx, (size_t[]){4}, 1,
                                           NUMC_DTYPE_FLOAT32, 64, 0);
-  ASSERT_MSG(b == NULL, "xavier with fan_out=0 must return NULL");
+  ASSERT_MSG(b == nullptr, "xavier with fan_out=0 must return NULL");
 
   numc_ctx_free(ctx);
   return 0;
@@ -207,7 +207,7 @@ static int test_he_xavier_differ(void) {
   NumcArray *xav = numc_array_random_xavier(ctx, (size_t[]){64}, 1,
                                             NUMC_DTYPE_FLOAT32, 128, 64);
 
-  ASSERT_MSG(he != NULL && xav != NULL,
+  ASSERT_MSG(he != nullptr && xav != nullptr,
              "he and xavier arrays must not be NULL");
 
   float *ph = (float *)numc_array_data(he);

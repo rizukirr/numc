@@ -113,9 +113,9 @@ static void bench_full(const char *name, ReduceFullFn fn, size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     size_t sshape[] = {1};
-    NumcArray *out = numc_array_zeros(ctx, sshape, 1, dt);
+    NumcArray *out = numc_array_create(ctx, sshape, 1, dt, nullptr);
     if (!a || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       numc_ctx_free(ctx);
@@ -157,9 +157,9 @@ static void bench_axis(const char *name, ReduceAxisFn fn, int axis, size_t rows,
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 2, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 2, dt, val);
     size_t oshape[] = {axis == 0 ? cols : rows};
-    NumcArray *out = numc_array_zeros(ctx, oshape, 1, dt);
+    NumcArray *out = numc_array_create(ctx, oshape, 1, dt, nullptr);
     if (!a || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       numc_ctx_free(ctx);
@@ -199,9 +199,10 @@ static void bench_full_arg(const char *name, ReduceFullFn fn, size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     size_t sshape[] = {1};
-    NumcArray *out = numc_array_zeros(ctx, sshape, 1, NUMC_DTYPE_INT64);
+    NumcArray *out =
+        numc_array_create(ctx, sshape, 1, NUMC_DTYPE_INT64, nullptr);
     if (!a || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       numc_ctx_free(ctx);
@@ -241,9 +242,10 @@ static void bench_axis_arg(const char *name, ReduceAxisFn fn, int axis,
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 2, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 2, dt, val);
     size_t oshape[] = {axis == 0 ? cols : rows};
-    NumcArray *out = numc_array_zeros(ctx, oshape, 1, NUMC_DTYPE_INT64);
+    NumcArray *out =
+        numc_array_create(ctx, oshape, 1, NUMC_DTYPE_INT64, nullptr);
     if (!a || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       numc_ctx_free(ctx);
@@ -283,9 +285,10 @@ static void bench_scaling(void) {
     NumcCtx *ctx = numc_ctx_create();
     size_t shape[] = {n};
     float va = 1.0f;
-    NumcArray *a = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
     size_t sshape[] = {1};
-    NumcArray *out = numc_array_zeros(ctx, sshape, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *out =
+        numc_array_create(ctx, sshape, 1, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;

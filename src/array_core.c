@@ -57,51 +57,12 @@ static inline int _init_dims(struct NumcArray *arr, struct NumcCtx *ctx,
   return 0;
 }
 
-/**
- * @brief Fill an array with a specific value (handles non-contiguous).
- *
- * @param arr   Pointer to the array.
- * @param value Pointer to the scalar value.
- */
-static inline void _array_fill_with(struct NumcArray *arr, const void *value) {
-  char *ptr = arr->data;
-  size_t coordinate[arr->dim];
-  memset(coordinate, 0, sizeof(coordinate));
-
-  while (true) {
-    memcpy(ptr, value, arr->elem_size);
-
-    size_t d = arr->dim - 1;
-    ptr += arr->strides[d];
-    coordinate[d]++;
-
-    if (coordinate[d] < arr->shape[d])
-      continue;
-
-    while (true) {
-      coordinate[d] = 0;
-
-      if (d == 0)
-        return;
-
-      d--;
-
-      coordinate[d]++;
-
-      ptr += arr->strides[d] - arr->shape[d + 1] * arr->strides[d + 1];
-
-      if (coordinate[d] < arr->shape[d])
-        break;
-    }
-  }
-}
-
 NumcCtx *numc_ctx_create(void) {
   NumcCtx *ctx = numc_malloc(NUMC_ALIGNOF(NumcCtx), sizeof(NumcCtx));
   if (!ctx) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "failed to allocate context (%zu bytes)",
                    sizeof(NumcCtx));
-    return NULL;
+    return nullptr;
   }
 
   ctx->arena = arena_create(NUMC_MAX_MEMORY);
@@ -109,7 +70,7 @@ NumcCtx *numc_ctx_create(void) {
     numc_free(ctx);
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "failed to create arena (%zu bytes)",
                    (size_t)NUMC_MAX_MEMORY);
-    return NULL;
+    return nullptr;
   }
 
   /* Pre-warm runtime resources (BLIS, OpenMP) to eliminate first-call latency
@@ -119,14 +80,14 @@ NumcCtx *numc_ctx_create(void) {
   return ctx;
 }
 
-NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
+NumcArray *_numc_array_alloc(NumcCtx *ctx, const size_t *shape, size_t dim,
                              NumcDType dtype) {
   if (!ctx || (!shape && dim > 0)) {
     NUMC_SET_ERROR(NUMC_ERR_NULL,
                    "array_create: NULL or invalid args (ctx=%p shape=%p "
                    "dim=%zu)",
                    (void *)ctx, (const void *)shape, dim);
-    return NULL;
+    return nullptr;
   }
 
   size_t size = 1, capacity = 0, elem_size = numc_dtype_size(dtype);
@@ -136,7 +97,7 @@ NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
       if (__builtin_mul_overflow(size, shape[i], &size)) {
         NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                        "array_create: element count overflow at dim %zu", i);
-        return NULL;
+        return nullptr;
       }
     }
   }
@@ -145,26 +106,26 @@ NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
     NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                    "array_create: byte-size overflow (size=%zu elem_size=%zu)",
                    size, elem_size);
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *arr =
       arena_alloc(ctx->arena, sizeof(NumcArray), NUMC_ALIGNOF(NumcArray));
   if (!arr) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "array_create: failed to allocate header");
-    return NULL;
+    return nullptr;
   }
 
   arr->ctx = ctx;
   if (_init_dims(arr, ctx, dim))
-    return NULL;
+    return nullptr;
 
   arr->data = arena_alloc(ctx->arena, capacity, NUMC_SIMD_ALIGN);
   if (!arr->data) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC,
                    "array_create: failed to allocate %zu bytes of data",
                    capacity);
-    return NULL;
+    return nullptr;
   }
 
   if (dim > 0) {
@@ -172,7 +133,7 @@ NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
     if (!_calculate_strides(arr->strides, shape, dim, elem_size)) {
       NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                      "array_create: stride computation overflow");
-      return NULL;
+      return nullptr;
     }
   }
 
@@ -183,6 +144,23 @@ NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
   arr->capacity = capacity;
   arr->dtype = dtype;
 
+  return arr;
+}
+
+NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
+                             NumcDType dtype, const void *value) {
+  NumcArray *arr = _numc_array_alloc(ctx, shape, dim, dtype);
+  if (!arr)
+    return nullptr;
+
+  if (!value) {
+    memset(arr->data, 0, arr->capacity);
+    return arr;
+  }
+
+  char *dst = arr->data;
+  for (size_t i = 0; i < arr->size; i++)
+    memcpy(dst + i * arr->elem_size, value, arr->elem_size);
   return arr;
 }
 
@@ -282,31 +260,6 @@ int numc_array_contiguous(NumcArray *arr) {
   return 0;
 }
 
-NumcArray *numc_array_zeros(NumcCtx *ctx, const size_t *shape, size_t dim,
-                            NumcDType dtype) {
-  NumcArray *arr = numc_array_create(ctx, shape, dim, dtype);
-  if (!arr) {
-    return NULL;
-  }
-
-  memset(arr->data, 0, arr->capacity);
-  return arr;
-}
-
-NumcArray *numc_array_fill(NumcCtx *ctx, const size_t *shape, size_t dim,
-                           NumcDType dtype, const void *value) {
-  NumcArray *arr = numc_array_create(ctx, shape, dim, dtype);
-  if (!arr)
-    return NULL;
-
-  if (dim == 0) {
-    memcpy(arr->data, value, arr->elem_size);
-  } else {
-    _array_fill_with(arr, value);
-  }
-  return arr;
-}
-
 void numc_array_write(NumcArray *arr, const void *data) {
   if (!arr || !data)
     return;
@@ -317,13 +270,13 @@ void numc_array_write(NumcArray *arr, const void *data) {
 NumcArray *numc_array_copy(const NumcArray *arr) {
   if (!arr) {
     NUMC_SET_ERROR(NUMC_ERR_NULL, "array_copy: arr is NULL");
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *copy =
-      numc_array_create(arr->ctx, arr->shape, arr->dim, arr->dtype);
+      _numc_array_alloc(arr->ctx, arr->shape, arr->dim, arr->dtype);
   if (!copy)
-    return NULL;
+    return nullptr;
 
   if (arr->is_contiguous || arr->dim == 0) {
     /* Fast path: source is contiguous or scalar, direct memcpy */
@@ -350,7 +303,7 @@ NumcArray *numc_array_copy(const NumcArray *arr) {
       }
     }
   }
-  /* copy is always contiguous (freshly allocated by numc_array_create) */
+  /* copy is always contiguous (freshly allocated by _numc_array_alloc) */
   return copy;
 }
 
@@ -590,18 +543,18 @@ NumcArray *numc_array_reshape_copy(const NumcArray *arr,
                    "reshape_copy: NULL or invalid args (arr=%p new_shape=%p "
                    "new_dim=%zu)",
                    (const void *)arr, (const void *)new_shape, new_dim);
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *copy =
-      numc_array_create(arr->ctx, arr->shape, arr->dim, arr->dtype);
+      _numc_array_alloc(arr->ctx, arr->shape, arr->dim, arr->dtype);
   if (!copy)
-    return NULL;
+    return nullptr;
 
   memcpy(copy->data, arr->data, arr->capacity);
 
   if (numc_array_reshape(copy, new_shape, new_dim) < 0) {
-    return NULL;
+    return nullptr;
   }
 
   return copy;
@@ -650,18 +603,18 @@ NumcArray *numc_array_transpose_copy(const NumcArray *arr, const size_t *axes) {
   if (!arr || !axes) {
     NUMC_SET_ERROR(NUMC_ERR_NULL, "transpose_copy: NULL arg (arr=%p axes=%p)",
                    (const void *)arr, (const void *)axes);
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *copy =
-      numc_array_create(arr->ctx, arr->shape, arr->dim, arr->dtype);
+      _numc_array_alloc(arr->ctx, arr->shape, arr->dim, arr->dtype);
   if (!copy)
-    return NULL;
+    return nullptr;
 
   memcpy(copy->data, arr->data, arr->capacity);
 
   if (numc_array_transpose(copy, axes) < 0) {
-    return NULL;
+    return nullptr;
   }
 
   return copy;
@@ -671,12 +624,12 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
   if (!arr || !slice) {
     NUMC_SET_ERROR(NUMC_ERR_NULL, "slice: NULL arg (arr=%p slice=%p)",
                    (const void *)arr, (void *)slice);
-    return NULL;
+    return nullptr;
   }
   if (slice->axis >= arr->dim) {
     NUMC_SET_ERROR(NUMC_ERR_BOUNDS, "slice: axis %zu out of range (ndim=%zu)",
                    slice->axis, arr->dim);
-    return NULL;
+    return nullptr;
   }
 
   size_t dim_size = arr->shape[slice->axis];
@@ -685,7 +638,7 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
   if (dim_size == 0) {
     NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                    "slice: cannot slice zero-sized dimension %zu", slice->axis);
-    return NULL;
+    return nullptr;
   }
 
   // Default: step=0 -> 1, stop=0 -> full extent
@@ -697,19 +650,19 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
     NUMC_SET_ERROR(NUMC_ERR_BOUNDS,
                    "slice: start %zu out of range (dim_size=%zu)", slice->start,
                    dim_size);
-    return NULL;
+    return nullptr;
   }
   if (slice->start >= slice->stop) {
     NUMC_SET_ERROR(NUMC_ERR_VALUE, "slice: empty range (start=%zu >= stop=%zu)",
                    slice->start, slice->stop);
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *view =
       arena_alloc(arr->ctx->arena, sizeof(NumcArray), NUMC_ALIGNOF(NumcArray));
   if (!view) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC, "slice: failed to allocate view header");
-    return NULL;
+    return nullptr;
   }
 
   view->ctx = arr->ctx;
@@ -718,7 +671,7 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
   view->dtype = arr->dtype;
   view->is_contiguous = false;
   if (_init_dims(view, arr->ctx, arr->dim))
-    return NULL;
+    return nullptr;
   memcpy(view->shape, arr->shape, arr->dim * sizeof(size_t));
   memcpy(view->strides, arr->strides, arr->dim * sizeof(size_t));
 
@@ -771,13 +724,13 @@ void numc_ctx_free(NumcCtx *ctx) {
 }
 
 NumcCheckpoint numc_ctx_checkpoint(NumcCtx *ctx) {
-  assert(ctx != NULL);
+  assert(ctx != nullptr);
   ArenaCheckpoint cp = arena_checkpoint(ctx->arena);
   return (NumcCheckpoint){._block = cp.block, ._index = cp.index};
 }
 
 void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint) {
-  assert(ctx != NULL);
+  assert(ctx != nullptr);
   ArenaCheckpoint cp = {.block = (struct ArenaBlock *)checkpoint._block,
                         .index = checkpoint._index};
   arena_restore(ctx->arena, cp);
@@ -831,31 +784,31 @@ NumcArray *numc_one_hot(NumcCtx *ctx, const NumcArray *labels,
   if (!ctx || !labels) {
     NUMC_SET_ERROR(NUMC_ERR_NULL, "one_hot: NULL arg (ctx=%p labels=%p)",
                    (void *)ctx, (const void *)labels);
-    return NULL;
+    return nullptr;
   }
 
   if (labels->dim != 1) {
     NUMC_SET_ERROR(NUMC_ERR_SHAPE, "one_hot: labels must be 1-D (got %zu-D)",
                    labels->dim);
-    return NULL;
+    return nullptr;
   }
   if (numc_dtype_is_float(labels->dtype)) {
     NUMC_SET_ERROR(NUMC_ERR_TYPE,
                    "one_hot: labels must be integer dtype (got %d)",
                    labels->dtype);
-    return NULL;
+    return nullptr;
   }
   if (!numc_dtype_is_float(dtype)) {
     NUMC_SET_ERROR(NUMC_ERR_TYPE,
                    "one_hot: output dtype must be float (got %d)", dtype);
-    return NULL;
+    return nullptr;
   }
 
   size_t n = labels->size;
   size_t shape[2] = {n, num_classes};
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, dtype);
+  NumcArray *out = numc_array_create(ctx, shape, 2, dtype, nullptr);
   if (!out)
-    return NULL;
+    return nullptr;
 
   const char *lp = (const char *)labels->data;
   intptr_t lstride = (intptr_t)labels->strides[0];

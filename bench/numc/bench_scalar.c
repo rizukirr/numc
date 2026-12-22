@@ -146,8 +146,8 @@ static void bench_scalar_ops(NumcCtx *ctx, size_t size) {
 
     char val[8];
     fill_value(dt, val);
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       continue;
@@ -182,7 +182,7 @@ static void bench_scalar_inplace_ops(NumcCtx *ctx, size_t size) {
 
     char val[8];
     fill_value(dt, val);
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     if (!a) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       continue;
@@ -217,8 +217,9 @@ static void bench_scaling(NumcCtx *ctx) {
     size_t n = sizes[s];
     size_t shape[] = {n};
     float va = 1.5f;
-    NumcArray *a = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !out)
       continue;
 

@@ -340,12 +340,12 @@ static NumcArray *_rand_impl(NumcCtx *ctx, const size_t *shape, size_t dim,
     NUMC_SET_ERROR(NUMC_ERR_NULL,
                    "rand: NULL or invalid args (ctx=%p shape=%p dim=%zu)", ctx,
                    shape, dim);
-    return NULL;
+    return nullptr;
   }
 
-  NumcArray *arr = numc_array_create(ctx, shape, dim, dtype);
+  NumcArray *arr = _numc_array_alloc(ctx, shape, dim, dtype);
   if (!arr)
-    return NULL;
+    return nullptr;
 
   table[dtype]((char *)arr->data, arr->size);
   return arr;
@@ -376,16 +376,16 @@ NumcArray *numc_array_random_he(NumcCtx *ctx, const size_t *shape, size_t dim,
                                 NumcDType dtype, size_t fan_in) {
   if (fan_in == 0) {
     NUMC_SET_ERROR(NUMC_ERR_SHAPE, "random_he: fan_in must be > 0");
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *arr = numc_array_randn(ctx, shape, dim, dtype);
   if (!arr)
-    return NULL;
+    return nullptr;
 
   double scale = sqrt(2.0 / (double)fan_in);
   if (numc_mul_scalar_inplace(arr, scale) < 0)
-    return NULL;
+    return nullptr;
   return arr;
 }
 
@@ -398,18 +398,18 @@ NumcArray *numc_array_random_xavier(NumcCtx *ctx, const size_t *shape,
   if (fan_in == 0 || fan_out == 0) {
     NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                    "random_xavier: fan_in and fan_out must be > 0");
-    return NULL;
+    return nullptr;
   }
 
   NumcArray *arr = numc_array_rand(ctx, shape, dim, dtype);
   if (!arr)
-    return NULL;
+    return nullptr;
 
   /* rand gives [0, 1) — shift and scale to [-limit, limit) */
   double limit = sqrt(6.0 / (double)(fan_in + fan_out));
   if (numc_mul_scalar_inplace(arr, 2.0 * limit) < 0) /* [0, 2*limit)    */
-    return NULL;
+    return nullptr;
   if (numc_sub_scalar_inplace(arr, limit) < 0) /* [-limit, limit) */
-    return NULL;
+    return nullptr;
   return arr;
 }

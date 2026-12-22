@@ -189,9 +189,9 @@ static void bench_unary_ops(NumcCtx *ctx, size_t size) {
     fill_value(dt, val);
     fill_value_exp(dt, val_exp);
 
-    NumcArray *a_log = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *a_exp = numc_array_fill(ctx, shape, 1, dt, val_exp);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a_log = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *a_exp = numc_array_create(ctx, shape, 1, dt, val_exp);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a_log || !a_exp || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       continue;
@@ -203,7 +203,7 @@ static void bench_unary_ops(NumcCtx *ctx, size_t size) {
     for (int i = 0; i < 2; i++)
       mops[i] = size / us[i];
 
-    NumcArray *a_sqrt = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a_sqrt = numc_array_create(ctx, shape, 1, dt, val);
     if (!a_sqrt) {
       fprintf(stderr, "  alloc failed for %s sqrt\n", dtype_name(dt));
       continue;
@@ -216,7 +216,7 @@ static void bench_unary_ops(NumcCtx *ctx, size_t size) {
              dtype_name(dt), us[0], us[1], "n/a", us_sqrt, mops[0], mops[1],
              "n/a", mops_sqrt);
     } else {
-      NumcArray *a_abs = numc_array_fill(ctx, shape, 1, dt, val);
+      NumcArray *a_abs = numc_array_create(ctx, shape, 1, dt, val);
       if (!a_abs) {
         fprintf(stderr, "  alloc failed for %s abs\n", dtype_name(dt));
         printf("  %-8s %8.2f %8.2f %8s %8.2f   %8.1f %8.1f %8s %8.1f\n",
@@ -249,8 +249,8 @@ static void bench_unary_inplace_ops(NumcCtx *ctx, size_t size) {
     fill_value(dt, val);
     fill_value_exp(dt, val_exp);
 
-    NumcArray *a_log = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *a_exp = numc_array_fill(ctx, shape, 1, dt, val_exp);
+    NumcArray *a_log = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *a_exp = numc_array_create(ctx, shape, 1, dt, val_exp);
     if (!a_log || !a_exp) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       continue;
@@ -262,7 +262,7 @@ static void bench_unary_inplace_ops(NumcCtx *ctx, size_t size) {
     for (int i = 0; i < 2; i++)
       mops[i] = size / us[i];
 
-    NumcArray *a_sqrt = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a_sqrt = numc_array_create(ctx, shape, 1, dt, val);
     if (!a_sqrt) {
       fprintf(stderr, "  alloc failed for %s sqrt\n", dtype_name(dt));
       continue;
@@ -275,7 +275,7 @@ static void bench_unary_inplace_ops(NumcCtx *ctx, size_t size) {
              dtype_name(dt), us[0], us[1], "n/a", us_sqrt, mops[0], mops[1],
              "n/a", mops_sqrt);
     } else {
-      NumcArray *a_abs = numc_array_fill(ctx, shape, 1, dt, val);
+      NumcArray *a_abs = numc_array_create(ctx, shape, 1, dt, val);
       if (!a_abs) {
         fprintf(stderr, "  alloc failed for %s abs\n", dtype_name(dt));
         printf("  %-8s %8.2f %8.2f %8s %8.2f   %8.1f %8.1f %8s %8.1f\n",
@@ -309,8 +309,9 @@ static void bench_scaling(NumcCtx *ctx) {
     size_t n = sizes[s];
     size_t shape[] = {n};
     float va = 1.5f;
-    NumcArray *a = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !out)
       continue;
 

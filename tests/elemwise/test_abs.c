@@ -3,8 +3,8 @@
 static int test_abs_int8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {6};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {-5, -4, -3, 0, 3, 5};
   numc_array_write(a, da);
@@ -24,8 +24,8 @@ static int test_abs_int8(void) {
 static int test_abs_int16(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT16);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT16);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT16, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT16, nullptr);
 
   int16_t da[] = {-1000, -1, 1, 1000};
   numc_array_write(a, da);
@@ -44,8 +44,8 @@ static int test_abs_int16(void) {
 static int test_abs_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-100, -1, 1, 100};
   numc_array_write(a, da);
@@ -64,8 +64,8 @@ static int test_abs_int32(void) {
 static int test_abs_int64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT64, nullptr);
 
   int64_t da[] = {-1000000000LL, -1, 1, 1000000000LL};
   numc_array_write(a, da);
@@ -85,8 +85,8 @@ static int test_abs_int64(void) {
 static int test_abs_uint8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   uint8_t da[] = {0, 1, 127, 255};
   numc_array_write(a, da);
@@ -105,8 +105,8 @@ static int test_abs_uint8(void) {
 static int test_abs_uint16(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT16);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT16);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT16, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT16, nullptr);
 
   uint16_t da[] = {0, 1, 1000, 65535};
   numc_array_write(a, da);
@@ -125,8 +125,8 @@ static int test_abs_uint16(void) {
 static int test_abs_uint32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT32, nullptr);
 
   uint32_t da[] = {0, 1, 100000, 4294967295u};
   numc_array_write(a, da);
@@ -145,8 +145,8 @@ static int test_abs_uint32(void) {
 static int test_abs_uint64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT64, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT64, nullptr);
 
   uint64_t da[] = {0, 1, 1000000000ULL, 18446744073709551615ULL};
   numc_array_write(a, da);
@@ -166,8 +166,9 @@ static int test_abs_uint64(void) {
 static int test_abs_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {-1.5f, -0.5f, 0.5f, 1.5f};
   numc_array_write(a, da);
@@ -186,8 +187,9 @@ static int test_abs_float32(void) {
 static int test_abs_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {-1.5, -0.5, 0.5, 1.5};
   numc_array_write(a, da);
@@ -206,8 +208,8 @@ static int test_abs_float64(void) {
 static int test_abs_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-10, -20, -30, 10, 20, 30};
   numc_array_write(a, da);
@@ -226,18 +228,19 @@ static int test_abs_2d(void) {
 static int test_abs_strided(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-1, -2, -3, 4, 5, 6};
   numc_array_write(a, da);
 
   // Transpose to make it non-contiguous
   size_t axes[] = {1, 0};
-  numc_array_transpose(a, axes);
+  ASSERT_MSG(numc_array_transpose(a, axes) == 0, "transpose should succeed");
 
   // out shape matches transposed: {3, 2}
   size_t out_shape[] = {3, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int err = numc_abs(a, out);
   ASSERT_MSG(err == 0, "strided abs should succeed");
@@ -256,8 +259,8 @@ static int test_abs_strided(void) {
 static int test_abs_zeros(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int err = numc_abs(a, out);
   ASSERT_MSG(err == 0, "abs of zeros should succeed");
@@ -274,8 +277,8 @@ static int test_abs_zeros(void) {
 static int test_abs_all_positive(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {1, 2, 3, 4};
   numc_array_write(a, da);
@@ -296,8 +299,8 @@ static int test_abs_int8_min(void) {
      abs(-128) wraps back to -128 (two's complement overflow) */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {1};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {-128};
   numc_array_write(a, da);
@@ -314,11 +317,12 @@ static int test_abs_int8_min(void) {
 static int test_abs_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
-  ASSERT_MSG(numc_abs(NULL, out) != 0, "abs with NULL a should fail");
-  ASSERT_MSG(numc_abs(a, NULL) != 0, "abs with NULL out should fail");
+  ASSERT_MSG(numc_abs(nullptr, out) != 0, "abs with NULL a should fail");
+  ASSERT_MSG(numc_abs(a, nullptr) != 0, "abs with NULL out should fail");
 
   numc_ctx_free(ctx);
   return 0;
@@ -327,8 +331,8 @@ static int test_abs_null(void) {
 static int test_abs_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   ASSERT_MSG(numc_abs(a, out) != 0, "abs with dtype mismatch should fail");
 
@@ -340,8 +344,10 @@ static int test_abs_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape_a[] = {4};
   size_t shape_o[] = {5};
-  NumcArray *a = numc_array_zeros(ctx, shape_a, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape_o, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a =
+      numc_array_create(ctx, shape_a, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape_o, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   ASSERT_MSG(numc_abs(a, out) != 0, "abs with shape mismatch should fail");
 
@@ -352,7 +358,7 @@ static int test_abs_shape_mismatch(void) {
 static int test_abs_inplace_int8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {-5, -10, 15, -20};
   numc_array_write(a, da);
@@ -371,7 +377,7 @@ static int test_abs_inplace_int8(void) {
 static int test_abs_inplace_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-100, -1, 1, 100};
   numc_array_write(a, da);
@@ -390,7 +396,7 @@ static int test_abs_inplace_int32(void) {
 static int test_abs_inplace_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {-1.5f, -0.5f, 0.5f, 1.5f};
   numc_array_write(a, da);
@@ -409,7 +415,7 @@ static int test_abs_inplace_float32(void) {
 static int test_abs_inplace_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {-1.5, -0.5, 0.5, 1.5};
   numc_array_write(a, da);
@@ -428,7 +434,7 @@ static int test_abs_inplace_float64(void) {
 static int test_abs_inplace_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-10, -20, -30, 10, 20, 30};
   numc_array_write(a, da);
@@ -448,7 +454,7 @@ static int test_abs_inplace_2d(void) {
 static int test_abs_inplace_zeros(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int err = numc_abs_inplace(a);
   ASSERT_MSG(err == 0, "abs_inplace of zeros should succeed");
@@ -465,7 +471,7 @@ static int test_abs_inplace_zeros(void) {
 static int test_abs_inplace_uint8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   uint8_t da[] = {0, 42, 127, 255};
   numc_array_write(a, da);
@@ -484,7 +490,7 @@ static int test_abs_inplace_uint8(void) {
 static int test_abs_inplace_uint32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT32, nullptr);
 
   uint32_t da[] = {0, 1, 100000, 4294967295u};
   numc_array_write(a, da);
@@ -501,7 +507,8 @@ static int test_abs_inplace_uint32(void) {
 }
 
 static int test_abs_inplace_null(void) {
-  ASSERT_MSG(numc_abs_inplace(NULL) != 0, "abs_inplace with NULL should fail");
+  ASSERT_MSG(numc_abs_inplace(nullptr) != 0,
+             "abs_inplace with NULL should fail");
   return 0;
 }
 

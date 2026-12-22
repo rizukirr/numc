@@ -74,9 +74,9 @@ int main(int argc, char **argv) {
   else
     *(double *)val = 1.0;
 
-  NumcArray *a = numc_array_fill(ctx, sha, 2, dt, val);
-  NumcArray *b = numc_array_fill(ctx, shb, 2, dt, val);
-  NumcArray *out = numc_array_zeros(ctx, sho, 2, dt);
+  NumcArray *a = numc_array_create(ctx, sha, 2, dt, val);
+  NumcArray *b = numc_array_create(ctx, shb, 2, dt, val);
+  NumcArray *out = numc_array_create(ctx, sho, 2, dt, nullptr);
 
   /* Warmup */
   for (int i = 0; i < warmup; i++)

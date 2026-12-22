@@ -7,7 +7,7 @@
 /* ------------------------------------------------------------------ */
 
 static int test_array_stack_err_null(void) {
-  int err = numc_array_stack(NULL, 0, 0, NULL);
+  int err = numc_array_stack(nullptr, 0, 0, nullptr);
   ASSERT_MSG(err == -1, "stack(NULL) should fail");
   return 0;
 }
@@ -15,10 +15,11 @@ static int test_array_stack_err_null(void) {
 static int test_array_stack_err_zero_n(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {1, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[1] = {a};
   int ret = numc_array_stack(arr, 0, 0, out);
@@ -30,13 +31,14 @@ static int test_array_stack_err_zero_n(void) {
 static int test_array_stack_err_dim_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t shape2[] = {2, 2, 2};
-  NumcArray *b = numc_array_zeros(ctx, shape2, 3, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape2, 3, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {2, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 0, out);
@@ -48,13 +50,14 @@ static int test_array_stack_err_dim_mismatch(void) {
 static int test_array_stack_err_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t shape2[] = {2, 3};
-  NumcArray *b = numc_array_zeros(ctx, shape2, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape2, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {2, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 0, out);
@@ -66,11 +69,12 @@ static int test_array_stack_err_shape_mismatch(void) {
 static int test_array_stack_err_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {2, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT16);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT16, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 0, out);
@@ -82,11 +86,12 @@ static int test_array_stack_err_type_mismatch(void) {
 static int test_array_stack_err_bad_axis(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t out_shape[] = {2, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   /* rank is 2, so the new axis is valid in [0, 2]; axis 3 is out of range */
@@ -99,12 +104,13 @@ static int test_array_stack_err_bad_axis(void) {
 static int test_array_stack_err_out_shape(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   /* correct stacked shape would be {2,2,2}; this one is wrong on purpose */
   size_t out_shape[] = {3, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 0, out);
@@ -120,16 +126,17 @@ static int test_array_stack_err_out_shape(void) {
 static int test_array_stack_axis_0(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][2] = {{1, 2}, {3, 4}};
   numc_array_write(a, da);
 
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][2] = {{5, 6}, {7, 8}};
   numc_array_write(b, db);
 
   size_t out_shape[] = {2, 2, 2}; /* {n, 2, 2} */
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 0, out);
@@ -148,16 +155,17 @@ static int test_array_stack_axis_0(void) {
 static int test_array_stack_axis_1(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][2] = {{1, 2}, {3, 4}};
   numc_array_write(a, da);
 
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][2] = {{5, 6}, {7, 8}};
   numc_array_write(b, db);
 
   size_t out_shape[] = {2, 2, 2}; /* {2, n, 2} */
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 1, out);
@@ -176,16 +184,17 @@ static int test_array_stack_axis_1(void) {
 static int test_array_stack_axis_last(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][2] = {{1, 2}, {3, 4}};
   numc_array_write(a, da);
 
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][2] = {{5, 6}, {7, 8}};
   numc_array_write(b, db);
 
   size_t out_shape[] = {2, 2, 2}; /* {2, 2, n}, new axis appended */
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 2, out);
@@ -204,11 +213,11 @@ static int test_array_stack_axis_last(void) {
 static int test_array_stack_1d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
   int da[3] = {1, 2, 3};
   numc_array_write(a, da);
 
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
   int db[3] = {4, 5, 6};
   numc_array_write(b, db);
 
@@ -216,7 +225,8 @@ static int test_array_stack_1d(void) {
 
   /* axis=0 -> (2,3): rows are the whole arrays */
   size_t out0_shape[] = {2, 3};
-  NumcArray *out0 = numc_array_zeros(ctx, out0_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out0 =
+      numc_array_create(ctx, out0_shape, 2, NUMC_DTYPE_INT32, nullptr);
   ASSERT_MSG_CTX(numc_array_stack(arr, 2, 0, out0) == 0, "1d axis-0 stack",
                  ctx);
   int *o0 = numc_array_data(out0);
@@ -226,7 +236,8 @@ static int test_array_stack_1d(void) {
 
   /* axis=1 -> (3,2): elements paired -> {1,4},{2,5},{3,6} */
   size_t out1_shape[] = {3, 2};
-  NumcArray *out1 = numc_array_zeros(ctx, out1_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out1 =
+      numc_array_create(ctx, out1_shape, 2, NUMC_DTYPE_INT32, nullptr);
   ASSERT_MSG_CTX(numc_array_stack(arr, 2, 1, out1) == 0, "1d axis-1 stack",
                  ctx);
   int *o1 = numc_array_data(out1);
@@ -246,12 +257,13 @@ static int test_array_stack_single(void) {
   /* n == 1: result just gains a leading size-1 axis, data unchanged */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][2] = {{1, 2}, {3, 4}};
   numc_array_write(a, da);
 
   size_t out_shape[] = {1, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[1] = {a};
   int ret = numc_array_stack(arr, 1, 0, out);
@@ -270,15 +282,16 @@ static int test_array_stack_three(void) {
   /* n == 3 along last axis -> innermost groups of 3 */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *c = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *c = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
   numc_array_write(a, (int[]){1, 2});
   numc_array_write(b, (int[]){3, 4});
   numc_array_write(c, (int[]){5, 6});
 
   size_t out_shape[] = {2, 3};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[3] = {a, b, c};
   int ret = numc_array_stack(arr, 3, 1, out);
@@ -298,11 +311,11 @@ static int test_array_stack_noncontig(void) {
 
   /* {2,4} parents; column-slice each to a NON-contiguous {2,2} view. */
   size_t shape[] = {2, 4};
-  NumcArray *af = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *af = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int da[2][4] = {{10, 11, 12, 13}, {14, 15, 16, 17}};
   numc_array_write(af, da);
 
-  NumcArray *bf = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *bf = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int db[2][4] = {{20, 21, 22, 23}, {24, 25, 26, 27}};
   numc_array_write(bf, db);
 
@@ -314,7 +327,8 @@ static int test_array_stack_noncontig(void) {
                  "slice view must be non-contiguous", ctx);
 
   size_t out_shape[] = {2, 2, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 3, NUMC_DTYPE_INT32, nullptr);
 
   NumcArray *arr[2] = {a, b};
   int ret = numc_array_stack(arr, 2, 0, out);
@@ -331,8 +345,8 @@ static int test_array_stack_noncontig(void) {
 
 static int stack_dtype_case(NumcCtx *ctx, NumcDType dt) {
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, dt);
-  NumcArray *b = numc_array_create(ctx, shape, 2, dt);
+  NumcArray *a = numc_array_create(ctx, shape, 2, dt, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, dt, nullptr);
   size_t nbytes = numc_array_capacity(a); /* size * elem_size */
 
   unsigned char abuf[64], bbuf[64];
@@ -344,7 +358,7 @@ static int stack_dtype_case(NumcCtx *ctx, NumcDType dt) {
   numc_array_write(b, bbuf);
 
   size_t out_shape[] = {2, 2, 2}; /* axis-0: a block then b block */
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 3, dt);
+  NumcArray *out = numc_array_create(ctx, out_shape, 3, dt, nullptr);
   NumcArray *arr[2] = {a, b};
   ASSERT_MSG(numc_array_stack(arr, 2, 0, out) == 0, "stack should succeed");
 

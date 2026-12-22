@@ -22,8 +22,8 @@ static void bench_unary(const char *name, UnaryOp op, size_t size,
     else
       fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -54,7 +54,7 @@ static void bench_unary_inplace(const char *name, UnaryInplace op, size_t size,
     else
       fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     if (!a) {
       numc_ctx_free(ctx);
       continue;
@@ -78,8 +78,8 @@ static void bench_clip(size_t size) {
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;

@@ -5,9 +5,9 @@
 static int test_eq_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 2, 3, 4};
   int32_t db[] = {1, 5, 3, 0};
@@ -30,9 +30,9 @@ static int test_eq_int32(void) {
 static int test_eq_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {1.0f, 2.5f, 3.0f, 4.0f};
   float db[] = {1.0f, 2.5f, 0.0f, 5.0f};
@@ -55,8 +55,8 @@ static int test_eq_float32(void) {
 static int test_eq_scalar_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 2, 3, 2};
   numc_array_write(a, da);
@@ -79,9 +79,9 @@ static int test_eq_scalar_int32(void) {
 static int test_gt_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {5, 2, 3, 4};
   int32_t db[] = {1, 2, 7, 0};
@@ -104,9 +104,9 @@ static int test_gt_int32(void) {
 static int test_gt_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {3.0f, 1.0f, 2.5f, 2.5f};
   float db[] = {1.0f, 5.0f, 2.5f, 2.0f};
@@ -129,8 +129,8 @@ static int test_gt_float32(void) {
 static int test_gt_scalar_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {1.0f, 3.0f, 2.0f, 5.0f};
   numc_array_write(a, da);
@@ -153,9 +153,9 @@ static int test_gt_scalar_float32(void) {
 static int test_lt_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 2, 7, 0};
   int32_t db[] = {5, 2, 3, 4};
@@ -178,9 +178,9 @@ static int test_lt_int32(void) {
 static int test_lt_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {1.0f, 5.0f, 2.5f, 2.0f};
   float db[] = {3.0f, 1.0f, 2.5f, 2.5f};
@@ -203,8 +203,8 @@ static int test_lt_float32(void) {
 static int test_lt_scalar_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 3, 2, 5};
   numc_array_write(a, da);
@@ -227,9 +227,9 @@ static int test_lt_scalar_int32(void) {
 static int test_ge_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {5, 2, 3, 0};
   int32_t db[] = {1, 2, 7, 4};
@@ -252,9 +252,9 @@ static int test_ge_int32(void) {
 static int test_ge_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {3.0f, 1.0f, 2.5f, 2.5f};
   float db[] = {1.0f, 5.0f, 2.5f, 3.0f};
@@ -277,8 +277,8 @@ static int test_ge_float32(void) {
 static int test_ge_scalar_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {1.0f, 3.0f, 2.0f, 5.0f};
   numc_array_write(a, da);
@@ -301,9 +301,9 @@ static int test_ge_scalar_float32(void) {
 static int test_le_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 2, 7, 4};
   int32_t db[] = {5, 2, 3, 0};
@@ -326,9 +326,9 @@ static int test_le_int32(void) {
 static int test_le_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   float da[] = {1.0f, 5.0f, 2.5f, 3.0f};
   float db[] = {3.0f, 1.0f, 2.5f, 2.5f};
@@ -351,8 +351,8 @@ static int test_le_float32(void) {
 static int test_le_scalar_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 3, 5, 2};
   numc_array_write(a, da);
@@ -375,9 +375,9 @@ static int test_le_scalar_int32(void) {
 static int test_comparison_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 2, NUMC_DTYPE_UINT8, nullptr);
 
   int32_t da[] = {1, 2, 3, 4, 5, 6};
   int32_t db[] = {1, 3, 2, 4, 6, 5};
@@ -400,8 +400,8 @@ static int test_comparison_2d(void) {
 static int test_comparison_strided(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {1, 2, 3, 4, 5, 6};
   int32_t db[] = {1, 5, 3, 4, 2, 6};
@@ -409,13 +409,14 @@ static int test_comparison_strided(void) {
   numc_array_write(b, db);
 
   size_t axes[] = {1, 0};
-  numc_array_transpose(a, axes);
-  numc_array_transpose(b, axes);
+  ASSERT_MSG(numc_array_transpose(a, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(b, axes) == 0, "transpose should succeed");
 
   // Transposed shapes: {3, 2}
   // a^T: [[1,4],[2,5],[3,6]], b^T: [[1,4],[5,2],[3,6]]
   size_t out_shape[] = {3, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_UINT8);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_UINT8, nullptr);
 
   int err = numc_gt(a, b, out);
   ASSERT_MSG(err == 0, "strided gt should succeed");
@@ -435,16 +436,16 @@ static int test_comparison_strided(void) {
 static int test_comparison_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
-  ASSERT_MSG(numc_eq(NULL, a, out) != 0, "eq with NULL a should fail");
-  ASSERT_MSG(numc_eq(a, NULL, out) != 0, "eq with NULL b should fail");
-  ASSERT_MSG(numc_eq(a, a, NULL) != 0, "eq with NULL out should fail");
-  ASSERT_MSG(numc_gt(NULL, a, out) != 0, "gt with NULL should fail");
-  ASSERT_MSG(numc_lt(NULL, a, out) != 0, "lt with NULL should fail");
-  ASSERT_MSG(numc_ge(NULL, a, out) != 0, "ge with NULL should fail");
-  ASSERT_MSG(numc_le(NULL, a, out) != 0, "le with NULL should fail");
+  ASSERT_MSG(numc_eq(nullptr, a, out) != 0, "eq with NULL a should fail");
+  ASSERT_MSG(numc_eq(a, nullptr, out) != 0, "eq with NULL b should fail");
+  ASSERT_MSG(numc_eq(a, a, nullptr) != 0, "eq with NULL out should fail");
+  ASSERT_MSG(numc_gt(nullptr, a, out) != 0, "gt with NULL should fail");
+  ASSERT_MSG(numc_lt(nullptr, a, out) != 0, "lt with NULL should fail");
+  ASSERT_MSG(numc_ge(nullptr, a, out) != 0, "ge with NULL should fail");
+  ASSERT_MSG(numc_le(nullptr, a, out) != 0, "le with NULL should fail");
 
   numc_ctx_free(ctx);
   return 0;
@@ -453,9 +454,9 @@ static int test_comparison_null(void) {
 static int test_comparison_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
   ASSERT_MSG(numc_eq(a, b, out) != 0, "eq with dtype mismatch should fail");
 
@@ -467,9 +468,10 @@ static int test_comparison_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape_a[] = {4};
   size_t shape_b[] = {5};
-  NumcArray *a = numc_array_zeros(ctx, shape_a, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape_b, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape_a, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape_a, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape_b, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape_a, 1, NUMC_DTYPE_UINT8, nullptr);
 
   ASSERT_MSG(numc_eq(a, b, out) != 0, "eq with shape mismatch should fail");
 
@@ -480,20 +482,20 @@ static int test_comparison_shape_mismatch(void) {
 static int test_comparison_scalar_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
 
-  ASSERT_MSG(numc_eq_scalar(NULL, 1.0, out) != 0,
+  ASSERT_MSG(numc_eq_scalar(nullptr, 1.0, out) != 0,
              "eq_scalar with NULL a should fail");
-  ASSERT_MSG(numc_eq_scalar(a, 1.0, NULL) != 0,
+  ASSERT_MSG(numc_eq_scalar(a, 1.0, nullptr) != 0,
              "eq_scalar with NULL out should fail");
-  ASSERT_MSG(numc_gt_scalar(NULL, 1.0, out) != 0,
+  ASSERT_MSG(numc_gt_scalar(nullptr, 1.0, out) != 0,
              "gt_scalar with NULL should fail");
-  ASSERT_MSG(numc_lt_scalar(NULL, 1.0, out) != 0,
+  ASSERT_MSG(numc_lt_scalar(nullptr, 1.0, out) != 0,
              "lt_scalar with NULL should fail");
-  ASSERT_MSG(numc_ge_scalar(NULL, 1.0, out) != 0,
+  ASSERT_MSG(numc_ge_scalar(nullptr, 1.0, out) != 0,
              "ge_scalar with NULL should fail");
-  ASSERT_MSG(numc_le_scalar(NULL, 1.0, out) != 0,
+  ASSERT_MSG(numc_le_scalar(nullptr, 1.0, out) != 0,
              "le_scalar with NULL should fail");
 
   numc_ctx_free(ctx);
@@ -505,9 +507,10 @@ static int test_comparison_scalar_null(void) {
 static int test_comparison_wrong_output_type(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out_bad = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out_bad =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   ASSERT_MSG(numc_eq(a, b, out_bad) != 0,
              "eq with non-uint8 output should fail");

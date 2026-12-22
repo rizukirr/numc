@@ -16,10 +16,10 @@ static void bench_reduce_full(const char *name, ReduceFullFn fn, size_t size,
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
     size_t sshape[] = {1};
     NumcDType odt = out_int64 ? NUMC_DTYPE_INT64 : dt;
-    NumcArray *out = numc_array_zeros(ctx, sshape, 1, odt);
+    NumcArray *out = numc_array_create(ctx, sshape, 1, odt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;
@@ -45,10 +45,10 @@ static void bench_reduce_axis(const char *name, ReduceAxisFn fn, int axis,
     char val[8];
     fill_value(dt, val);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 2, dt, val);
+    NumcArray *a = numc_array_create(ctx, shape, 2, dt, val);
     size_t oshape[] = {axis == 0 ? cols : rows};
     NumcDType odt = out_int64 ? NUMC_DTYPE_INT64 : dt;
-    NumcArray *out = numc_array_zeros(ctx, oshape, 1, odt);
+    NumcArray *out = numc_array_create(ctx, oshape, 1, odt, nullptr);
     if (!a || !out) {
       numc_ctx_free(ctx);
       continue;

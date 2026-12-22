@@ -7,8 +7,9 @@
 static int test_log_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   /* Powers of 2: mantissa == 1.0, polynomial contribution == 0.
    * Result = exponent * LN2F exactly. */
@@ -30,8 +31,9 @@ static int test_log_float32(void) {
 static int test_log_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {1.0, 2.0, 4.0};
   numc_array_write(a, da);
@@ -53,8 +55,8 @@ static int test_log_int8(void) {
    * log(1)=0.0->0, log(2)=0.69->0, log(4)=1.38->1, log(8)=2.07->2 */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {1, 2, 4, 8};
   numc_array_write(a, da);
@@ -77,8 +79,8 @@ static int test_log_int32(void) {
    * log(1)=0, log(4)=1.38->1, log(1024)=10*LN2=6.93->6 */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {1, 4, 1024};
   numc_array_write(a, da);
@@ -98,8 +100,9 @@ static int test_log_int32(void) {
 static int test_log_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 2};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1.0f, 2.0f, 4.0f, 8.0f};
   numc_array_write(a, da);
@@ -122,15 +125,19 @@ static int test_log_x1(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {1};
 
-  NumcArray *f32 = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *f32_out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *f32 =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *f32_out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
   float vf = 1.0f;
   numc_array_write(f32, &vf);
   numc_log(f32, f32_out);
   ASSERT_MSG(*(float *)numc_array_data(f32_out) == 0.0f, "log(1.0f) == 0");
 
-  NumcArray *f64 = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *f64_out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *f64 =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *f64_out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
   double vd = 1.0;
   numc_array_write(f64, &vd);
   numc_log(f64, f64_out);
@@ -143,9 +150,10 @@ static int test_log_x1(void) {
 static int test_log_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
-  int err = numc_log(NULL, out);
+  int err = numc_log(nullptr, out);
   ASSERT_MSG(err == NUMC_ERR_NULL,
              "log(NULL, out) should return NUMC_ERR_NULL");
 
@@ -156,8 +164,9 @@ static int test_log_null(void) {
 static int test_log_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   int err = numc_log(a, out);
   ASSERT_MSG(err == NUMC_ERR_TYPE,
@@ -170,8 +179,8 @@ static int test_log_type_mismatch(void) {
 static int test_log_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {4}, sb[] = {6};
-  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, sb, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, sb, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   int err = numc_log(a, out);
   ASSERT_MSG(err == NUMC_ERR_SHAPE,
@@ -184,7 +193,7 @@ static int test_log_shape_mismatch(void) {
 static int test_log_inplace_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1.0f, 2.0f, 4.0f};
   numc_array_write(a, da);
@@ -204,7 +213,7 @@ static int test_log_inplace_float32(void) {
 static int test_log_inplace_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {1.0, 2.0, 4.0};
   numc_array_write(a, da);
@@ -222,7 +231,7 @@ static int test_log_inplace_float64(void) {
 }
 
 static int test_log_inplace_null(void) {
-  int err = numc_log_inplace(NULL);
+  int err = numc_log_inplace(nullptr);
   ASSERT_MSG(err == NUMC_ERR_NULL,
              "log_inplace(NULL) should return NUMC_ERR_NULL");
   return 0;

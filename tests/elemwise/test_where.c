@@ -5,10 +5,10 @@
 static int test_where_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t dc[] = {1, 0, 1, 0};
   int32_t da[] = {10, 20, 30, 40};
@@ -35,10 +35,12 @@ static int test_where_int32(void) {
 static int test_where_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *cond =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float dc[] = {1.0f, 0.0f, 5.0f, 0.0f};
   float da[] = {1.5f, 2.5f, 3.5f, 4.5f};
@@ -65,10 +67,10 @@ static int test_where_float32(void) {
 static int test_where_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *cond = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *cond = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t dc[] = {1, 0, 1, 0, 1, 0};
   int32_t da[] = {10, 20, 30, 40, 50, 60};
@@ -93,9 +95,9 @@ static int test_where_2d(void) {
 static int test_where_strided(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *cond = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *cond = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t dc[] = {1, 0, 1, 0, 1, 0};
   int32_t da[] = {10, 20, 30, 40, 50, 60};
@@ -105,9 +107,9 @@ static int test_where_strided(void) {
   numc_array_write(b, db);
 
   size_t axes[] = {1, 0};
-  numc_array_transpose(cond, axes);
-  numc_array_transpose(a, axes);
-  numc_array_transpose(b, axes);
+  ASSERT_MSG(numc_array_transpose(cond, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(a, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(b, axes) == 0, "transpose should succeed");
 
   // Transposed shape: {3, 2}
   // cond^T: [[1,0],[0,1],[1,0]]
@@ -115,7 +117,8 @@ static int test_where_strided(void) {
   // b^T:    [[11,44],[22,55],[33,66]]
   // expected: [[10,44],[22,50],[30,66]]
   size_t out_shape[] = {3, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int err = numc_where(cond, a, b, out);
   ASSERT_MSG(err == 0, "strided where should succeed");
@@ -134,10 +137,10 @@ static int test_where_strided(void) {
 static int test_where_from_gt(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *x = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *y = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *x = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *y = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t dx[] = {5, 2, 8, 1};
   int32_t dy[] = {3, 4, 6, 9};
@@ -169,10 +172,11 @@ static int test_where_from_gt(void) {
 static int test_where_u8cond_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8);
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   uint8_t dc[] = {1, 0, 1, 0};
   float da[] = {1.5f, 2.5f, 3.5f, 4.5f};
@@ -199,10 +203,11 @@ static int test_where_u8cond_float32(void) {
 static int test_where_u8cond_from_comparison(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *x = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *y = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *mask = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *x = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *y = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *mask = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double dx[] = {5, 2, 8, 1};
   double dy[] = {3, 4, 6, 9};
@@ -230,9 +235,9 @@ static int test_where_u8cond_from_comparison(void) {
 static int test_where_u8cond_strided(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *cond = numc_array_create(ctx, shape, 2, NUMC_DTYPE_UINT8);
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT64);
-  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT64);
+  NumcArray *cond = numc_array_create(ctx, shape, 2, NUMC_DTYPE_UINT8, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT64, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT64, nullptr);
 
   uint8_t dc[] = {1, 0, 1, 0, 1, 0};
   int64_t da[] = {10, 20, 30, 40, 50, 60};
@@ -242,13 +247,14 @@ static int test_where_u8cond_strided(void) {
   numc_array_write(b, db);
 
   size_t axes[] = {1, 0};
-  numc_array_transpose(cond, axes);
-  numc_array_transpose(a, axes);
-  numc_array_transpose(b, axes);
+  ASSERT_MSG(numc_array_transpose(cond, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(a, axes) == 0, "transpose should succeed");
+  ASSERT_MSG(numc_array_transpose(b, axes) == 0, "transpose should succeed");
 
   /* expected (same layout as test_where_strided): [[10,44],[22,50],[30,66]] */
   size_t out_shape[] = {3, 2};
-  NumcArray *out = numc_array_zeros(ctx, out_shape, 2, NUMC_DTYPE_INT64);
+  NumcArray *out =
+      numc_array_create(ctx, out_shape, 2, NUMC_DTYPE_INT64, nullptr);
 
   int err = numc_where(cond, a, b, out);
   ASSERT_MSG(err == 0, "strided uint8-cond where should succeed");
@@ -267,13 +273,13 @@ static int test_where_u8cond_strided(void) {
 static int test_where_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
-  ASSERT_MSG(numc_where(NULL, a, a, out) != 0, "where with NULL cond");
-  ASSERT_MSG(numc_where(a, NULL, a, out) != 0, "where with NULL a");
-  ASSERT_MSG(numc_where(a, a, NULL, out) != 0, "where with NULL b");
-  ASSERT_MSG(numc_where(a, a, a, NULL) != 0, "where with NULL out");
+  ASSERT_MSG(numc_where(nullptr, a, a, out) != 0, "where with NULL cond");
+  ASSERT_MSG(numc_where(a, nullptr, a, out) != 0, "where with NULL a");
+  ASSERT_MSG(numc_where(a, a, nullptr, out) != 0, "where with NULL b");
+  ASSERT_MSG(numc_where(a, a, a, nullptr) != 0, "where with NULL out");
 
   numc_ctx_free(ctx);
   return 0;
@@ -284,10 +290,11 @@ static int test_where_null(void) {
 static int test_where_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *cond = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *a = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *cond = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   ASSERT_MSG(numc_where(cond, a, b, out) != 0, "where dtype mismatch");
 
@@ -301,10 +308,11 @@ static int test_where_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape4[] = {4};
   size_t shape5[] = {5};
-  NumcArray *cond = numc_array_zeros(ctx, shape4, 1, NUMC_DTYPE_INT32);
-  NumcArray *a = numc_array_zeros(ctx, shape4, 1, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_zeros(ctx, shape5, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape4, 1, NUMC_DTYPE_INT32);
+  NumcArray *cond =
+      numc_array_create(ctx, shape4, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *a = numc_array_create(ctx, shape4, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, shape5, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape4, 1, NUMC_DTYPE_INT32, nullptr);
 
   ASSERT_MSG(numc_where(cond, a, b, out) != 0, "where shape mismatch");
 

@@ -190,4 +190,12 @@ void numc_free(void *ptr);
  */
 void _numc_runtime_init(void);
 
+/**
+ * @brief Allocate an array without initializing its data.
+ *
+ * Only for callers that overwrite every element.
+ */
+struct NumcArray *_numc_array_alloc(struct NumcCtx *ctx, const size_t *shape,
+                                    size_t dim, NumcDType dtype);
+
 #endif

@@ -55,7 +55,7 @@ static size_t run_stack(const char *label, NumcDType dt, const size_t *in_shape,
 
   NumcArray *arr[MAX_N];
   for (size_t i = 0; i < n; i++) {
-    arr[i] = numc_array_fill(ctx, in_shape, in_dim, dt, val);
+    arr[i] = numc_array_create(ctx, in_shape, in_dim, dt, val);
     if (!arr[i]) {
       fprintf(stderr, "  alloc failed (%s, n=%zu)\n", dtype_name(dt), n);
       numc_ctx_free(ctx);
@@ -65,7 +65,7 @@ static size_t run_stack(const char *label, NumcDType dt, const size_t *in_shape,
 
   size_t out_shape[16];
   size_t out_dim = make_out_shape(in_shape, in_dim, axis, n, out_shape);
-  NumcArray *out = numc_array_zeros(ctx, out_shape, out_dim, dt);
+  NumcArray *out = numc_array_create(ctx, out_shape, out_dim, dt, nullptr);
   if (!out) {
     fprintf(stderr, "  alloc failed for out (%s)\n", dtype_name(dt));
     numc_ctx_free(ctx);
@@ -76,7 +76,7 @@ static size_t run_stack(const char *label, NumcDType dt, const size_t *in_shape,
   size_t bytes = total * numc_dtype_size(dt);
 
   double us;
-  BENCH_MIN_LOOP(numc_array_stack(arr, n, axis, out), BENCH_WARMUP,
+  BENCH_MIN_LOOP((void)numc_array_stack(arr, n, axis, out), BENCH_WARMUP,
                  BENCH_ITERS);
 
   double mops = total / us;

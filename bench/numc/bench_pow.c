@@ -165,10 +165,10 @@ static void bench_contiguous(NumcCtx *ctx, size_t size) {
     fill_base(dt, vbase);
     fill_exp(dt, vexp);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, vbase);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, vexp);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
-    NumcArray *a_ip = numc_array_fill(ctx, shape, 1, dt, vbase);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, vbase);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, vexp);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
+    NumcArray *a_ip = numc_array_create(ctx, shape, 1, dt, vbase);
     if (!a || !b || !out || !a_ip) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       continue;
@@ -197,9 +197,10 @@ static void bench_scaling(NumcCtx *ctx) {
     size_t n = sizes[s];
     size_t shape[] = {n};
     float vb = 2.0f, ve = 3.0f;
-    NumcArray *a = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &vb);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &ve);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &vb);
+    NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &ve);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !b || !out)
       continue;
 
@@ -236,9 +237,9 @@ static void bench_int_vs_float(NumcCtx *ctx, size_t size) {
     fill_base(dt, vbase);
     fill_exp(dt, vexp);
 
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, vbase);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, vexp);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, vbase);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, vexp);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !out)
       continue;
 

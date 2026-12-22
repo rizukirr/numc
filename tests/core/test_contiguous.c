@@ -3,7 +3,7 @@
 static int test_array_is_contiguous(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3, 4};
-  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   ASSERT_MSG(numc_array_is_contiguous(arr) == true,
              "newly created array should be contiguous");
   numc_ctx_free(ctx);
@@ -13,12 +13,12 @@ static int test_array_is_contiguous(void) {
 static int test_array_contiguous_after_transpose(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int32_t data[] = {1, 2, 3, 4, 5, 6};
   numc_array_write(arr, data);
 
   size_t axes[] = {1, 0};
-  numc_array_transpose(arr, axes);
+  ASSERT_MSG(numc_array_transpose(arr, axes) == 0, "transpose should succeed");
   ASSERT_MSG(numc_array_is_contiguous(arr) == false,
              "transposed array should not be contiguous");
 
@@ -40,7 +40,7 @@ static int test_array_contiguous_after_transpose(void) {
 }
 
 static int test_array_contiguous_null(void) {
-  ASSERT_MSG(numc_array_contiguous(NULL) == -1,
+  ASSERT_MSG(numc_array_contiguous(nullptr) == -1,
              "contiguous on NULL should return -1");
   return 0;
 }
@@ -48,7 +48,7 @@ static int test_array_contiguous_null(void) {
 static int test_array_contiguous_already(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *arr = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
   int ret = numc_array_contiguous(arr);
   ASSERT_MSG(ret == 0, "contiguous on already-contiguous should return 0");
   numc_ctx_free(ctx);

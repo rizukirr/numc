@@ -9,8 +9,9 @@
 static int test_sigmoid_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {-1.0f, 0.0f, 1.0f};
   numc_array_write(a, da);
@@ -30,8 +31,9 @@ static int test_sigmoid_float32(void) {
 static int test_sigmoid_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {-1.0, 0.0, 1.0};
   numc_array_write(a, da);
@@ -54,8 +56,8 @@ static int test_sigmoid_all_integer_dtypes_out(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
   {
-    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT8);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+    NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
     int8_t da[] = {-2, -1, 0, 2};
     numc_array_write(a, da);
     ASSERT_MSG(numc_sigmoid(a, out) == 0, "sigmoid int8 should succeed");
@@ -64,8 +66,9 @@ static int test_sigmoid_all_integer_dtypes_out(void) {
                "sigmoid int8 cast result should be all zeros");
   }
   {
-    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_UINT8);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
     uint8_t da[] = {0, 1, 2, 3};
     numc_array_write(a, da);
     ASSERT_MSG(numc_sigmoid(a, out) == 0, "sigmoid uint8 should succeed");
@@ -80,8 +83,9 @@ static int test_sigmoid_all_integer_dtypes_out(void) {
 static int test_sigmoid_float32_bounds_monotonic_extremes(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {5};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
   float da[] = {-100.0f, -1.0f, 0.0f, 1.0f, 100.0f};
   numc_array_write(a, da);
   ASSERT_MSG(numc_sigmoid(a, out) == 0, "sigmoid bounds should succeed");
@@ -101,9 +105,12 @@ static int test_sigmoid_float32_bounds_monotonic_extremes(void) {
 static int test_sigmoid_inplace_matches_out_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {5};
-  NumcArray *a_out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *a_inp = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a_out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *a_inp =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
   float da[] = {-3.0f, -0.5f, 0.0f, 0.5f, 3.0f};
   numc_array_write(a_out, da);
   numc_array_write(a_inp, da);
@@ -123,8 +130,9 @@ static int test_sigmoid_inplace_matches_out_float32(void) {
 static int test_sigmoid_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2};
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  int err = numc_sigmoid(NULL, out);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  int err = numc_sigmoid(nullptr, out);
   ASSERT_MSG(err == NUMC_ERR_NULL,
              "sigmoid(NULL, out) should return NUMC_ERR_NULL");
   numc_ctx_free(ctx);
@@ -133,8 +141,9 @@ static int test_sigmoid_null(void) {
 static int test_sigmoid_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
   int err = numc_sigmoid(a, out);
   ASSERT_MSG(err == NUMC_ERR_TYPE,
              "dtype mismatch should return NUMC_ERR_TYPE");
@@ -145,8 +154,8 @@ static int test_sigmoid_type_mismatch(void) {
 static int test_sigmoid_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {2}, sb[] = {3};
-  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, sb, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, sb, 1, NUMC_DTYPE_FLOAT32, nullptr);
   int err = numc_sigmoid(a, out);
   ASSERT_MSG(err == NUMC_ERR_SHAPE,
              "shape mismatch should return NUMC_ERR_SHAPE");
@@ -155,7 +164,7 @@ static int test_sigmoid_shape_mismatch(void) {
 }
 
 static int test_sigmoid_inplace_null(void) {
-  int err = numc_sigmoid_inplace(NULL);
+  int err = numc_sigmoid_inplace(nullptr);
   ASSERT_MSG(err == NUMC_ERR_NULL,
              "sigmoid_inplace(NULL) should return NUMC_ERR_NULL");
   return 0;

@@ -3,7 +3,7 @@
 static int test_array_write(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t src[] = {10, 20, 30, 40};
   numc_array_write(arr, src);
@@ -20,9 +20,9 @@ static int test_array_write(void) {
 static int test_array_write_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  numc_array_write(arr, NULL);  // should not crash
-  numc_array_write(NULL, NULL); // should not crash
+  NumcArray *arr = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  numc_array_write(arr, nullptr);     // should not crash
+  numc_array_write(nullptr, nullptr); // should not crash
   numc_ctx_free(ctx);
   return 0;
 }
@@ -30,7 +30,8 @@ static int test_array_write_null(void) {
 static int test_array_write_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *arr =
+      numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float src[2][3] = {{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f}};
   numc_array_write(arr, src);

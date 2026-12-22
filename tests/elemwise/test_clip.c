@@ -3,8 +3,9 @@
 static int test_clip_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {6};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {-1.0f, 0.0f, 2.5f, 5.0f, 7.5f, 10.0f};
   numc_array_write(a, da);
@@ -27,8 +28,9 @@ static int test_clip_float32(void) {
 static int test_clip_float64(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   double da[] = {-100.0, -0.5, 0.5, 100.0};
   numc_array_write(a, da);
@@ -49,8 +51,8 @@ static int test_clip_float64(void) {
 static int test_clip_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {5};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-50, -5, 0, 5, 50};
   numc_array_write(a, da);
@@ -72,8 +74,8 @@ static int test_clip_int32(void) {
 static int test_clip_int8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {-100, -1, 1, 100};
   numc_array_write(a, da);
@@ -94,8 +96,8 @@ static int test_clip_int8(void) {
 static int test_clip_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-50, -5, 0, 5, 50, 100};
   numc_array_write(a, da);
@@ -119,8 +121,9 @@ static int test_clip_all_within(void) {
   /* All values already within [min, max] — should pass through unchanged */
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1.0f, 2.0f, 3.0f, 4.0f};
   numc_array_write(a, da);
@@ -141,9 +144,10 @@ static int test_clip_all_within(void) {
 static int test_clip_null(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
-  int err = numc_clip(NULL, out, 0.0, 1.0);
+  int err = numc_clip(nullptr, out, 0.0, 1.0);
   ASSERT_MSG(err == NUMC_ERR_NULL,
              "clip(NULL, out) should return NUMC_ERR_NULL");
 
@@ -154,8 +158,9 @@ static int test_clip_null(void) {
 static int test_clip_type_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT64, nullptr);
 
   int err = numc_clip(a, out, 0.0, 1.0);
   ASSERT_MSG(err == NUMC_ERR_TYPE,
@@ -168,8 +173,8 @@ static int test_clip_type_mismatch(void) {
 static int test_clip_shape_mismatch(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {4}, sb[] = {6};
-  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, sb, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, sb, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   int err = numc_clip(a, out, 0.0, 1.0);
   ASSERT_MSG(err == NUMC_ERR_SHAPE,
@@ -182,7 +187,7 @@ static int test_clip_shape_mismatch(void) {
 static int test_clip_inplace_float32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {-1.0f, 1.5f, 3.5f, 10.0f};
   numc_array_write(a, da);
@@ -203,7 +208,7 @@ static int test_clip_inplace_float32(void) {
 static int test_clip_inplace_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {4};
-  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {-50, 0, 5, 50};
   numc_array_write(a, da);
@@ -222,7 +227,7 @@ static int test_clip_inplace_int32(void) {
 }
 
 static int test_clip_inplace_null(void) {
-  int err = numc_clip_inplace(NULL, 0.0, 1.0);
+  int err = numc_clip_inplace(nullptr, 0.0, 1.0);
   ASSERT_MSG(err == NUMC_ERR_NULL,
              "clip_inplace(NULL) should return NUMC_ERR_NULL");
   return 0;

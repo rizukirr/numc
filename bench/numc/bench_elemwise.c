@@ -131,9 +131,9 @@ static void bench_contiguous(NumcCtx *ctx, size_t size) {
 
     char val[8];
     fill_value(dt, val);
-    NumcArray *a = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 1, dt, nullptr);
     if (!a || !b || !out) {
       fprintf(stderr, "  alloc failed for %s\n", dtype_name(dt));
       continue;
@@ -174,17 +174,17 @@ static void bench_strided(NumcCtx *ctx, size_t rows, size_t cols) {
 
     char val[8];
     fill_value(dt, val);
-    NumcArray *a = numc_array_fill(ctx, shape, 2, dt, val);
-    NumcArray *b = numc_array_fill(ctx, shape, 2, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, shape, 2, dt);
+    NumcArray *a = numc_array_create(ctx, shape, 2, dt, val);
+    NumcArray *b = numc_array_create(ctx, shape, 2, dt, val);
+    NumcArray *out = numc_array_create(ctx, shape, 2, dt, nullptr);
     if (!a || !b || !out)
       continue;
 
     size_t axes[] = {1, 0};
-    numc_array_transpose(a, axes);
-    numc_array_transpose(b, axes);
+    (void)numc_array_transpose(a, axes);
+    (void)numc_array_transpose(b, axes);
     size_t out_shape[] = {cols, rows};
-    numc_array_reshape(out, out_shape, 2);
+    (void)numc_array_reshape(out, out_shape, 2);
 
     double us[4], mops[4];
     for (int op = 0; op < 4; op++) {
@@ -211,9 +211,9 @@ static void bench_bcast_pattern(NumcCtx *ctx, const size_t *sa, size_t na,
     NumcDType dt = dtypes[d];
     char val[8];
     fill_value(dt, val);
-    NumcArray *a = numc_array_fill(ctx, sa, na, dt, val);
-    NumcArray *b = numc_array_fill(ctx, sb, nb, dt, val);
-    NumcArray *out = numc_array_zeros(ctx, so, no, dt);
+    NumcArray *a = numc_array_create(ctx, sa, na, dt, val);
+    NumcArray *b = numc_array_create(ctx, sb, nb, dt, val);
+    NumcArray *out = numc_array_create(ctx, so, no, dt, nullptr);
     if (!a || !b || !out)
       continue;
 
@@ -283,9 +283,10 @@ static void bench_scaling(NumcCtx *ctx) {
     size_t n = sizes[s];
     size_t shape[] = {n};
     float va = 1.5f, vb = 2.5f;
-    NumcArray *a = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
-    NumcArray *b = numc_array_fill(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &vb);
-    NumcArray *out = numc_array_zeros(ctx, shape, 1, NUMC_DTYPE_FLOAT32);
+    NumcArray *a = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &va);
+    NumcArray *b = numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, &vb);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_FLOAT32, nullptr);
     if (!a || !b || !out)
       continue;
 

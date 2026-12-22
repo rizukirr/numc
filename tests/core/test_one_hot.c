@@ -9,11 +9,11 @@ static int test_one_hot_basic(void) {
 
   int32_t data[] = {0, 2, 1, 3};
   NumcArray *labels =
-      numc_array_create(ctx, (size_t[]){4}, 1, NUMC_DTYPE_INT32);
+      numc_array_create(ctx, (size_t[]){4}, 1, NUMC_DTYPE_INT32, nullptr);
   numc_array_write(labels, data);
 
   NumcArray *oh = numc_one_hot(ctx, labels, 4, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG_CTX(oh != NULL, "one_hot should succeed", ctx);
+  ASSERT_MSG_CTX(oh != nullptr, "one_hot should succeed", ctx);
 
   size_t shape[2];
   numc_array_shape(oh, shape);
@@ -47,11 +47,11 @@ static int test_one_hot_float64(void) {
 
   int64_t data[] = {1, 0};
   NumcArray *labels =
-      numc_array_create(ctx, (size_t[]){2}, 1, NUMC_DTYPE_INT64);
+      numc_array_create(ctx, (size_t[]){2}, 1, NUMC_DTYPE_INT64, nullptr);
   numc_array_write(labels, data);
 
   NumcArray *oh = numc_one_hot(ctx, labels, 3, NUMC_DTYPE_FLOAT64);
-  ASSERT_MSG_CTX(oh != NULL, "f64 one_hot should succeed", ctx);
+  ASSERT_MSG_CTX(oh != nullptr, "f64 one_hot should succeed", ctx);
 
   double *p = (double *)numc_array_data(oh);
   /* Row 0: label=1 → [0, 1, 0] */
@@ -70,11 +70,11 @@ static int test_one_hot_uint8_labels(void) {
 
   uint8_t data[] = {0, 9, 5};
   NumcArray *labels =
-      numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_UINT8);
+      numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_UINT8, nullptr);
   numc_array_write(labels, data);
 
   NumcArray *oh = numc_one_hot(ctx, labels, 10, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG_CTX(oh != NULL, "uint8 one_hot should succeed", ctx);
+  ASSERT_MSG_CTX(oh != nullptr, "uint8 one_hot should succeed", ctx);
 
   float *p = (float *)numc_array_data(oh);
   ASSERT_MSG_CTX(p[0] == 1.0f, "row 0 col 0", ctx);
@@ -100,11 +100,11 @@ static int test_one_hot_oob(void) {
 
   int32_t data[] = {0, 5, -1};
   NumcArray *labels =
-      numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_INT32);
+      numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_INT32, nullptr);
   numc_array_write(labels, data);
 
   NumcArray *oh = numc_one_hot(ctx, labels, 3, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG_CTX(oh != NULL, "oob one_hot should succeed", ctx);
+  ASSERT_MSG_CTX(oh != nullptr, "oob one_hot should succeed", ctx);
 
   float *p = (float *)numc_array_data(oh);
   /* Row 0: label=0 → [1, 0, 0] */
@@ -126,9 +126,9 @@ static int test_one_hot_reject_float_labels(void) {
   NumcCtx *ctx = numc_ctx_create();
 
   NumcArray *labels =
-      numc_array_zeros(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32);
+      numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT32, nullptr);
   NumcArray *oh = numc_one_hot(ctx, labels, 3, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG_CTX(oh == NULL, "float labels should be rejected", ctx);
+  ASSERT_MSG_CTX(oh == nullptr, "float labels should be rejected", ctx);
 
   numc_ctx_free(ctx);
   return 0;
@@ -140,9 +140,9 @@ static int test_one_hot_reject_2d(void) {
   NumcCtx *ctx = numc_ctx_create();
 
   NumcArray *labels =
-      numc_array_zeros(ctx, (size_t[]){3, 2}, 2, NUMC_DTYPE_INT32);
+      numc_array_create(ctx, (size_t[]){3, 2}, 2, NUMC_DTYPE_INT32, nullptr);
   NumcArray *oh = numc_one_hot(ctx, labels, 3, NUMC_DTYPE_FLOAT32);
-  ASSERT_MSG_CTX(oh == NULL, "2-D labels should be rejected", ctx);
+  ASSERT_MSG_CTX(oh == nullptr, "2-D labels should be rejected", ctx);
 
   numc_ctx_free(ctx);
   return 0;
@@ -153,9 +153,10 @@ static int test_one_hot_reject_2d(void) {
 static int test_one_hot_reject_int_output(void) {
   NumcCtx *ctx = numc_ctx_create();
 
-  NumcArray *labels = numc_array_zeros(ctx, (size_t[]){3}, 1, NUMC_DTYPE_INT32);
+  NumcArray *labels =
+      numc_array_create(ctx, (size_t[]){3}, 1, NUMC_DTYPE_INT32, nullptr);
   NumcArray *oh = numc_one_hot(ctx, labels, 3, NUMC_DTYPE_INT32);
-  ASSERT_MSG_CTX(oh == NULL, "int output dtype should be rejected", ctx);
+  ASSERT_MSG_CTX(oh == nullptr, "int output dtype should be rejected", ctx);
 
   numc_ctx_free(ctx);
   return 0;

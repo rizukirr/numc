@@ -5,9 +5,9 @@
 static int test_broadcast_dim0(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {1, 4}, sb[] = {3, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1, 2, 3, 4};
   float db[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120};
@@ -38,9 +38,9 @@ static int test_broadcast_dim0(void) {
 static int test_broadcast_dim1(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {3, 1}, sb[] = {3, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1, 2, 3};
   float db[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120};
@@ -71,9 +71,9 @@ static int test_broadcast_dim1(void) {
 static int test_broadcast_both(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {3, 1}, sb[] = {1, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1, 2, 3};
   float db[] = {10, 20, 30, 40};
@@ -103,9 +103,9 @@ static int test_broadcast_both(void) {
 static int test_broadcast_scalar_like(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {1, 1}, sb[] = {3, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {100};
   float db[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
@@ -128,9 +128,9 @@ static int test_broadcast_scalar_like(void) {
 static int test_broadcast_rank(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {4}, sb[] = {3, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1, 2, 3, 4};
   float db[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120};
@@ -159,9 +159,9 @@ static int test_broadcast_rank(void) {
 static int test_broadcast_3d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {2, 1, 4}, sb[] = {1, 3, 1}, so[] = {2, 3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 3, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 3, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 3, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 3, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 3, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 3, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {1, 2, 3, 4, 5, 6, 7, 8};
   float db[] = {10, 20, 30};
@@ -195,9 +195,9 @@ static int test_broadcast_3d(void) {
 static int test_broadcast_int32(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {3, 1}, sb[] = {1, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_INT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_INT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_INT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_INT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_INT32, nullptr);
 
   int32_t da[] = {1, 2, 3};
   int32_t db[] = {10, 20, 30, 40};
@@ -221,9 +221,9 @@ static int test_broadcast_int32(void) {
 static int test_broadcast_int8(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {3, 1}, sb[] = {1, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_INT8);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_INT8);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_INT8);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_INT8, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_INT8, nullptr);
 
   int8_t da[] = {1, 2, 3};
   int8_t db[] = {10, 20, 30, 40};
@@ -249,22 +249,23 @@ static int test_broadcast_noncontiguous(void) {
 
   /* Create a (4,3) array and transpose to (3,4) — non-contiguous */
   size_t shape_orig[] = {4, 3};
-  NumcArray *b = numc_array_create(ctx, shape_orig, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *b =
+      numc_array_create(ctx, shape_orig, 2, NUMC_DTYPE_FLOAT32, nullptr);
   float db[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
   numc_array_write(b, db);
 
   size_t axes[] = {1, 0};
-  numc_array_transpose(b, axes);
+  ASSERT_MSG(numc_array_transpose(b, axes) == 0, "transpose should succeed");
   /* b is now (3,4) non-contiguous: [[1,4,7,10],[2,5,8,11],[3,6,9,12]] */
 
   /* a = (1,4) — broadcasts along dim 0 */
   size_t sa[] = {1, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
   float da[] = {100, 200, 300, 400};
   numc_array_write(a, da);
 
   size_t so[] = {3, 4};
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   int err = numc_add(a, b, out);
   ASSERT_MSG(err == 0, "non-contiguous broadcast should succeed");
@@ -292,17 +293,17 @@ static int test_broadcast_noncontiguous(void) {
 static int test_broadcast_error_incompatible(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {4}, sb[] = {5}, so[] = {5};
-  NumcArray *a = numc_array_zeros(ctx, sa, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, sb, 1, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 1, NUMC_DTYPE_FLOAT32, nullptr);
 
   ASSERT_MSG(numc_add(a, b, out) != 0, "(4) + (5) should fail");
 
   /* 2D incompatible */
   size_t sa2[] = {3, 4}, sb2[] = {2, 4}, so2[] = {3, 4};
-  NumcArray *a2 = numc_array_zeros(ctx, sa2, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b2 = numc_array_zeros(ctx, sb2, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out2 = numc_array_zeros(ctx, so2, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a2 = numc_array_create(ctx, sa2, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b2 = numc_array_create(ctx, sb2, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out2 = numc_array_create(ctx, so2, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   ASSERT_MSG(numc_add(a2, b2, out2) != 0, "(3,4) + (2,4) should fail");
 
@@ -315,17 +316,19 @@ static int test_broadcast_error_incompatible(void) {
 static int test_broadcast_error_wrong_output(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {3, 1}, sb[] = {1, 4};
-  NumcArray *a = numc_array_zeros(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_zeros(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   /* Wrong output shape: (3,3) instead of (3,4) */
   size_t so_bad[] = {3, 3};
-  NumcArray *out = numc_array_zeros(ctx, so_bad, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *out =
+      numc_array_create(ctx, so_bad, 2, NUMC_DTYPE_FLOAT32, nullptr);
   ASSERT_MSG(numc_add(a, b, out) != 0, "wrong output shape should fail");
 
   /* Wrong output ndim */
   size_t so_bad2[] = {12};
-  NumcArray *out2 = numc_array_zeros(ctx, so_bad2, 1, NUMC_DTYPE_FLOAT32);
+  NumcArray *out2 =
+      numc_array_create(ctx, so_bad2, 1, NUMC_DTYPE_FLOAT32, nullptr);
   ASSERT_MSG(numc_add(a, b, out2) != 0, "wrong output ndim should fail");
 
   numc_ctx_free(ctx);
@@ -337,9 +340,9 @@ static int test_broadcast_error_wrong_output(void) {
 static int test_broadcast_ops(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t sa[] = {3, 1}, sb[] = {1, 4}, so[] = {3, 4};
-  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32);
-  NumcArray *out = numc_array_zeros(ctx, so, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, sa, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *b = numc_array_create(ctx, sb, 2, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, so, 2, NUMC_DTYPE_FLOAT32, nullptr);
 
   float da[] = {2, 3, 4};
   float db[] = {1, 5, 2, 6};

@@ -1,8 +1,6 @@
 # numc
 
-A fast, lightweight N-dimensional tensor library in C, built for high-performance scientific computing and AI workloads. Hand-written SIMD kernels, packed GEMM, arena memory, and OpenMP parallelization.
-
-> Warning, this is not production ready yet
+A fast N-dimensional tensor library in C23 for scientific computing and AI workloads. It is not production ready yet.
 
 ```c
 #include <numc/numc.h>
@@ -11,28 +9,23 @@ int main(void) {
   NumcCtx *ctx = numc_ctx_create();
 
   size_t shape[] = {2, 3};
-  NumcArray *a = numc_array_fill(ctx, shape, 2, NUMC_DTYPE_FLOAT32, &(float){1.0f});
-  NumcArray *b = numc_array_fill(ctx, shape, 2, NUMC_DTYPE_FLOAT32, &(float){2.0f});
-  NumcArray *c = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32);
+  NumcArray *a = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, &(float){1.0f});
+  NumcArray *b = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, &(float){2.0f});
+  NumcArray *c = numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr); // zeros
 
   numc_add(a, b, c);       // c = a + b
   numc_array_print(c);     // [[3, 3, 3], [3, 3, 3]]
 
-  numc_ctx_free(ctx);      // frees a, b, c in O(1)
+  numc_ctx_free(ctx);      // frees a, b and c
 }
 ```
 
-## Why numc
+## Features
 
-- **Fast** — hand-written AVX2, AVX-512, NEON, SVE/SVE2, and RVV kernels. Packed GEMM with Goto's algorithm.
-- **Complete** — 10 dtypes (`int8`–`int64`, `uint8`–`uint64`, `float32`, `float64`), elementwise ops, reductions, matmul, broadcasting, slicing, random. Every operation supports every dtype.
-- **Simple** — arena allocator owns all memory. Create a context, use it, free it. No manual `malloc`/`free` per array.
-- **Portable** — pure C23 with scalar fallback. Builds on any platform. SIMD is a bonus, not a requirement.
-
-## Performance
-
-Run `./run.sh bench` to benchmark on your machine. Results are written to
-`bench/numc/results.csv`. See [bench/README.md](bench/README.md) for details.
+- Hand-written AVX2, AVX-512, NEON, SVE/SVE2 and RVV kernels, with a scalar fallback for other platforms.
+- Packed GEMM and OpenMP parallelization.
+- Elementwise ops, reductions, matmul, broadcasting, slicing and random. Every operation supports all 10 dtypes: signed and unsigned 8 to 64-bit integers, `float32` and `float64`.
+- Arena memory: a context owns its arrays and frees them together.
 
 ## Build
 
@@ -41,10 +34,12 @@ git clone https://github.com/rizukirr/numc.git
 cd numc
 ./run.sh release        # optimized build
 ./run.sh test           # tests with AddressSanitizer
-./run.sh bench          # run benchmarks
+./run.sh bench          # writes bench/numc/results.csv
 ```
 
-Cross-compilation (requires cross-compilers + QEMU):
+See [bench/README.md](bench/README.md) for benchmark details.
+
+Other targets need a cross-compiler and QEMU:
 
 ```bash
 ./run.sh neon test      # AArch64 NEON
@@ -53,25 +48,21 @@ Cross-compilation (requires cross-compilers + QEMU):
 ./run.sh avx512 test    # x86 AVX-512
 ```
 
-CMake options: `NUMC_ENABLE_ASAN` (AddressSanitizer), `NUMC_WERROR` (`-Werror`), `NUMC_OPTIMIZE_NATIVE` (`-march=native`, default ON).
+| CMake option | Effect |
+| --- | --- |
+| `NUMC_ENABLE_ASAN` | Enable AddressSanitizer |
+| `NUMC_WERROR` | Treat warnings as errors |
+| `NUMC_OPTIMIZE_NATIVE` | Build with `-march=native` (default ON) |
 
-## Examples
+## Links
 
-Examples and demo programs (including MNIST) live in a separate repository to keep this repo lightweight:
-[numc-example](https://github.com/rizukirr/numc-example)
-
-## Documentation
-
-[Project Wiki](https://github.com/rizukirr/numc/wiki) — API reference, architecture details.
-
-## Hardware testing wanted
-
-SIMD kernels pass correctness tests via QEMU but only AVX2 has native benchmarks. If you have access to AVX-512, NEON (Apple Silicon / Graviton), SVE, or RVV hardware, run `./run.sh bench` and open a PR.
+- [Wiki](https://github.com/rizukirr/numc/wiki): API reference and architecture
+- [numc-example](https://github.com/rizukirr/numc-example): demo programs, including MNIST
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/rizukirr/numc/blob/main/CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Benchmarks from real hardware are especially welcome: only AVX2 has native results so far, and the other SIMD kernels are tested through QEMU. If you have an AVX-512, NEON, SVE or RVV machine, run `./run.sh bench` and open a PR.
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+[MIT](LICENSE)

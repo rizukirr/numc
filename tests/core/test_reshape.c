@@ -3,7 +3,7 @@
 static int test_array_reshape_basic(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 6};
-  NumcArray *arr = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t new_shape[] = {3, 4};
   int ret = numc_array_reshape(arr, new_shape, 2);
@@ -22,7 +22,8 @@ static int test_array_reshape_basic(void) {
 static int test_array_reshape_to_1d(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 3, 4};
-  NumcArray *arr = numc_array_zeros(ctx, shape, 3, NUMC_DTYPE_FLOAT32);
+  NumcArray *arr =
+      numc_array_create(ctx, shape, 3, NUMC_DTYPE_FLOAT32, nullptr);
 
   size_t new_shape[] = {24};
   int ret = numc_array_reshape(arr, new_shape, 1);
@@ -37,7 +38,7 @@ static int test_array_reshape_to_1d(void) {
 static int test_array_reshape_bad_size(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {3, 4};
-  NumcArray *arr = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
 
   size_t new_shape[] = {5, 5}; // 25 != 12
   int ret = numc_array_reshape(arr, new_shape, 2);
@@ -48,7 +49,7 @@ static int test_array_reshape_bad_size(void) {
 }
 
 static int test_array_reshape_null(void) {
-  ASSERT_MSG(numc_array_reshape(NULL, (size_t[]){4}, 1) == -1,
+  ASSERT_MSG(numc_array_reshape(nullptr, (size_t[]){4}, 1) == -1,
              "reshape NULL should return -1");
   return 0;
 }
@@ -56,13 +57,13 @@ static int test_array_reshape_null(void) {
 static int test_array_reshape_copy_basic(void) {
   NumcCtx *ctx = numc_ctx_create();
   size_t shape[] = {2, 6};
-  NumcArray *arr = numc_array_zeros(ctx, shape, 2, NUMC_DTYPE_INT32);
+  NumcArray *arr = numc_array_create(ctx, shape, 2, NUMC_DTYPE_INT32, nullptr);
   int32_t data[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
   numc_array_write(arr, data);
 
   size_t new_shape[] = {3, 4};
   NumcArray *reshaped = numc_array_reshape_copy(arr, new_shape, 2);
-  ASSERT_MSG(reshaped != NULL, "reshape_copy should not return NULL");
+  ASSERT_MSG(reshaped != nullptr, "reshape_copy should not return NULL");
   ASSERT_MSG(numc_array_size(reshaped) == 12, "copy size should be 12");
 
   // Original should be unchanged
