@@ -24,8 +24,12 @@
 
 #define GEMM_F64_MR 14
 #define GEMM_F64_NR 16
-#define GEMM_F64_MC 240
+#define GEMM_F64_MC 238
 #define GEMM_F64_KC 256
+
+/* packed_a holds MC x KC elements, and packing rounds up to whole MR panels */
+static_assert(GEMM_F32_MC % GEMM_F32_MR == 0, "MC must be a multiple of MR");
+static_assert(GEMM_F64_MC % GEMM_F64_MR == 0, "MC must be a multiple of MR");
 
 /* GEMM OMP threshold on compute volume (M x K x N operations). */
 #define GEMM_OMP_THRESHOLD (1 << 23)
