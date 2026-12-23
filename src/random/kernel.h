@@ -18,6 +18,10 @@ constexpr int NUMC_PRNG_LANES = 4;
 static thread_local uint64_t prng_s[4][NUMC_PRNG_LANES];
 static thread_local bool prng_seeded = false;
 
+/* Second value of the last Box-Muller pair, see _prng_normal_f64. */
+static thread_local double bm_spare;
+static thread_local bool bm_spare_ready = false;
+
 /* -- splitmix64: seed expansion -------------------------------------*/
 
 /* Constants from the reference implementation. */
@@ -91,6 +95,7 @@ static inline void prng_seed(uint64_t seed) {
   }
 
   prng_seeded = true;
+  bm_spare_ready = false;
 }
 
 static inline void _prng_ensure_seeded(void) {
@@ -190,9 +195,6 @@ static inline float _prng_f32(void) {
  *
  * Each round makes two values. The second is kept for the next call. */
 
-static thread_local double bm_spare;
-static thread_local bool bm_spare_ready = false;
-
 static inline double _prng_normal_f64(void) {
   if (bm_spare_ready) {
     bm_spare_ready = false;
@@ -250,17 +252,67 @@ typedef void (*NumcRandKernel)(char *out, size_t n);
       po[i] = (CONVERT_EXPR(_prng_next_scalar()));           \
   }
 
+/* -- Random streams for blocks of an array ----------------------------- */
+
+/* Lane 0 is the only one that normal values use. */
+typedef struct {
+  uint64_t s[4];
+  double spare;
+  bool spare_ready;
+} PrngLane0;
+
+/* Switch the calling thread to the stream of one block and return its own. */
+static inline PrngLane0 _prng_enter_block(uint64_t key, size_t block) {
+  /* First, or the first draw would seed over the stream of the block. */
+  _prng_ensure_seeded();
+  PrngLane0 saved = {.spare = bm_spare, .spare_ready = bm_spare_ready};
+  uint64_t x = key + block;
+  for (int w = 0; w < 4; w++) {
+    saved.s[w] = prng_s[w][0];
+    prng_s[w][0] = _splitmix64(&x);
+  }
+  bm_spare_ready = false;
+  return saved;
+}
+
+static inline void _prng_leave_block(const PrngLane0 *saved) {
+  for (int w = 0; w < 4; w++)
+    prng_s[w][0] = saved->s[w];
+  bm_spare = saved->spare;
+  bm_spare_ready = saved->spare_ready;
+}
+
 /* -- DEFINE_RANDN_KERNEL ---------------------------------------------
  *
- * State is per thread, and numc_manual_seed() only seeds the calling one. The
- * other threads use the default seed. */
+ * From 1 MB on, the array is split into blocks with a stream each. The streams
+ * come from the caller's generator, so a seed gives the same values on any
+ * number of threads. */
 
-#define DEFINE_RANDN_KERNEL(TYPE_ENUM, C_TYPE, EXPR)         \
-  static void _kern_randn_##TYPE_ENUM(char *out, size_t n) { \
-    C_TYPE *restrict po = (C_TYPE *)out;                     \
-    NUMC_OMP_FOR_NOSIMD(                                     \
-        n, sizeof(C_TYPE),                                   \
-        for (size_t i = 0; i < n; i++) { po[i] = (EXPR); }); \
+/* About 9 us of work: long enough to hide the switch between streams, short
+ * enough that threads finish together. */
+constexpr size_t NUMC_RANDN_BLOCK = 1024;
+
+#define DEFINE_RANDN_KERNEL(TYPE_ENUM, C_TYPE, EXPR)                     \
+  static void _kern_randn_##TYPE_ENUM(char *out, size_t n) {             \
+    C_TYPE *restrict po = (C_TYPE *)out;                                 \
+    int threads = (int)(n * sizeof(C_TYPE) / NUMC_OMP_BYTES_PER_THREAD); \
+    if (threads < 2) {                                                   \
+      for (size_t i = 0; i < n; i++)                                     \
+        po[i] = (EXPR);                                                  \
+      return;                                                            \
+    }                                                                    \
+    NUMC_OMP_CAP_THREADS(threads);                                       \
+    const uint64_t key = _prng_next_scalar();                            \
+    const size_t blocks = (n + NUMC_RANDN_BLOCK - 1) / NUMC_RANDN_BLOCK; \
+    NUMC_PRAGMA(omp parallel for schedule(static) num_threads(threads))  \
+    for (size_t b = 0; b < blocks; b++) {                                \
+      const PrngLane0 saved = _prng_enter_block(key, b);                 \
+      const size_t start = b * NUMC_RANDN_BLOCK;                         \
+      const size_t end = b + 1 < blocks ? start + NUMC_RANDN_BLOCK : n;  \
+      for (size_t i = start; i < end; i++)                               \
+        po[i] = (EXPR);                                                  \
+      _prng_leave_block(&saved);                                         \
+    }                                                                    \
   }
 
 /* -- Dispatch table entry helper ------------------------------------*/
