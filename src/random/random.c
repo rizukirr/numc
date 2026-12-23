@@ -2,6 +2,7 @@
 #include "internal.h"
 #include <numc/array.h>
 #include <numc/math.h>
+#include <numc/random.h>
 #include <math.h>
 #include <stdint.h>
 

@@ -38,6 +38,15 @@ cd numc
 
 See [bench/README.md](bench/README.md) for benchmark details.
 
+numc needs GCC 14+ or Clang 19+. On Windows, build it with `clang-cl` from a Visual Studio developer prompt:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+MSVC (`cl.exe`) cannot compile numc, because it lacks C23 features such as `constexpr`. Projects built with MSVC can include and link numc.
+
 Other targets need a cross-compiler and QEMU:
 
 ```bash

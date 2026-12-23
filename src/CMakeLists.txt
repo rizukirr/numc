@@ -64,13 +64,23 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "riscv64")
     set(MARCH_FLAG "")
 endif()
 
-target_compile_options(numc PRIVATE
-    -Wall -Wextra -Wpedantic -Wno-pass-failed -Wno-overlength-strings
-    $<$<BOOL:${NUMC_WERROR}>:-Werror>
-    $<$<CONFIG:Debug>:-g -O0 -fno-omit-frame-pointer>
-    $<$<CONFIG:Release>:-O3 ${MARCH_FLAG} -fno-math-errno -fno-signed-zeros -fno-trapping-math -funroll-loops>
-    $<$<CONFIG:RelWithDebInfo>:-O2 -g ${MARCH_FLAG}>
-)
+if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    # clang-cl takes GNU-style optimization flags through /clang:
+    target_compile_options(numc PRIVATE
+        /W4 -Wno-pass-failed -Wno-overlength-strings
+        $<$<BOOL:${NUMC_WERROR}>:/WX>
+        $<$<CONFIG:Release>:/clang:-O3 /clang:${MARCH_FLAG} /clang:-fno-math-errno /clang:-fno-signed-zeros /clang:-fno-trapping-math /clang:-funroll-loops>
+        $<$<CONFIG:RelWithDebInfo>:/clang:${MARCH_FLAG}>
+    )
+else()
+    target_compile_options(numc PRIVATE
+        -Wall -Wextra -Wpedantic -Wno-pass-failed -Wno-overlength-strings
+        $<$<BOOL:${NUMC_WERROR}>:-Werror>
+        $<$<CONFIG:Debug>:-g -O0 -fno-omit-frame-pointer>
+        $<$<CONFIG:Release>:-O3 ${MARCH_FLAG} -fno-math-errno -fno-signed-zeros -fno-trapping-math -funroll-loops>
+        $<$<CONFIG:RelWithDebInfo>:-O2 -g ${MARCH_FLAG}>
+    )
+endif()
 
 # Visibility and PIC
 set_target_properties(numc PROPERTIES
@@ -96,7 +106,12 @@ endif()
 
 # OpenMP (find_package is at root scope)
 if(OpenMP_C_FOUND)
-    target_link_libraries(numc PUBLIC OpenMP::OpenMP_C)
+    if(NUMC_USE_OPENMP_TARGET)
+        target_link_libraries(numc PUBLIC OpenMP::OpenMP_C)
+    else()
+        target_compile_options(numc PRIVATE "$<$<COMPILE_LANGUAGE:C>:SHELL:${OpenMP_C_FLAGS}>")
+        target_link_libraries(numc PRIVATE ${OpenMP_C_LIBRARIES})
+    endif()
     target_compile_definitions(numc PRIVATE HAVE_OMP=1)
 endif()
 
