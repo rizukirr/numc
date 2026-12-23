@@ -2,7 +2,7 @@
 
 include(CMakeFindDependencyMacro)
 
-if(@OpenMP_C_FOUND@)
+if(@NUMC_USE_OPENMP_TARGET@)
     find_dependency(OpenMP)
 endif()
 

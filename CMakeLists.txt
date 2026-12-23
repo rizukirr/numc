@@ -41,6 +41,13 @@ option(NUMC_OPTIMIZE_NATIVE  "Enable -march=native"         ON)
 # Dependencies
 find_package(OpenMP)
 
+# clang-cl uses LLVM's OpenMP runtime. A cl.exe project would find Microsoft's
+# instead, so numc links the LLVM library by path there.
+set(NUMC_USE_OPENMP_TARGET OFF)
+if(OpenMP_C_FOUND AND NOT CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    set(NUMC_USE_OPENMP_TARGET ON)
+endif()
+
 # Generate version header from template
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/include/numc/version.h.in"

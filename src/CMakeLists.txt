@@ -106,7 +106,12 @@ endif()
 
 # OpenMP (find_package is at root scope)
 if(OpenMP_C_FOUND)
-    target_link_libraries(numc PUBLIC OpenMP::OpenMP_C)
+    if(NUMC_USE_OPENMP_TARGET)
+        target_link_libraries(numc PUBLIC OpenMP::OpenMP_C)
+    else()
+        target_compile_options(numc PRIVATE "$<$<COMPILE_LANGUAGE:C>:SHELL:${OpenMP_C_FLAGS}>")
+        target_link_libraries(numc PRIVATE ${OpenMP_C_LIBRARIES})
+    endif()
     target_compile_definitions(numc PRIVATE HAVE_OMP=1)
 endif()
 
