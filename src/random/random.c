@@ -69,93 +69,23 @@ static inline void _rand_f64_convert4_avx2(const uint64_t *raw, double *dst) {
 static void _kern_rand_f64_avx2(char *out, size_t n) {
   _prng_ensure_seeded();
   double *restrict po = (double *)out;
-  size_t total_bytes = n * sizeof(double);
-  if (total_bytes <= NUMC_OMP_BYTE_THRESHOLD) {
-    /* -- Small path: single-threaded 4-wide SIMD ----------------- */
-    uint64_t s0[4], s1[4], s2[4], s3[4];
-    memcpy(s0, prng_s[0], sizeof s0);
-    memcpy(s1, prng_s[1], sizeof s1);
-    memcpy(s2, prng_s[2], sizeof s2);
-    memcpy(s3, prng_s[3], sizeof s3);
-    size_t i = 0;
-    uint64_t raw[4];
-    for (; i + NUMC_PRNG_LANES <= n; i += NUMC_PRNG_LANES) {
-      XOSHIRO_STEP_4(s0, s1, s2, s3, raw);
-      _rand_f64_convert4_avx2(raw, po + i);
-    }
-    memcpy(prng_s[0], s0, sizeof s0);
-    memcpy(prng_s[1], s1, sizeof s1);
-    memcpy(prng_s[2], s2, sizeof s2);
-    memcpy(prng_s[3], s3, sizeof s3);
-    for (; i < n; i++)
-      po[i] = _u64_to_f64(_prng_next_scalar());
-  } else {
-    /* -- Large path: per-thread sub-states, OMP when available --- */
-    int _nthreads = (int)(total_bytes / NUMC_OMP_BYTES_PER_THREAD);
-    NUMC_OMP_CAP_THREADS(_nthreads);
-    if (_nthreads < 1)
-      _nthreads = 1;
-    uint64_t base[4] = {
-        prng_s[0][0],
-        prng_s[1][0],
-        prng_s[2][0],
-        prng_s[3][0],
-    };
-    size_t chunk = (n + (size_t)_nthreads - 1) / (size_t)_nthreads;
-    NUMC_PRAGMA(omp parallel num_threads(_nthreads)) {
-      int tid = _prng_get_tid();
-      size_t start = (size_t)tid * chunk;
-      size_t end = start + chunk < n ? start + chunk : n;
-      uint64_t ts[4] = {base[0], base[1], base[2], base[3]};
-      prng_skip(ts, start);
-      uint64_t s0[4], s1[4], s2[4], s3[4];
-      for (int l = 0; l < 4; l++) {
-        uint64_t lt[4] = {ts[0], ts[1], ts[2], ts[3]};
-        prng_skip(lt, (size_t)l);
-        s0[l] = lt[0];
-        s1[l] = lt[1];
-        s2[l] = lt[2];
-        s3[l] = lt[3];
-      }
-      size_t ri = start;
-      uint64_t raw[4];
-      for (; ri + NUMC_PRNG_LANES <= end; ri += NUMC_PRNG_LANES) {
-        XOSHIRO_STEP_4(s0, s1, s2, s3, raw);
-        _rand_f64_convert4_avx2(raw, po + ri);
-      }
-      uint64_t rs[4] = {s0[0], s1[0], s2[0], s3[0]};
-      for (; ri < end; ri++) {
-        const uint64_t res = numc_rotl64(rs[1] * 5, 7) * 9;
-        const uint64_t t = rs[1] << 17;
-        rs[2] ^= rs[0];
-        rs[3] ^= rs[1];
-        rs[1] ^= rs[2];
-        rs[0] ^= rs[3];
-        rs[2] ^= t;
-        rs[3] = numc_rotl64(rs[3], 45);
-        po[ri] = _u64_to_f64(res);
-      }
-    } /* end omp parallel */
-    prng_skip(base, n);
-    prng_s[0][0] = base[0];
-    prng_s[1][0] = base[1];
-    prng_s[2][0] = base[2];
-    prng_s[3][0] = base[3];
-    /* advance lanes 1-3 by n steps to keep all lanes in sync */
-    for (int lane = 1; lane < NUMC_PRNG_LANES; lane++) {
-      uint64_t ls[4] = {
-          prng_s[0][lane],
-          prng_s[1][lane],
-          prng_s[2][lane],
-          prng_s[3][lane],
-      };
-      prng_skip(ls, n);
-      prng_s[0][lane] = ls[0];
-      prng_s[1][lane] = ls[1];
-      prng_s[2][lane] = ls[2];
-      prng_s[3][lane] = ls[3];
-    }
+  uint64_t s0[4], s1[4], s2[4], s3[4];
+  memcpy(s0, prng_s[0], sizeof s0);
+  memcpy(s1, prng_s[1], sizeof s1);
+  memcpy(s2, prng_s[2], sizeof s2);
+  memcpy(s3, prng_s[3], sizeof s3);
+  size_t i = 0;
+  uint64_t raw[4];
+  for (; i + NUMC_PRNG_LANES <= n; i += NUMC_PRNG_LANES) {
+    XOSHIRO_STEP_4(s0, s1, s2, s3, raw);
+    _rand_f64_convert4_avx2(raw, po + i);
   }
+  memcpy(prng_s[0], s0, sizeof s0);
+  memcpy(prng_s[1], s1, sizeof s1);
+  memcpy(prng_s[2], s2, sizeof s2);
+  memcpy(prng_s[3], s3, sizeof s3);
+  for (; i < n; i++)
+    po[i] = _u64_to_f64(_prng_next_scalar());
 }
 #endif /* NUMC_HAVE_AVX2 */
 

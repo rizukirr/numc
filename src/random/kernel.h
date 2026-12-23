@@ -218,130 +218,36 @@ static inline float _prng_normal_f32(void) {
 
 typedef void (*NumcRandKernel)(char *out, size_t n);
 
-/* Advance a stream by skip steps, one at a time. */
-static inline void prng_skip(uint64_t s[4], size_t skip) {
-  for (size_t k = 0; k < skip; k++) {
-    const uint64_t t = s[1] << 17;
-    s[2] ^= s[0];
-    s[3] ^= s[1];
-    s[1] ^= s[2];
-    s[0] ^= s[3];
-    s[2] ^= t;
-    s[3] = numc_rotl64(s[3], 45);
-  }
-}
-
-/* Thread number, or 0 without OpenMP. */
-static inline int _prng_get_tid(void) {
-#ifdef HAVE_OMP
-  return omp_get_thread_num();
-#else
-  return 0;
-#endif
-}
-
 /* -- DEFINE_RAND_KERNEL ----------------------------------------------
  *
- * CONVERT_EXPR(raw) turns 64 random bits into a C_TYPE. Up to 1 MB one thread
- * fills the array from the four streams. Above that, each thread skips a copy
- * of lane 0 to the start of its own chunk. */
-#define DEFINE_RAND_KERNEL(TYPE_ENUM, C_TYPE, CONVERT_EXPR)              \
-  static void _kern_rand_##TYPE_ENUM(char *out, size_t n) {              \
-    _prng_ensure_seeded();                                               \
-    C_TYPE *restrict po = (C_TYPE *)out;                                 \
-    size_t total_bytes = n * sizeof(C_TYPE);                             \
-    if (total_bytes <= NUMC_OMP_BYTE_THRESHOLD) {                        \
-      /* -- Small path: single-threaded 4-wide SIMD ----------------- */ \
-      uint64_t s0[4], s1[4], s2[4], s3[4];                               \
-      memcpy(s0, prng_s[0], sizeof s0);                                  \
-      memcpy(s1, prng_s[1], sizeof s1);                                  \
-      memcpy(s2, prng_s[2], sizeof s2);                                  \
-      memcpy(s3, prng_s[3], sizeof s3);                                  \
-      size_t i = 0;                                                      \
-      uint64_t raw[4];                                                   \
-      for (; i + NUMC_PRNG_LANES <= n; i += NUMC_PRNG_LANES) {           \
-        XOSHIRO_STEP_4(s0, s1, s2, s3, raw);                             \
-        po[i + 0] = (CONVERT_EXPR(raw[0]));                              \
-        po[i + 1] = (CONVERT_EXPR(raw[1]));                              \
-        po[i + 2] = (CONVERT_EXPR(raw[2]));                              \
-        po[i + 3] = (CONVERT_EXPR(raw[3]));                              \
-      }                                                                  \
-      memcpy(prng_s[0], s0, sizeof s0);                                  \
-      memcpy(prng_s[1], s1, sizeof s1);                                  \
-      memcpy(prng_s[2], s2, sizeof s2);                                  \
-      memcpy(prng_s[3], s3, sizeof s3);                                  \
-      for (; i < n; i++)                                                 \
-        po[i] = (CONVERT_EXPR(_prng_next_scalar()));                     \
-    } else {                                                             \
-      /* -- Large path: per-thread sub-states, OMP when available --- */ \
-      int _nthreads = (int)(total_bytes / NUMC_OMP_BYTES_PER_THREAD);    \
-      NUMC_OMP_CAP_THREADS(_nthreads);                                   \
-      if (_nthreads < 1)                                                 \
-        _nthreads = 1;                                                   \
-      uint64_t base[4] = {                                               \
-          prng_s[0][0],                                                  \
-          prng_s[1][0],                                                  \
-          prng_s[2][0],                                                  \
-          prng_s[3][0],                                                  \
-      };                                                                 \
-      size_t chunk = (n + (size_t)_nthreads - 1) / (size_t)_nthreads;    \
-      NUMC_PRAGMA(omp parallel num_threads(_nthreads)) {                 \
-        int tid = _prng_get_tid();                                       \
-        size_t start = (size_t)tid * chunk;                              \
-        size_t end = start + chunk < n ? start + chunk : n;              \
-        uint64_t ts[4] = {base[0], base[1], base[2], base[3]};           \
-        prng_skip(ts, start);                                            \
-        uint64_t s0[4], s1[4], s2[4], s3[4];                             \
-        for (int l = 0; l < 4; l++) {                                    \
-          uint64_t lt[4] = {ts[0], ts[1], ts[2], ts[3]};                 \
-          prng_skip(lt, (size_t)l);                                      \
-          s0[l] = lt[0];                                                 \
-          s1[l] = lt[1];                                                 \
-          s2[l] = lt[2];                                                 \
-          s3[l] = lt[3];                                                 \
-        }                                                                \
-        size_t _i = start;                                               \
-        uint64_t _raw[4];                                                \
-        for (; _i + NUMC_PRNG_LANES <= end; _i += NUMC_PRNG_LANES) {     \
-          XOSHIRO_STEP_4(s0, s1, s2, s3, _raw);                          \
-          po[_i + 0] = (CONVERT_EXPR(_raw[0]));                          \
-          po[_i + 1] = (CONVERT_EXPR(_raw[1]));                          \
-          po[_i + 2] = (CONVERT_EXPR(_raw[2]));                          \
-          po[_i + 3] = (CONVERT_EXPR(_raw[3]));                          \
-        }                                                                \
-        uint64_t _ts[4] = {s0[0], s1[0], s2[0], s3[0]};                  \
-        for (; _i < end; _i++) {                                         \
-          const uint64_t _res = numc_rotl64(_ts[1] * 5, 7) * 9;          \
-          const uint64_t _t = _ts[1] << 17;                              \
-          _ts[2] ^= _ts[0];                                              \
-          _ts[3] ^= _ts[1];                                              \
-          _ts[1] ^= _ts[2];                                              \
-          _ts[0] ^= _ts[3];                                              \
-          _ts[2] ^= _t;                                                  \
-          _ts[3] = numc_rotl64(_ts[3], 45);                              \
-          po[_i] = (CONVERT_EXPR(_res));                                 \
-        }                                                                \
-      } /* end omp parallel */                                           \
-      prng_skip(base, n);                                                \
-      prng_s[0][0] = base[0];                                            \
-      prng_s[1][0] = base[1];                                            \
-      prng_s[2][0] = base[2];                                            \
-      prng_s[3][0] = base[3];                                            \
-      /* advance lanes 1-3 by n steps to keep all lanes in sync */       \
-      for (int _lane = 1; _lane < NUMC_PRNG_LANES; _lane++) {            \
-        uint64_t _ls[4] = {                                              \
-            prng_s[0][_lane],                                            \
-            prng_s[1][_lane],                                            \
-            prng_s[2][_lane],                                            \
-            prng_s[3][_lane],                                            \
-        };                                                               \
-        prng_skip(_ls, n);                                               \
-        prng_s[0][_lane] = _ls[0];                                       \
-        prng_s[1][_lane] = _ls[1];                                       \
-        prng_s[2][_lane] = _ls[2];                                       \
-        prng_s[3][_lane] = _ls[3];                                       \
-      }                                                                  \
-    }                                                                    \
+ * CONVERT_EXPR(raw) turns 64 random bits into a C_TYPE. One thread fills the
+ * array from the four streams, so a seed gives the same values on any number of
+ * threads. Each value depends on the one before it in its stream, so a second
+ * thread would first have to replay everything before its own part. */
+#define DEFINE_RAND_KERNEL(TYPE_ENUM, C_TYPE, CONVERT_EXPR)  \
+  static void _kern_rand_##TYPE_ENUM(char *out, size_t n) {  \
+    _prng_ensure_seeded();                                   \
+    C_TYPE *restrict po = (C_TYPE *)out;                     \
+    uint64_t s0[4], s1[4], s2[4], s3[4];                     \
+    memcpy(s0, prng_s[0], sizeof s0);                        \
+    memcpy(s1, prng_s[1], sizeof s1);                        \
+    memcpy(s2, prng_s[2], sizeof s2);                        \
+    memcpy(s3, prng_s[3], sizeof s3);                        \
+    size_t i = 0;                                            \
+    uint64_t raw[4];                                         \
+    for (; i + NUMC_PRNG_LANES <= n; i += NUMC_PRNG_LANES) { \
+      XOSHIRO_STEP_4(s0, s1, s2, s3, raw);                   \
+      po[i + 0] = (CONVERT_EXPR(raw[0]));                    \
+      po[i + 1] = (CONVERT_EXPR(raw[1]));                    \
+      po[i + 2] = (CONVERT_EXPR(raw[2]));                    \
+      po[i + 3] = (CONVERT_EXPR(raw[3]));                    \
+    }                                                        \
+    memcpy(prng_s[0], s0, sizeof s0);                        \
+    memcpy(prng_s[1], s1, sizeof s1);                        \
+    memcpy(prng_s[2], s2, sizeof s2);                        \
+    memcpy(prng_s[3], s3, sizeof s3);                        \
+    for (; i < n; i++)                                       \
+      po[i] = (CONVERT_EXPR(_prng_next_scalar()));           \
   }
 
 /* -- DEFINE_RANDN_KERNEL ---------------------------------------------
