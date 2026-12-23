@@ -3,10 +3,7 @@
 #include "numc/dtype.h"
 #include <numc/math.h>
 
-/* -- Argmax reduction kernels ----------------------------------------
- *
- * Per-type INIT = type minimum so any element is > INIT.
- * Output is always int64_t (index of maximum element). */
+/* -- Argmax: starts from the smallest value of the type -------- */
 
 DEFINE_ARGREDUCTION_KERNEL(argmax, NUMC_DTYPE_INT8, NUMC_INT8, INT8_MIN, >)
 DEFINE_ARGREDUCTION_KERNEL(argmax, NUMC_DTYPE_INT16, NUMC_INT16, INT16_MIN, >)
@@ -35,11 +32,7 @@ static const NumcReductionKernel argmax_table[] = {
 
 #undef R
 
-/* -- Fused argmax row-reduce kernels ------------------------------
- *
- * Tracks best value (in VLA scratch buffer) + index (in output).
- * Inner loop auto-vectorizes the comparison; the conditional index
- * update is scalar but amortized across rows. */
+/* -- Argmax over rows: best value in a scratch buffer, index in out -- */
 
 typedef void (*NumcArgRowReduceKernel)(const char *restrict base,
                                        intptr_t row_stride, size_t nrows,

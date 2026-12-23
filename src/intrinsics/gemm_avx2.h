@@ -7,61 +7,56 @@
 
 #define GEMM_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/*
- * Cache-blocking parameters for AVX2 packed GEMM (BLIS-derived).
- *   - MC × KC panel of A resides in L2  (f32: 168×512×4 = 336KB)
- *                                        (f64:  72×256×8 = 144KB)
- *   - KC × NR sliver of B resides in L1 (f32: 512×16×4 = 32KB < 48KB)
- *                                        (f64: 256× 8×8 = 16KB < 48KB)
- *   - KC × NC panel of B resides in L3
- * MC=168 (f32) and MC=72 (f64) maximize L2 utilization. Thread utilization
- * is maintained via 2D IC×JR parallelism: tasks = ceil(M/MC) × ceil(N/NR),
- * giving many more work items than 1D IC-loop alone.
+/* Block sizes for packed matmul, after BLIS.
+ *
+ * MR x NR: output tile kept in registers. 6 rows x 2 YMM = 12 accumulators, and
+ *          the other 4 of the 16 registers hold A and B.
+ * MC x KC: block of A, sized for L2. MC is a multiple of MR.
+ * KC x NR: strip of B, sized for L1.
+ * KC x NC: panel of B, sized for L3. NC is a multiple of NR.
  */
 constexpr int GEMM_AVX2_F32_MR = 6;
-constexpr int GEMM_AVX2_F32_NR = 16;
-constexpr int GEMM_AVX2_F32_MC = 144;
-constexpr int GEMM_AVX2_F32_KC = 256;
+constexpr int GEMM_AVX2_F32_NR = 16;   /* 2 x 8 floats */
+constexpr int GEMM_AVX2_F32_MC = 144;  /* 144 x 256 x 4 B = 144 KB */
+constexpr int GEMM_AVX2_F32_KC = 256;  /* 256 x 16 x 4 B = 16 KB */
+constexpr int GEMM_AVX2_F32_NC = 4080; /* 256 x 4080 x 4 B = 4 MB */
 
 constexpr int GEMM_AVX2_F64_MR = 6;
-constexpr int GEMM_AVX2_F64_NR = 8;
-constexpr int GEMM_AVX2_F64_MC = 72;
-constexpr int GEMM_AVX2_F64_KC = 256;
+constexpr int GEMM_AVX2_F64_NR = 8;    /* 2 x 4 doubles */
+constexpr int GEMM_AVX2_F64_MC = 72;   /* 72 x 256 x 8 B = 144 KB */
+constexpr int GEMM_AVX2_F64_KC = 256;  /* 256 x 8 x 8 B = 16 KB */
+constexpr int GEMM_AVX2_F64_NC = 4080; /* 256 x 4080 x 8 B = 8 MB */
 
+/* The integer sizes below follow the float ones and are not tuned. */
 constexpr int GEMM_AVX2_I32_MR = 6;
 constexpr int GEMM_AVX2_I32_NR = 16;
-constexpr int GEMM_AVX2_I32_MC = 72;
-constexpr int GEMM_AVX2_I32_KC = 256;
+constexpr int GEMM_AVX2_I32_MC = 72;   /* 72 x 256 x 4 B = 72 KB */
+constexpr int GEMM_AVX2_I32_KC = 256;  /* 256 x 16 x 4 B = 16 KB */
+constexpr int GEMM_AVX2_I32_NC = 4080; /* 256 x 4080 x 4 B = 4 MB */
 
 constexpr int GEMM_AVX2_I16_MR = 6;
-constexpr int GEMM_AVX2_I16_NR = 32;
-constexpr int GEMM_AVX2_I16_MC = 72;
-constexpr int GEMM_AVX2_I16_KC = 512;
+constexpr int GEMM_AVX2_I16_NR = 32;   /* 2 x 16 values */
+constexpr int GEMM_AVX2_I16_MC = 72;   /* 72 x 512 x 2 B = 72 KB */
+constexpr int GEMM_AVX2_I16_KC = 512;  /* 512 x 32 x 2 B = 32 KB */
+constexpr int GEMM_AVX2_I16_NC = 4096; /* 4080 is not a multiple of 32 */
 
+/* Not packed, so only the loop order is blocked. */
 constexpr int GEMM_AVX2_I64_MR = 6;
 constexpr int GEMM_AVX2_I64_NR = 8;
 constexpr int GEMM_AVX2_I64_MC = 72;
-constexpr int GEMM_AVX2_I64_KC = 64;
+constexpr int GEMM_AVX2_I64_KC = 64; /* 64 x 8 x 8 B = 4 KB */
 
-/* i8/u8: promoted to i32 accumulators, KC-blocked packed GEMM */
+/* int8 and uint8. Sums are kept as 32-bit, so NR is 16 as for int32. */
 constexpr int GEMM_AVX2_I8_MR = 6;
 constexpr int GEMM_AVX2_I8_NR = 16;
-constexpr int GEMM_AVX2_I8_MC = 72;
-constexpr int GEMM_AVX2_I8_KC = 512;
-constexpr int GEMM_AVX2_I8_NC = 4080;
+constexpr int GEMM_AVX2_I8_MC = 72;   /* 72 x 512 x 1 B = 36 KB */
+constexpr int GEMM_AVX2_I8_KC = 512;  /* 512 x 16 x 1 B = 8 KB */
+constexpr int GEMM_AVX2_I8_NC = 4080; /* 512 x 4080 x 1 B = 2 MB */
 
-/* GEMM OMP threshold on compute volume (M × K × N operations).
- * Threading pays off when compute dominates OMP fork cost (~20-50μs).
- * 256×256: 16.8M ops → ~330μs single-threaded → threading helps.
- * 128×128: 2.1M ops → ~44μs single-threaded → marginal, but threading
- *          still pays off at this size, so we enable it here too. */
+/* Use threads above this many multiply-adds (M x K x N), about 100^3. Starting
+ * threads costs about 20 to 50 us. 128^3 takes about 44 us on one thread and
+ * already gains. */
 constexpr int GEMM_AVX2_OMP_THRESHOLD = 1 << 20;
-
-/* N-dimension blocking for L3 residency (B panel: KC × NC elements) */
-constexpr int GEMM_AVX2_F32_NC = 4080;
-constexpr int GEMM_AVX2_F64_NC = 4080;
-constexpr int GEMM_AVX2_I32_NC = 4080;
-constexpr int GEMM_AVX2_I16_NC = 4096;
 
 /* --- Dedicated .S assembly micro-kernels (x86_64, SysV + Win64 ABI) --- */
 #if (defined(__x86_64__) || defined(_M_X64)) && \
@@ -116,9 +111,7 @@ static inline __m256i _gemm_mask_i64_lanes(size_t lanes) {
 
 /* -- Float32 packing routines -------------------------------------------- */
 
-/* Pack B[kc × nc] into NR-wide micropanels (row-panel format).
- * Layout: for each NR-panel at column jr, kc rows of NR contiguous elements.
- * Micro-kernel sees rsb = NR. */
+/* Pack B into strips NR wide: kc rows of NR values each. */
 static inline void gemm_pack_b_f32(const float *b, float *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
@@ -180,9 +173,7 @@ static inline void _gemm_pack_b_strip_f32(const float *b, float *dest,
   }
 }
 
-/* Pack A[mc × kc] into MR-tall micropanels (column-panel format).
- * Layout: for each MR-panel at row ir, kc columns of MR contiguous elements.
- * Micro-kernel sees rsa = 1, csa = MR. */
+/* Pack A into strips MR tall: kc columns of MR values each. */
 static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
                                    size_t kc, intptr_t rsa, intptr_t csa) {
   size_t ir = 0;
@@ -211,10 +202,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
         _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F32_MR + 5) * rsa),
                      _MM_HINT_T0);
       }
-      /* SIMD transpose: process 8 K-columns at a time.
-         Load 8 floats from each of 6 rows, transpose rows 0-3 (4×4 per
-         128-bit lane) and rows 4-5 (2×4 per lane), store 8 packed columns
-         of 6 floats (MR=6, 24 bytes each). */
+      /* Transpose 8 columns at a time, rows 0-3 and 4-5 separately. */
       size_t p = 0;
       for (; p + 8 <= kc; p += 8) {
         __m256 v0 = _mm256_loadu_ps(r0 + p);
@@ -223,9 +211,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
         __m256 v3 = _mm256_loadu_ps(r3 + p);
         __m256 v4 = _mm256_loadu_ps(r4 + p);
         __m256 v5 = _mm256_loadu_ps(r5 + p);
-        /* Standard 4×4 AVX2 in-lane transpose for rows 0-3.
-         * t0[lo] = [r0[0],r1[0],r0[1],r1[1]], t0[hi] = [r0[4],r1[4],...]
-         * t2[lo] = [r2[0],r3[0],r2[1],r3[1]], etc. */
+        /* 4x4 transpose within each 128-bit lane */
         __m256 t0 = _mm256_unpacklo_ps(v0, v1);
         __m256 t1 = _mm256_unpackhi_ps(v0, v1);
         __m256 t2 = _mm256_unpacklo_ps(v2, v3);
@@ -418,9 +404,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
         _mm_prefetch((const char *)(a + (ir + GEMM_AVX2_F64_MR + 5) * rsa),
                      _MM_HINT_T0);
       }
-      /* BLIS-style SIMD transpose: process 4 K-columns at a time.
-         Load 4 doubles from each of 6 rows, transpose rows 0-3 (4×4)
-         and rows 4-5 (2×4), store 4 packed columns of 6 doubles. */
+      /* Transpose 4 columns at a time, rows 0-3 and 4-5 separately. */
       size_t p = 0;
       for (; p + 4 <= kc; p += 4) {
         /* Load 4 doubles from each row */
@@ -511,12 +495,11 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
   }
 }
 
-/* ===========================================================================
-   Float32: 6×16 micro-kernel  (12 acc + 2 A broadcast + 2 B loads = 16 YMM)
-   BLIS-style B pre-load: B vectors loaded at end of prev iter, ready for
-   next iter. 2 alternating A broadcast registers for better ILP.
-   ===========================================================================
- */
+/* -- f32 6x16 kernel ---------------------------------------------------
+ *
+ * 12 accumulators + 2 for A + 2 for B = all 16 YMM registers. Each step loads
+ * the B row of the next step, to hide the load latency, and A alternates
+ * between its two registers. The f64 6x8 kernel works the same way. */
 
 /* MSVC intrinsics K-iter: B pre-loaded in b0/b1 before call. */
 #define GEMM_F32_K_ITER(ap, b0, b1)            \
@@ -542,9 +525,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
   } while (0)
 
 /* clang-format off */
-/* BLIS-style ASM K-iter: B pre-loaded in ymm12/ymm13 from previous
- * iteration. Uses 2 A broadcast registers (ymm14/ymm15) for ILP.
- * Pre-loads next B at end for next iteration. */
+/* One step. ymm12 and ymm13 hold the current B row. */
 #define GEMM_F32_ASM_K_ITER                      \
   "vbroadcastss (%[ap]), %%ymm14\n\t"            \
   "vbroadcastss 4(%[ap]), %%ymm15\n\t"           \
@@ -572,10 +553,7 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
 
 #if defined(__GNUC__) || defined(__clang__)
 
-/* Inline-asm f32 6×16 micro-kernel: 12 accumulators pinned to ymm0-ymm11,
- * no register spills. Interleaves vbroadcastss (port 5) with vfmadd231ps
- * (ports 0,1) for optimal port utilization. 8× unrolled K-loop with
- * 3 prefetches (A ahead, B ahead, A further) matching f64 kernel. */
+/* Inline assembly, so that the compiler cannot spill accumulators. */
 static inline void gemm_ukernel_f32_6x16(const float *a, const float *b,
                                          float *c, size_t kc, intptr_t rsa,
                                          intptr_t csa, intptr_t rsb,
@@ -1037,12 +1015,7 @@ static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Float64: 6×8 micro-kernel  (12 acc + 2 A broadcast + 2 B loads = 16 YMM)
-   BLIS-style B pre-load: B vectors loaded at end of prev iter, ready for
-   next iter. 2 alternating A broadcast registers for better ILP.
-   ===========================================================================
- */
+/* -- f64 6x8 kernel ---------------------------------------------------- */
 
 /* MSVC intrinsics K-iter: B pre-loaded in b0/b1 before call. */
 #define GEMM_F64_K_ITER(ap, b0, b1)             \
@@ -1069,10 +1042,7 @@ static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
 
 #if defined(__GNUC__) || defined(__clang__)
 
-/* Inline-asm f64 6×8 micro-kernel: 12 accumulators pinned to ymm0-ymm11,
- * no register spills. Interleaves vbroadcastsd (port 5) with vfmadd231pd
- * (ports 0,1) for optimal port utilization. 8× unrolled K-loop with
- * interleaved A and B prefetching for L1 residency. */
+/* Inline assembly, so that the compiler cannot spill accumulators. */
 static inline void gemm_ukernel_f64_6x8(const double *a, const double *b,
                                         double *c, size_t kc, intptr_t rsa,
                                         intptr_t csa, intptr_t rsb,
@@ -1089,10 +1059,7 @@ static inline void gemm_ukernel_f64_6x8(const double *a, const double *b,
   const double *ap = a;
   const double *bp = b;
 
-  /* BLIS-style K-iteration: B pre-loaded in ymm12/ymm13 from previous
-   * iteration (or initial pre-load). Uses 2 A broadcast registers
-   * (ymm14/ymm15) for better ILP — allows second broadcast to overlap
-   * with first FMA pair. Pre-loads next B at end for next iteration. */
+  /* One step. ymm12 and ymm13 hold the current B row. */
 #define GEMM_F64_ASM_K_ITER                   \
   "vbroadcastsd (%[ap]), %%ymm14\n\t"         \
   "vbroadcastsd 8(%[ap]), %%ymm15\n\t"        \
@@ -1568,9 +1535,7 @@ static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
 
 /* -- Int32 packing routines --------------------------------------------- */
 
-/* Pack B[kc × nc] into NR-wide micropanels (row-panel format).
- * Layout: for each NR-panel at column jr, kc rows of NR contiguous elements.
- * Micro-kernel sees rsb = NR. */
+/* Pack B into strips NR wide: kc rows of NR values each. */
 static inline void gemm_pack_b_i32(const int32_t *b, int32_t *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
@@ -1634,9 +1599,7 @@ static inline void _gemm_pack_b_strip_i32(const int32_t *b, int32_t *dest,
   }
 }
 
-/* Pack A[mc × kc] into MR-tall micropanels (column-panel format).
- * Layout: for each MR-panel at row ir, kc columns of MR contiguous elements.
- * Micro-kernel sees rsa = 1, csa = MR. */
+/* Pack A into strips MR tall: kc columns of MR values each. */
 static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
                                    size_t kc, intptr_t rsa, intptr_t csa) {
   size_t ir = 0;
@@ -1750,11 +1713,9 @@ static inline void gemm_pack_a_i32(const int32_t *a, int32_t *packed, size_t mc,
   }
 }
 
-/* ===========================================================================
-   Int32/Uint32: 6×16 micro-kernel  (mullo_epi32 + add_epi32)
-   mullo_epi32 produces identical low 32 bits for signed and unsigned.
-   ===========================================================================
- */
+/* -- i32 and u32 6x16 kernel ---------------------------------------------
+ *
+ * The low 32 bits of a product are the same for signed and unsigned. */
 
 static inline void gemm_ukernel_i32_6x16(const int32_t *a, const int32_t *b,
                                          int32_t *c, size_t kc, intptr_t rsa,
@@ -1998,11 +1959,7 @@ static inline void gemm_u32_avx2(const uint32_t *a, const uint32_t *b,
                 k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int16/Uint16: 6×32 micro-kernel  (mullo_epi16 + add_epi16, 16 elem/reg)
-   Same-width accumulation — matches the i32 overflow trade-off.
-   ===========================================================================
- */
+/* -- i16 and u16 6x32 kernel -------------------------------------------- */
 
 static inline void gemm_ukernel_i16_6x32(const int16_t *a, const int16_t *b,
                                          int16_t *c, size_t kc, intptr_t rsa,
@@ -2091,8 +2048,7 @@ static inline void gemm_edge_i16(const int16_t *a, const int16_t *b, int16_t *c,
   }
 }
 
-/* Pack B[kc x nc] into NR-wide micropanels for i16.
- * Layout: for each NR-panel at column jr, kc rows of NR contiguous elements. */
+/* Pack B into strips NR wide: kc rows of NR values each. */
 static inline void gemm_pack_b_i16(const int16_t *b, int16_t *packed, size_t kc,
                                    size_t nc, intptr_t rsb) {
   size_t jr = 0;
@@ -2141,8 +2097,7 @@ static inline void _gemm_pack_b_strip_i16(const int16_t *b, int16_t *dest,
   }
 }
 
-/* Pack A[mc x kc] into MR-tall micropanels for i16.
- * Layout: for each MR-panel at row ir, kc columns of MR contiguous elements. */
+/* Pack A into strips MR tall: kc columns of MR values each. */
 static inline void gemm_pack_a_i16(const int16_t *a, int16_t *packed, size_t mc,
                                    size_t kc, intptr_t rsa, intptr_t csa) {
   size_t ir = 0;
@@ -2329,11 +2284,9 @@ static inline void gemm_u16_avx2(const uint16_t *a, const uint16_t *b,
                 k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int64/Uint64: 6×8 micro-kernel  (emulated 64-bit multiply via mul_epu32)
-   No native mullo_epi64 in AVX2 — emulate: a*b = a_lo*b_lo + cross<<32
-   ===========================================================================
- */
+/* -- i64 and u64 6x8 kernel ----------------------------------------------
+ *
+ * AVX2 has no 64-bit multiply: a*b = lo*lo + ((lo*hi + hi*lo) << 32). */
 
 static inline __m256i gemm_mullo_epi64(__m256i a, __m256i b) {
   __m256i a_hi = _mm256_srli_epi64(a, 32);
@@ -2458,11 +2411,9 @@ static inline void gemm_u64_avx2(const uint64_t *a, const uint64_t *b,
                 k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int8/Uint8: 6×16 packed micro-kernel (widen to i32 accumulators, KC-blocked)
-   Uses saturation packing for stores to match scalar truncation behavior.
-   ===========================================================================
- */
+/* -- i8 and u8 6x16 kernel -----------------------------------------------
+ *
+ * Sums are kept as 32-bit. Stores saturate to the 8-bit range. */
 
 /* -- i8 packing routines -- */
 
@@ -2585,7 +2536,7 @@ static inline void gemm_ukernel_i8_6x16(const int8_t *a, const int8_t *b,
     bp += GEMM_AVX2_I8_NR;
   }
 
-  /* Truncate i32 → i8 via signed saturation packing and store NR=16 per row */
+  /* Saturate to int8 and store 16 values per row. */
 #define GEMM_STORE_I8_ROW_16(acc0, acc1, row)           \
   do {                                                  \
     __m128i lo0 = _mm256_castsi256_si128(acc0);         \

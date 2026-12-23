@@ -1,13 +1,5 @@
-/**
- * @file elemwise_scalar_avx512.h
- * @brief AVX-512 scalar arithmetic kernels for all 10 types.
- *
- * Operations: add_scalar, sub_scalar, mul_scalar
- * Types: i8, i16, i32, i64, u8, u16, u32, u64, f32, f64
- *
- * Special cases: i8/u8 mul (widening trick, no native 8-bit multiply),
- * i64/u64 mul (scalar fallback — _mm512_mullo_epi64 requires AVX512DQ).
- */
+/* add, sub and mul with a scalar for AVX-512. 8-bit multiply is widened, and
+ * 64-bit multiply is scalar, because it would need AVX-512DQ. */
 #ifndef NUMC_ELEMWISE_SCALAR_AVX512_H
 #define NUMC_ELEMWISE_SCALAR_AVX512_H
 
@@ -15,9 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Generic integer scalar macro (for ops with native AVX-512 support)
- * ================================================================ */
+/* -- Generic integer scalar macro (for ops with native AVX-512 support) ---- */
 
 #define FAST_SC_INT_AVX512(OP, SFX, CT, VPV, BCAST, VEC_OP, TAIL_OP)       \
   static inline void _fast_##OP##_scalar_##SFX##_avx512(                   \

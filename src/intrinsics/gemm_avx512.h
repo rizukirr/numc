@@ -7,25 +7,19 @@
 
 #define GEMM_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/*
- * Cache-blocking parameters for AVX-512 packed GEMM (BLIS SKX-derived,
- * adapted to row-major micro-kernels).
- *   - MC x KC panel of A resides in L2
- *   - KC x NR sliver of B resides in L1
- *   - KC x NC panel of B resides in LLC
- * f32 micro-kernel computes 12x32 tiles (row-major equivalent of BLIS 32x12).
- * f64 micro-kernel computes 14x16 tiles (row-major equivalent of BLIS 16x14).
- * Thread utilization via 2D IC x JR parallelism.
- */
+/* Block sizes for packed matmul, from BLIS for Skylake-X with the tile turned
+ * to row-major. The names are explained in gemm_avx2.h. */
+/* 24 accumulators + 2 for A + 2 for B = 28 of 32 ZMM registers */
 constexpr int GEMM_AVX512_F32_MR = 12;
-constexpr int GEMM_AVX512_F32_NR = 32;
-constexpr int GEMM_AVX512_F32_MC = 480;
-constexpr int GEMM_AVX512_F32_KC = 384;
+constexpr int GEMM_AVX512_F32_NR = 32;  /* 2 x 16 floats */
+constexpr int GEMM_AVX512_F32_MC = 480; /* 480 x 384 x 4 B = 720 KB */
+constexpr int GEMM_AVX512_F32_KC = 384; /* 384 x 32 x 4 B = 48 KB */
 
+/* 28 accumulators + 2 for A + 2 for B = all 32 ZMM registers */
 constexpr int GEMM_AVX512_F64_MR = 14;
-constexpr int GEMM_AVX512_F64_NR = 16;
-constexpr int GEMM_AVX512_F64_MC = 238;
-constexpr int GEMM_AVX512_F64_KC = 256;
+constexpr int GEMM_AVX512_F64_NR = 16;  /* 2 x 8 doubles */
+constexpr int GEMM_AVX512_F64_MC = 238; /* 17 x MR, 238 x 256 x 8 B = 476 KB */
+constexpr int GEMM_AVX512_F64_KC = 256; /* 256 x 16 x 8 B = 32 KB */
 
 /* packed_a holds MC x KC elements, and packing rounds up to whole MR panels */
 static_assert(GEMM_AVX512_F32_MC % GEMM_AVX512_F32_MR == 0,
@@ -33,10 +27,12 @@ static_assert(GEMM_AVX512_F32_MC % GEMM_AVX512_F32_MR == 0,
 static_assert(GEMM_AVX512_F64_MC % GEMM_AVX512_F64_MR == 0,
               "MC must be a multiple of MR");
 
-/* GEMM OMP threshold on compute volume (M x K x N operations). */
+/* Use threads above this many multiply-adds (M x K x N), about 203^3. Not
+ * tuned: AVX2 and SVE start at 1 << 20. */
 constexpr int GEMM_AVX512_OMP_THRESHOLD = 1 << 23;
 
-/* N-dimension blocking for L3 residency */
+/* Panel of B for L3, from BLIS: 384 x 3072 x 4 B = 4.5 MB and
+ * 256 x 3752 x 8 B = 7.3 MB. */
 constexpr int GEMM_AVX512_F32_NC = 3072;
 constexpr int GEMM_AVX512_F64_NC = 3752;
 
@@ -99,10 +95,7 @@ static inline void gemm_pack_a_f32_avx512(const float *a, float *packed,
                                           size_t mc, size_t kc, intptr_t rsa,
                                           intptr_t csa) {
   size_t ir = 0;
-  /* Fast path: csa=1 (row-major A) — gather MR rows with pointer arithmetic.
-   * AVX-512 SIMD transpose: process 16 K-columns at a time.
-   * Load 16 floats from each of 12 rows, transpose using two-phase
-   * approach: 4x4 blocks of rows via unpack+shuffle, then lane permutes. */
+  /* Row-major A: transpose a block of columns at a time. */
   if (csa == 1) {
     for (; ir + GEMM_AVX512_F32_MR <= mc; ir += GEMM_AVX512_F32_MR) {
       float *dest = packed + ir * kc;
@@ -233,9 +226,7 @@ static inline void gemm_pack_a_f64_avx512(const double *a, double *packed,
                                           size_t mc, size_t kc, intptr_t rsa,
                                           intptr_t csa) {
   size_t ir = 0;
-  /* Fast path: csa=1 (row-major A) — gather MR rows with pointer arithmetic.
-   * Precomputed row pointers for MR=14 rows, compiler auto-vectorizes
-   * the sequential stores at -O3. */
+  /* Row-major A: transpose a block of columns at a time. */
   if (csa == 1) {
     for (; ir + GEMM_AVX512_F64_MR <= mc; ir += GEMM_AVX512_F64_MR) {
       double *dest = packed + ir * kc;
@@ -310,15 +301,10 @@ static inline void gemm_pack_a_f64_avx512(const double *a, double *packed,
   }
 }
 
-/* ===========================================================================
-   Float32: 12x32 micro-kernel (24 acc + 1 A broadcast + 2 B loads = 27 ZMM)
-   ===========================================================================
- */
+/* -- f32 12x32 kernel -------------------------------------------------- */
 
-/* One K-iteration of the 12x32 micro-kernel body.
- * BLIS-style: B vectors (b0/b1) pre-loaded before call, 2 alternating A
- * broadcast registers (a0/a1) for ILP. Fully unrolled over MR=12 rows
- * in 6 pairs. Pre-loads next B at end for next iteration. */
+/* One step over 12 rows. b0 and b1 hold the current B row, and the next one is
+ * loaded at the end. A alternates between two registers. */
 #define GEMM_F32_K_ITER(ap, b0, b1)           \
   do {                                        \
     __m512 a0 = _mm512_set1_ps(*((ap) + 0));  \
@@ -614,15 +600,9 @@ static inline void gemm_f32_avx512(const float *a, const float *b, float *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Float64: 14x16 micro-kernel (28 acc + 1 A broadcast + 2 B loads = 31 ZMM)
-   ===========================================================================
- */
+/* -- f64 14x16 kernel -------------------------------------------------- */
 
-/* One K-iteration of the 14x16 f64 micro-kernel body.
- * BLIS-style: B vectors (b0/b1) pre-loaded before call, 2 alternating A
- * broadcast registers (a0/a1) for ILP. Fully unrolled over MR=14 rows
- * in 7 pairs. Pre-loads next B at end for next iteration. */
+/* One step over 14 rows, as in f32. */
 #define GEMM_F64_K_ITER(ap, b0, b1)           \
   do {                                        \
     __m512d a0 = _mm512_set1_pd(*((ap) + 0)); \
@@ -922,18 +902,14 @@ static inline void gemm_f64_avx512(const double *a, const double *b,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Int32/Uint32: 12×32 micro-kernel (mullo_epi32 + add_epi32, ZMM)
-   mullo_epi32 produces identical low 32 bits for signed and unsigned.
-   Reuses f32 blocking parameters (same element size).
-   ===========================================================================
- */
+/* -- i32 and u32 12x32 kernel --------------------------------------------
+ *
+ * Same sizes as f32, which has the same element size. Not packed. */
 
 constexpr int GEMM_AVX512_I32_MR = 12;
 constexpr int GEMM_AVX512_I32_NR = 32;
 constexpr int GEMM_AVX512_I32_MC = 480;
 constexpr int GEMM_AVX512_I32_KC = 384;
-constexpr int GEMM_AVX512_I32_NC = 3072;
 
 static inline void gemm_ukernel_i32_12x32(const int32_t *a, const int32_t *b,
                                           int32_t *c, size_t kc, intptr_t rsa,
@@ -1035,17 +1011,14 @@ static inline void gemm_u32_avx512(const uint32_t *a, const uint32_t *b,
                   k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int16/Uint16: 12×64 micro-kernel (mullo_epi16 + add_epi16, ZMM)
-   32 i16 per ZMM, 2 ZMM per row = 64 elements.
-   ===========================================================================
- */
+/* -- i16 and u16 12x64 kernel --------------------------------------------
+ *
+ * 2 x 32 values per row. Not packed, and the block sizes are not tuned. */
 
 constexpr int GEMM_AVX512_I16_MR = 12;
 constexpr int GEMM_AVX512_I16_NR = 64;
 constexpr int GEMM_AVX512_I16_MC = 240;
 constexpr int GEMM_AVX512_I16_KC = 512;
-constexpr int GEMM_AVX512_I16_NC = 4096;
 
 static inline void gemm_ukernel_i16_12x64(const int16_t *a, const int16_t *b,
                                           int16_t *c, size_t kc, intptr_t rsa,
@@ -1147,17 +1120,15 @@ static inline void gemm_u16_avx512(const uint16_t *a, const uint16_t *b,
                   k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int64/Uint64: 14×16 micro-kernel (ZMM, 8 i64 per register)
-   AVX-512DQ has native _mm512_mullo_epi64; fallback uses widening.
-   ===========================================================================
- */
+/* -- i64 and u64 14x16 kernel --------------------------------------------
+ *
+ * Same tile as f64. Not packed, and the block sizes are not tuned. Without
+ * AVX-512DQ the 64-bit multiply is emulated. */
 
 constexpr int GEMM_AVX512_I64_MR = 14;
 constexpr int GEMM_AVX512_I64_NR = 16;
 constexpr int GEMM_AVX512_I64_MC = 240;
 constexpr int GEMM_AVX512_I64_KC = 64;
-constexpr int GEMM_AVX512_I64_NC = 3752;
 
 #ifndef __AVX512DQ__
 static inline __m512i gemm_mullo_epi64_512(__m512i a, __m512i b) {
@@ -1267,12 +1238,9 @@ static inline void gemm_u64_avx512(const uint64_t *a, const uint64_t *b,
                   k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int8: 12×16 promoted micro-kernel (widen to i32, full-K accumulation)
-   Load 16 i8, sign-extend to 16 i32 via _mm512_cvtepi8_epi32,
-   accumulate in i32, narrow back to i8 on store.
-   ===========================================================================
- */
+/* -- i8 12x16 kernel -----------------------------------------------------
+ *
+ * Sums are kept as 32-bit, 16 per register, over all of K. */
 
 constexpr int GEMM_AVX512_I8_MR = 12;
 constexpr int GEMM_AVX512_I8_NR = 16;
@@ -1344,11 +1312,7 @@ static inline void gemm_i8_avx512(const int8_t *a, const int8_t *b, int8_t *out,
   }
 }
 
-/* ===========================================================================
-   Uint8: 12×16 promoted micro-kernel (widen to u32, full-K accumulation)
-   Same as i8 but uses zero-extension and unsigned truncation.
-   ===========================================================================
- */
+/* -- u8 12x16 kernel --------------------------------------------------- */
 
 static inline void gemm_ukernel_u8_12x16(const uint8_t *a, const uint8_t *b,
                                          uint8_t *c, size_t k_dim, intptr_t rsa,

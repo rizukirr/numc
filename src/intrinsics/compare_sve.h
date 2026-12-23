@@ -1,16 +1,4 @@
-/**
- * @file compare_sve.h
- * @brief SVE binary comparison kernels — uint8 output (0/1).
- *
- * All comparison functions output uint8_t* (boolean as 0/1).
- * SVE predicated comparisons return svbool_t; convert to 0/1 via svsel_u8
- * with a byte-width output predicate for the store.
- *
- * For types wider than 8 bits, the input predicate (b16/b32/b64) covers
- * the correct input elements, but we produce one uint8 per element.
- * We use svuzp1_b8 to convert wider predicates to byte predicates
- * for the output store, or just use svwhilelt_b8 on the output range.
- */
+/* Comparisons of two arrays, SVE. Results are uint8, 0 or 1. */
 #ifndef NUMC_COMPARE_SVE_H
 #define NUMC_COMPARE_SVE_H
 
@@ -18,9 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * 8-bit integer comparisons (signed + unsigned): natural byte output
- * ================================================================ */
+/* -- 8-bit integer comparisons (signed + unsigned): natural byte output ---- */
 
 #define FAST_CMP_8_SVE(SFX, CT, SVT, LD, CMPEQ, CMPGT, CMPLT, CMPGE, CMPLE) \
   static inline void _fast_eq_##SFX##_sve(const void *restrict ap,          \
@@ -109,11 +95,7 @@ FAST_CMP_8_SVE(u8,  uint8_t, svuint8_t, svld1_u8,
 /* clang-format on */
 #undef FAST_CMP_8_SVE
 
-/* ====================================================================
- * Wider types (16/32/64): input predicate at native width,
- * byte output via scalar tail. Use CNT for input stride, write
- * one byte per element to output.
- * ================================================================ */
+/* Wider types. Results are written one byte at a time. */
 
 #define FAST_CMP_WIDE_SVE(SFX, CT, SVT, LD, WHILELT, CNT, CMPEQ, CMPGT, CMPLT, \
                           CMPGE, CMPLE)                                        \

@@ -1,18 +1,11 @@
-/**
- * @file math_sve.h
- * @brief Vectorized log/exp/sin/cos intrinsics for ARM SVE.
- *
- * Same fdlibm/Cephes algorithms as math_avx2.h, ported to SVE
- * scalable-width intrinsics. All operations are predicated.
+/* log, exp, tanh, sigmoid, sin and cos for SVE. Same algorithms as math_avx2.h.
  */
 #ifndef NUMC_MATH_SVE_H
 #define NUMC_MATH_SVE_H
 
 #include <arm_sve.h>
 
-/* ===================================================================
-   Vectorized log — float32 (VL-wide, fdlibm algorithm)
-   =================================================================== */
+/* -- Vectorized log, float32 (VL-wide, fdlibm algorithm) -------------- */
 
 static inline svfloat32_t _sve_log_f32(svfloat32_t x) {
   svbool_t ptrue = svptrue_b32();
@@ -77,9 +70,7 @@ static inline svfloat32_t _sve_log_f32(svfloat32_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float32 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized exp, float32 (VL-wide, Cephes algorithm) -------------- */
 
 static inline svfloat32_t _sve_exp_f32(svfloat32_t x) {
   svbool_t ptrue = svptrue_b32();
@@ -128,7 +119,7 @@ static inline svfloat32_t _sve_exp_f32(svfloat32_t x) {
 
   svfloat32_t result = svreinterpret_f32_s32(result_i);
 
-  /* Underflow: x < -103.972076 → 0, Overflow: x > 88.376 → +inf */
+  /* 0 below the log of the smallest normal float, inf above 88.376 */
   svbool_t underflow = svcmplt_f32(ptrue, x_orig, exp_lo);
   svbool_t overflow = svcmpgt_f32(ptrue, x_orig, exp_hi);
   result = svsel_f32(underflow, svdup_f32(0.0f), result);
@@ -137,9 +128,7 @@ static inline svfloat32_t _sve_exp_f32(svfloat32_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized log — float64 (VL-wide, fdlibm algorithm)
-   =================================================================== */
+/* -- Vectorized log, float64 (VL-wide, fdlibm algorithm) -------------- */
 
 static inline svfloat64_t _sve_log_f64(svfloat64_t x) {
   svbool_t ptrue = svptrue_b64();
@@ -208,9 +197,7 @@ static inline svfloat64_t _sve_log_f64(svfloat64_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float64 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized exp, float64 (VL-wide, Cephes algorithm) -------------- */
 
 static inline svfloat64_t _sve_exp_f64(svfloat64_t x) {
   svbool_t ptrue = svptrue_b64();
@@ -269,7 +256,7 @@ static inline svfloat64_t _sve_exp_f64(svfloat64_t x) {
 
   svfloat64_t result = svreinterpret_f64_s64(result_i);
 
-  /* Underflow: x < -745.13 → 0, Overflow: x > 709.78 → +inf */
+  /* 0 below the log of the smallest normal double, inf above 709.78 */
   svbool_t underflow = svcmplt_f64(ptrue, x_orig, exp_lo);
   svbool_t overflow = svcmpgt_f64(ptrue, x_orig, exp_hi);
   result = svsel_f64(underflow, svdup_f64(0.0), result);
@@ -278,9 +265,7 @@ static inline svfloat64_t _sve_exp_f64(svfloat64_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized sin — float32 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized sin, float32 (VL-wide, Cephes algorithm) -------------- */
 
 static inline svfloat32_t _sve_sin_f32(svfloat32_t x) {
   svbool_t ptrue = svptrue_b32();
@@ -347,9 +332,7 @@ static inline svfloat32_t _sve_sin_f32(svfloat32_t x) {
   return y;
 }
 
-/* ===================================================================
-   Vectorized cos — float32 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized cos, float32 (VL-wide, Cephes algorithm) -------------- */
 
 static inline svfloat32_t _sve_cos_f32(svfloat32_t x) {
   svbool_t ptrue = svptrue_b32();
@@ -412,9 +395,7 @@ static inline svfloat32_t _sve_cos_f32(svfloat32_t x) {
   return y;
 }
 
-/* ===================================================================
-   Combined sincos — float32 (VL-wide)
-   =================================================================== */
+/* -- Combined sincos, float32 (VL-wide) ------------------------------- */
 
 static inline void _sve_sincos_f32(svfloat32_t x, svfloat32_t *s,
                                    svfloat32_t *c) {
@@ -485,10 +466,10 @@ static inline void _sve_sincos_f32(svfloat32_t x, svfloat32_t *s,
       sign_cos));
 }
 
-/* ========================================================================
-   Vectorize tanh - float32/float64 (VLA)
-   Uses identify: tanh(x) = 2 / (1 + exp(-2x)) -1
-   ======================================================================*/
+/* -- Vectorize tanh - float32/float64 (VLA) ---------------------------
+ *
+ * Uses identity: tanh(x) = 2 / (1 + exp(-2x)) -1
+ */
 
 static inline svfloat32_t _sve_tanh_f32(svfloat32_t x) {
   const svbool_t pg = svptrue_b32();

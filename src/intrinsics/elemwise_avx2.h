@@ -1,13 +1,5 @@
-/**
- * @file elemwise_avx2.h
- * @brief AVX2 element-wise binary/unary kernels for all 10 types.
- *
- * Binary: sub, mul, maximum, minimum
- * Unary: neg, abs
- *
- * Special cases: i8/u8 mul (widening, no native 8-bit multiply),
- * i64/u64 max/min (emulated via cmpgt+blendv), i64 abs (conditional neg).
- */
+/* sub, mul, maximum, minimum, neg and abs for AVX2. 8-bit multiply is widened,
+ * and 64-bit max, min and abs are emulated, because AVX2 lacks them. */
 #ifndef NUMC_ELEMWISE_AVX2_H
 #define NUMC_ELEMWISE_AVX2_H
 
@@ -15,9 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Binary: generic integer macro (for ops with native AVX2 support)
- * ================================================================ */
+/* -- Binary: generic integer macro (for ops with native AVX2 support) ---- */
 
 #define FAST_BIN_INT_AVX2(OP, SFX, CT, VPV, VEC_OP, TAIL_EXPR)                \
   static inline void _fast_##OP##_##SFX##_avx2(const void *restrict ap,       \
@@ -302,9 +292,7 @@ FAST_BIN_F64_AVX2(mul, _mm256_mul_pd, a[i] * b[i])
 #undef FAST_BIN_F32_AVX2
 #undef FAST_BIN_F64_AVX2
 
-/* ====================================================================
- * Unary operations
- * ================================================================ */
+/* -- Unary operations ------------------------------------------------- */
 
 #define FAST_UN_INT_AVX2(OP, SFX, CT, VPV, VEC_OP, TAIL_EXPR)                 \
   static inline void _fast_##OP##_##SFX##_avx2(const void *restrict ap,       \

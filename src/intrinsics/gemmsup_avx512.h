@@ -8,21 +8,12 @@
 
 #define GEMMSUP512_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/* OMP gate for gemmsup: parallelize from ~128^3 and up. */
+/* Use threads above this many multiply-adds (M x K x N), about 100^3. */
 constexpr unsigned long long GEMMSUP_AVX512_OMP_THRESHOLD = 1ULL << 20;
 
-/* Threshold: M*K*N below which we use unpacked kernels.
- * Packing overhead dominates for matrices <= ~128x128.
- * AVX-512 packed GEMM has higher packing cost (larger MR/NR),
- * so the crossover may be slightly higher than AVX2. */
-constexpr unsigned long GEMMSUP_AVX512_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
-
-/* =================================================================
-   Float32 unpacked 12x32 micro-kernel (AVX-512)
-   Reads directly from strided A and B -- no packing needed.
-   24 ZMM accumulators (12 rows × 2 ZMM) + 2 B loads + 2 A bcast
-   = 28 of 32 ZMM registers.
-   ================================================================= */
+/* -- f32 12x32 kernel without packing -----------------------------
+ *
+ * 24 accumulators + 2 for B + 2 for A = 28 of 32 registers. */
 
 static inline void gemmsup_ukernel_f32_12x32(const float *a, const float *b,
                                              float *c, size_t kc, intptr_t rsa,
@@ -184,11 +175,7 @@ static inline void gemmsup_f32_avx512(const float *a, const float *b,
   }
 }
 
-/* =================================================================
-   Float64 unpacked 14x16 micro-kernel (AVX-512)
-   28 ZMM accumulators (14 rows × 2 ZMM) + 2 B loads + 2 A bcast
-   = 32 ZMM registers (all used).
-   ================================================================= */
+/* -- f64 14x16 kernel without packing -------------------------- */
 
 static inline void gemmsup_ukernel_f64_14x16(const double *a, const double *b,
                                              double *c, size_t kc, intptr_t rsa,

@@ -17,9 +17,7 @@ static const NumcClipKernel clip_table[] = {
     E(clip, NUMC_DTYPE_FLOAT32), E(clip, NUMC_DTYPE_FLOAT64),
 };
 
-/* =======================================================================
- * Public API — Clip ops
- * ======================================================================= */
+/* -- Public API, Clip ops --------------------------------------------- */
 
 int numc_clip(NumcArray *a, NumcArray *out, double min, double max) {
   int err = _check_unary(a, out);

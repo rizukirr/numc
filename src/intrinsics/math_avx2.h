@@ -1,11 +1,6 @@
-/**
- * @file math_avx2.h
- * @brief Vectorized log/exp intrinsics for AVX2+FMA.
- *
- * Implements the same fdlibm/Cephes algorithms as the scalar helpers
- * in helpers.h, using AVX2 SIMD intrinsics for 8-wide float32 and
- * 4-wide float64 processing.
- */
+/* log, exp, tanh, sigmoid, sin and cos for AVX2. Same algorithms and constants
+ * as math_helpers.h, except sin and cos, which count octants of pi/4 as Cephes
+ * does. */
 #ifndef NUMC_MATH_AVX2_H
 #define NUMC_MATH_AVX2_H
 
@@ -13,9 +8,7 @@
 #include <math.h>
 #include "math_helpers.h"
 
-/* ===================================================================
-   Vectorized log — float32 (fdlibm algorithm, same as _log_f32)
-   =================================================================== */
+/* -- Vectorized log, float32 (fdlibm algorithm, same as _log_f32) ----- */
 
 static inline __m256 _mm256_log_ps(__m256 x) {
   /* Constants (same as _log_f32 in helpers.h) */
@@ -82,9 +75,7 @@ static inline __m256 _mm256_log_ps(__m256 x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float32 (Cephes algorithm, same as _exp_f32)
-   =================================================================== */
+/* -- Vectorized exp, float32 (Cephes algorithm, same as _exp_f32) ----- */
 
 static inline __m256 _mm256_exp_ps(__m256 x) {
   /* Constants (same as _exp_f32 in helpers.h) */
@@ -133,7 +124,7 @@ static inline __m256 _mm256_exp_ps(__m256 x) {
 
   __m256 result = _mm256_castsi256_ps(result_i);
 
-  /* Underflow: x < -103.972076 → 0, Overflow: x > 88.376 → +inf */
+  /* 0 below the log of the smallest normal float, inf above 88.376 */
   __m256 underflow = _mm256_cmp_ps(x_orig, exp_lo, _CMP_LT_OS);
   __m256 overflow = _mm256_cmp_ps(x_orig, exp_hi, _CMP_GT_OS);
   result = _mm256_blendv_ps(result, _mm256_setzero_ps(), underflow);
@@ -142,9 +133,7 @@ static inline __m256 _mm256_exp_ps(__m256 x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized log — float64 (fdlibm algorithm, same as _log_f64)
-   =================================================================== */
+/* -- Vectorized log, float64 (fdlibm algorithm, same as _log_f64) ----- */
 
 static inline __m256d _mm256_log_pd(__m256d x) {
   const __m256d ln2 = _mm256_set1_pd(6.9314718055994530942e-01);
@@ -225,9 +214,7 @@ static inline __m256d _mm256_log_pd(__m256d x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float64 (Cephes algorithm, same as _exp_f64)
-   =================================================================== */
+/* -- Vectorized exp, float64 (Cephes algorithm, same as _exp_f64) ----- */
 
 static inline __m256d _mm256_exp_pd(__m256d x) {
   const __m256d log2e = _mm256_set1_pd(1.44269504088896338700e+00);
@@ -293,7 +280,7 @@ static inline __m256d _mm256_exp_pd(__m256d x) {
 
   __m256d result = _mm256_castsi256_pd(result_i);
 
-  /* Underflow: x < -745.13 → 0, Overflow: x > 709.78 → +inf */
+  /* 0 below the log of the smallest normal double, inf above 709.78 */
   __m256d underflow = _mm256_cmp_pd(x_orig, exp_lo, _CMP_LT_OS);
   __m256d overflow = _mm256_cmp_pd(x_orig, exp_hi, _CMP_GT_OS);
   result = _mm256_blendv_pd(result, _mm256_setzero_pd(), underflow);
@@ -302,10 +289,10 @@ static inline __m256d _mm256_exp_pd(__m256d x) {
   return result;
 }
 
-/* ===================================================================
-   Vertorized tanh - float32/float64
-   Uses identity: tanh(x) = 2 / (1 + exp(-2x)) -1
-   =================================================================== */
+/* -- Vectorized tanh - float32/float64 --------------------------------
+ *
+ * Uses identity: tanh(x) = 2 / (1 + exp(-2x)) -1
+ */
 
 static inline __m256 _mm256_tanh_ps(__m256 x) {
   const __m256 vtwo = _mm256_set1_ps(2.0f);
@@ -352,18 +339,14 @@ static inline void _fast_tanh_f64_avx2(const void *restrict ap,
     out[i] = tanh(a[i]);
 }
 
-/* ===================================================================
-   Vectorize sigmoid — float32
-   ===================================================================*/
+/* -- Vectorize sigmoid, float32 --------------------------------------- */
 
 static inline __m256 _mm256_sigmoid_ps(__m256 x) {
   const __m256 zero = _mm256_setzero_ps();
   const __m256 one = _mm256_set1_ps(1.0f);
 
   __m256 pos_mask = _mm256_cmp_ps(x, zero, _CMP_GE_OS);
-  // exp(0 + x)
   __m256 z_pos = _mm256_exp_ps(_mm256_sub_ps(zero, x));
-  // 1 / (1 + exp(0 + x))
   __m256 y_pos = _mm256_div_ps(one, _mm256_add_ps(one, z_pos));
 
   __m256 z_neg = _mm256_exp_ps(x);
@@ -427,12 +410,11 @@ static inline void _fast_sigmoid_f64_avx2(const void *restrict ap,
   }
 }
 
-/* ===================================================================
-   Vectorized sin/cos — float32 (Cephes algorithm)
-
-   Range reduction to [-π/4, π/4], then polynomial approximation.
-   Used by SIMD Box-Muller randn kernel.
-   =================================================================== */
+/* -- Vectorized sin/cos, float32 (Cephes algorithm) -------------------
+ *
+ * Range reduction to [-π/4, π/4], then polynomial approximation.
+ * Used by SIMD Box-Muller randn kernel.
+ */
 
 static inline __m256 _mm256_sin_ps(__m256 x) {
   /* Cephes constants */
@@ -531,8 +513,7 @@ static inline __m256 _mm256_cos_ps(__m256 x) {
                           _mm256_and_si256(j, _mm256_set1_epi32(4))),
       29);
 
-  /* But actually for cos: negate when (j+2)&4 == 0? Let me redo.
-   * For cos, the sign flip is: !(j&4) → negative, equivalently (j^4)&4 */
+  /* The sign flips when bit 2 of j is clear. */
   sign_bit = _mm256_slli_epi32(
       _mm256_and_si256(_mm256_xor_si256(j, _mm256_set1_epi32(4)),
                        _mm256_set1_epi32(4)),

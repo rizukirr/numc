@@ -108,9 +108,7 @@ static inline bool numc_dtype_is_float(NumcDType dt) {
   return dt == NUMC_DTYPE_FLOAT32 || dt == NUMC_DTYPE_FLOAT64;
 }
 
-/**
- * @brief Return the byte size of a NumcDType element.
- */
+/** Size of one element in bytes. */
 static inline size_t numc_dtype_size(NumcDType dt) {
   static const size_t table[] = {
       [NUMC_DTYPE_INT8] = sizeof(NUMC_INT8),

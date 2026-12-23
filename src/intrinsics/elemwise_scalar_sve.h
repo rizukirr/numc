@@ -1,12 +1,4 @@
-/**
- * @file elemwise_scalar_sve.h
- * @brief SVE scalar arithmetic kernels for all 10 types.
- *
- * Operations: add_scalar, sub_scalar, mul_scalar
- *
- * SVE uses predicated loops with svwhilelt for natural tail handling.
- * Scalar-immediate variants (_n_) avoid explicit broadcast.
- */
+/* add, sub and mul with a scalar for SVE. */
 #ifndef NUMC_ELEMWISE_SCALAR_SVE_H
 #define NUMC_ELEMWISE_SCALAR_SVE_H
 
@@ -14,9 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Signed integer macro
- * ================================================================ */
+/* -- Signed integer macro --------------------------------------------- */
 
 #define FAST_SCAL_SINT_SVE(OP, SFX, CT, W, CNT, VEC_OP)                    \
   static inline void _fast_##OP##_scalar_##SFX##_sve(                      \
@@ -33,9 +23,7 @@
     }                                                                      \
   }
 
-/* ====================================================================
- * Unsigned integer macro
- * ================================================================ */
+/* -- Unsigned integer macro ------------------------------------------- */
 
 #define FAST_SCAL_UINT_SVE(OP, SFX, CT, W, CNT, VEC_OP)                    \
   static inline void _fast_##OP##_scalar_##SFX##_sve(                      \
@@ -52,9 +40,7 @@
     }                                                                      \
   }
 
-/* ====================================================================
- * Float macro
- * ================================================================ */
+/* -- Float macro ------------------------------------------------------ */
 
 #define FAST_SCAL_F32_SVE(OP, VEC_OP)                                      \
   static inline void _fast_##OP##_scalar_f32_sve(                          \

@@ -10,16 +10,12 @@
 #define GEMMSUP_MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 
-constexpr unsigned long GEMMSUP_SVE_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
-
-/* OMP gate for gemmsup: parallelize from ~128^3 and up. */
+/* Use threads above this many multiply-adds (M x K x N), about 100^3. */
 constexpr unsigned long long GEMMSUP_SVE_OMP_THRESHOLD = 1ULL << 20;
 
-/* =================================================================
-   Float32 unpacked scalable micro-kernel (SVE)
-   MR=6, NR=2*svcntw() (2 SVE vectors wide), predicated tail on N.
-   8x K-loop unroll with 2 alternating A broadcast registers.
-   ================================================================= */
+/* -- f32 kernel without packing, 6 rows x 2 vectors ------------
+ *
+ * 12 accumulators + 2 for B + 2 for A = 16 of 32 registers. */
 
 static inline void gemmsup_ukernel_f32_6xVL2(const float *a, const float *b,
                                              float *c, size_t kc, size_t nr,
@@ -150,12 +146,7 @@ static inline void gemmsup_f32_sve(const float *a, const float *b, float *out,
   }
 }
 
-/* =================================================================
-   Float64 unpacked scalable micro-kernel (SVE)
-   MR=6 (bumped from 4), NR=2*svcntd()
-   6 rows x 2 vectors = 12 accumulators + 2 B + 2 A = 16 SVE regs
-   8x K-loop unroll with 2 alternating A broadcast registers.
-   ================================================================= */
+/* -- f64 kernel without packing, 6 rows x 2 vectors ------------ */
 
 static inline void gemmsup_ukernel_f64_6xVL2(const double *a, const double *b,
                                              double *c, size_t kc, size_t nr,

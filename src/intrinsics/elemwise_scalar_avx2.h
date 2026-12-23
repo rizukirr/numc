@@ -1,15 +1,5 @@
-/**
- * @file elemwise_scalar_avx2.h
- * @brief AVX2 scalar arithmetic kernels for all 10 types.
- *
- * Operations: add_scalar, sub_scalar, mul_scalar
- * Types: i8, i16, i32, i64, u8, u16, u32, u64, f32, f64
- *
- * Each function applies: out[i] = a[i] OP scalar
- *
- * Special cases: i8/u8 mul_scalar (widening, no native 8-bit multiply),
- * i64/u64 mul_scalar (scalar fallback, no efficient AVX2 64-bit multiply).
- */
+/* add, sub and mul with a scalar for AVX2. 8-bit multiply is widened, and
+ * 64-bit multiply is scalar, because AVX2 lacks both. */
 #ifndef NUMC_ELEMWISE_SCALAR_AVX2_H
 #define NUMC_ELEMWISE_SCALAR_AVX2_H
 
@@ -17,9 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Generic macros for scalar operations
- * ================================================================ */
+/* -- Generic macros for scalar operations ----------------------------- */
 
 #define FAST_SCAL_INT_AVX2(OP, SFX, CT, VPV, SET1, VEC_OP, TAIL_EXPR)      \
   static inline void _fast_##OP##_scalar_##SFX##_avx2(                     \

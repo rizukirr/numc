@@ -288,6 +288,7 @@ static const GemmSimdKernel gemm_simd_table[NUMC_DTYPE_COUNT] = {
 /* -- OMP-parallel SIMD dot (per-dtype, matches DEFINE_FLOAT_REDUCTION_KERNEL
  *    pattern: each thread calls SIMD kernel on its chunk, OMP reduces) -- */
 
+/* At most 4 threads: dot mostly waits on memory. The cap is not tuned. */
 #define DEFINE_DOT_SIMD_OMP(TE, CT)                                           \
   static inline void _dot_simd_omp_##TE(DotSimdKernel kern, const void *a,    \
                                         const void *b, size_t n, void *out) { \

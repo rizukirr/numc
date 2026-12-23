@@ -42,12 +42,9 @@
 #include "intrinsics/gemm_rvv.h"
 #endif
 
-/* libomp defaults to KMP_BLOCKTIME=0, immediately sleeping OpenMP
- * threads after each parallel region. Waking them from OS idle
- * states costs 40-70 ms — catastrophic for sub-ms sgemm calls.
- * Setting KMP_BLOCKTIME=200 (the MKL default) keeps threads spinning
- * for 200 ms between calls. Must run before the first OpenMP
- * parallel region; overwrite=0 respects user-set values. */
+/* Keep idle OpenMP threads spinning for 200 ms, the MKL default. If libomp puts
+ * them to sleep at once, waking them costs 40 to 70 ms, far more than a small
+ * matmul. Must run before the first parallel region. User settings win. */
 #ifdef HAVE_OMP
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
@@ -70,8 +67,7 @@ __declspec(allocate(".CRT$XCU")) static void (*_numc_omp_init_p)(void) =
 
 void _numc_runtime_init(void) {
 #ifdef HAVE_OMP
-/* Pre-warm OpenMP thread pool by running a dummy parallel loop.
- * This avoids the ~50ms 'cold start' penalty on the first math call. */
+/* An empty region starts the threads, which takes about 50 ms. */
 #pragma omp parallel
   { (void)0; }
 #endif
@@ -236,6 +232,10 @@ static const GemmSupKernel gemmsup_table[NUMC_DTYPE_COUNT] = {
 #endif
 };
 
+/* Up to this many multiply-adds (M x K x N), use the kernels that skip packing.
+ * Packing pays off once the matrices outgrow the cache, which wide elements do
+ * at smaller sizes. AVX-512 tiles cost more to pack, so its cutoff is higher.
+ * The side lengths are empirical. */
 static const uint64_t gemmsup_threshold_table[NUMC_DTYPE_COUNT] = {
     [NUMC_DTYPE_INT8] = 192ULL * 192 * 192,
     [NUMC_DTYPE_INT16] = 128ULL * 128 * 128,
@@ -266,7 +266,7 @@ static const GemmSimdKernel gemm_simd_table[NUMC_DTYPE_COUNT] = {
     [NUMC_DTYPE_FLOAT32] = _gemm_f32_avx2,
     [NUMC_DTYPE_FLOAT64] = _gemm_f64_avx2,
 #endif
-/* AVX-512 overrides all types when available (designated init allows it) */
+/* A later entry replaces an earlier one. */
 #if NUMC_HAVE_AVX512
     [NUMC_DTYPE_INT8] = _gemm_i8_avx512,
     [NUMC_DTYPE_INT16] = _gemm_i16_avx512,
@@ -347,7 +347,7 @@ int numc_matmul(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   if (err)
     return err;
 
-  /* Small-matrix path: unpacked SIMD GEMM (avoids packing overhead) */
+  /* Small matrices: no packing */
   {
     size_t m = a->shape[0], k = a->shape[1], n = b->shape[1];
     uint64_t flops = (uint64_t)m * k * n;
@@ -363,7 +363,7 @@ int numc_matmul(const NumcArray *a, const NumcArray *b, NumcArray *out) {
     }
   }
 
-  /* Primary path: packed SIMD GEMM (all types, all strides) */
+  /* Large matrices: packed */
   {
     GemmSimdKernel simd_kern = gemm_simd_table[a->dtype];
     if (simd_kern) {
@@ -378,7 +378,7 @@ int numc_matmul(const NumcArray *a, const NumcArray *b, NumcArray *out) {
     }
   }
 
-  /* Fallback to naive kernels (C23 + OpenMP) */
+  /* No SIMD kernel for this target */
   MatmulKernel kern = matmul_table[a->dtype];
   memset(out->data, 0, out->capacity);
   kern((const char *)a->data, (const char *)b->data, (char *)out->data,

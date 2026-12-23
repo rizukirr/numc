@@ -1,10 +1,4 @@
-/**
- * @file kernel.h
- * @brief Element-wise kernel typedefs and X-macro generators.
- *
- * Provides DEFINE_BINARY_KERNEL, DEFINE_UNARY_KERNEL, etc. that expand
- * via GENERATE_NUMC_TYPES to produce per-dtype kernel functions.
- */
+/* Kernel types, and the macros that generate one kernel per dtype. */
 #ifndef NUMC_MATH_KERNEL_H
 #define NUMC_MATH_KERNEL_H
 
@@ -39,6 +33,8 @@ typedef void (*NumcQuaternaryKernel)(const char *a, const char *b,
 
 /* -- Stride-aware binary kernel macro ------------------------------ */
 
+/* Strided data is copied into small buffers so the math loop can vectorize.
+ * 256 elements: four buffers of 8-byte values take 8 KB and stay in L1. */
 constexpr int NUMC_TILE_SIZE = 256;
 
 #define DEFINE_BINARY_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, EXPR)                \
@@ -402,11 +398,8 @@ static inline int _log2_u64(uint64_t n) {
     }                                                                         \
   }
 
-/* -- Ternary kernel with a uint8 condition mask --------------------- *
- * Variant of DEFINE_TERNARY_KERNEL where `cond` is a uint8 boolean mask
- * (0/1, the natural output of a comparison) while a/b/out keep the wider
- * value dtype. Reads cond at its own 1-byte stride (`sc == 1` on the fast
- * path) so a uint8 mask can drive a select over any dtype. */
+/* DEFINE_TERNARY_KERNEL with a uint8 cond, as comparisons produce. cond has its
+ * own 1-byte stride. */
 #define DEFINE_TERNARY_U8COND_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, EXPR)     \
   static void _kern_##OP_NAME##_u8c_##TYPE_ENUM(                           \
       const char *cond, const char *a, const char *b, char *out, size_t n, \

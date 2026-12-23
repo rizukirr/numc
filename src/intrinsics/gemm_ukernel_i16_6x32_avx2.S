@@ -1,35 +1,26 @@
 /*
- * numc — dedicated AVX2 i16 6x32 packed GEMM micro-kernel
+ * i16 6x32 kernel for packed matmul, AVX2.
  *
  * void numc_gemm_ukernel_i16_6x32_avx2(
- *     const int16_t *a,       // rdi — packed A micropanel (MR-column-panel)
- *     const int16_t *b,       // rsi — packed B micropanel (NR-row-panel)
- *     int16_t       *c,       // rdx — output tile (row 0)
- *     uint64_t       kc,      // rcx — K dimension of current block
- *     int64_t        rso,     // r8  — row stride of output C (in elements)
- *     int            first    // r9d — beta flag: 1 = zero accumulators, 0 = load C
+ *     const int16_t *a,  // rdi: packed A
+ *     const int16_t *b,  // rsi: packed B
+ *     int16_t *c,        // rdx: first row of the output tile
+ *     uint64_t kc,       // rcx: number of steps
+ *     int64_t rso,       // r8:  row stride of c, in elements
+ *     int first          // r9d: 1 starts from zero, 0 adds to c
  * );
  *
- * SysV x86-64 ABI.  Callee-saved: rbx, rbp, r12-r15.
- * All 16 YMM registers are clobbered (caller-saved on SysV).
+ *   ymm0-ymm11   accumulators, 2 per row
+ *   ymm12, ymm13 current B row
+ *   ymm14        broadcast A value
+ *   ymm15        product, since integers have no fused multiply-add
  *
- * Register map (YMM):
- *   ymm0-ymm11  : 12 accumulators (6 rows x 2 NR-halves)
- *   ymm12, ymm13: B pre-load vectors (cols 0-15, 16-31)
- *   ymm14       : A broadcast scratch
- *   ymm15       : multiply scratch (vpmullw result)
+ * The B pointer is moved forward by 128, so that offsets fit in one
+ * signed byte and the loop stays small. 4 steps share one pointer update.
  *
- * Key difference from i32: 16-bit elements → vpbroadcastw, vpmullw, vpaddw.
- * Each YMM holds 16 i16 elements, NR=32 = 2 YMM vectors per B-row.
- * A advance per K: MR * 2 = 12 bytes.  B advance per K: NR * 2 = 64 bytes.
- * C row stride scaled by 2 (sizeof(int16_t)).
- *
- * Techniques:
- *   - BLIS-style pointer bias (+128 on B) for disp8 encoding
- *   - 4x K-unroll, single pointer advance per group
- *   - B pre-load at end of each K-iter for latency hiding
- *   - Software prefetch: 2x A per 4-unroll, 1x B per 4-unroll
- *   - C prefetch before compute + refresh before store
+ * Prefetch distances, which are empirical:
+ *   A: 128 bytes ahead, about 10 steps of 12 bytes
+ *   B: 640 bytes ahead, 10 steps of 64 bytes
  */
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -49,14 +40,6 @@ numc_gemm_ukernel_i16_6x32_avx2:
     push    %r12
     push    %r13
 
-    /* --- map SysV arguments to working registers --- */
-    /* rdi = a (A pointer)                              */
-    /* rsi = b (B pointer)                              */
-    /* rdx = c (C base pointer, row 0)                  */
-    /* rcx = kc                                         */
-    /* r8  = rso (row stride of C, in elements)         */
-    /* r9d = first (beta flag)                          */
-
     mov     %rdx, %rbx          /* rbx = c (free up rdx for computation)     */
     lea     (%rbx, %r8, 2), %r10 /* r10 = c + 1*rso (in bytes, rso*2)       */
     lea     (%r10, %r8, 2), %r11 /* r11 = c + 2*rso                         */
@@ -64,7 +47,7 @@ numc_gemm_ukernel_i16_6x32_avx2:
     lea     (%r12, %r8, 2), %r13 /* r13 = c + 4*rso                         */
     lea     (%r13, %r8, 2), %rbp /* rbp = c + 5*rso                         */
 
-    /* --- Bias B pointer by +128 for compact disp8 encoding --- */
+    /* --- Bias B pointer by +128 --- */
     add     $128, %rsi
 
     /* --- C prefetch (bring output tile into L1 before compute) --- */
@@ -110,7 +93,7 @@ numc_gemm_ukernel_i16_6x32_avx2:
     vmovdqu 32(%rbp),    %ymm11     /* C[row5, 16:31] */
 
 .Li16_preload_b:
-    /* --- Pre-load first B vectors (BLIS-style, before loop entry) --- */
+    /* --- Pre-load first B vectors --- */
     vmovdqu -128(%rsi),  %ymm12     /* B[0:15]  */
     vmovdqu -96(%rsi),   %ymm13     /* B[16:31] */
 
@@ -122,8 +105,8 @@ numc_gemm_ukernel_i16_6x32_avx2:
     .p2align 5
 .Li16_k_loop:
 
-    /* ===== K-iteration 0 ===== */
-    prefetcht0 128(%rdi)             /* A prefetch ahead */
+    /* K-iteration 0 */
+    prefetcht0 128(%rdi)
 
     vpbroadcastw 0(%rdi),   %ymm14
     vpmullw     %ymm14, %ymm12, %ymm15
@@ -164,7 +147,7 @@ numc_gemm_ukernel_i16_6x32_avx2:
     vmovdqu     -64(%rsi), %ymm12  /* reload B for K-iter 1 */
     vmovdqu     -32(%rsi), %ymm13
 
-    /* ===== K-iteration 1 ===== */
+    /* K-iteration 1 */
     vpbroadcastw 12(%rdi),  %ymm14
     vpmullw     %ymm14, %ymm12, %ymm15
     vpaddw      %ymm15, %ymm0, %ymm0
@@ -204,8 +187,8 @@ numc_gemm_ukernel_i16_6x32_avx2:
     vmovdqu     0(%rsi),   %ymm12  /* reload B for K-iter 2 */
     vmovdqu     32(%rsi),  %ymm13
 
-    /* ===== K-iteration 2 ===== */
-    prefetcht0 152(%rdi)             /* A prefetch ahead (second) */
+    /* K-iteration 2 */
+    prefetcht0 152(%rdi)
 
     vpbroadcastw 24(%rdi),  %ymm14
     vpmullw     %ymm14, %ymm12, %ymm15
@@ -246,8 +229,8 @@ numc_gemm_ukernel_i16_6x32_avx2:
     vmovdqu     64(%rsi),  %ymm12  /* reload B for K-iter 3 */
     vmovdqu     96(%rsi),  %ymm13
 
-    /* ===== K-iteration 3 ===== */
-    prefetcht0 512(%rsi)             /* B prefetch ahead */
+    /* K-iteration 3 */
+    prefetcht0 512(%rsi)
 
     vpbroadcastw 36(%rdi),  %ymm14
     vpmullw     %ymm14, %ymm12, %ymm15

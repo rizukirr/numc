@@ -7,16 +7,8 @@
 
 // clang-format off
 
-/*
- * SVE2 dot products — leverages SVE2 widening multiply-accumulate instructions.
- *
- * Key SVE2 advantages over SVE:
- * - svmlalb/svmlalt: widening multiply-accumulate (bottom/top interleaved)
- * - Better 8-bit/16-bit pipelines
- *
- * For 32/64-bit and float types, SVE2 uses the same instructions as SVE,
- * so those are thin wrappers. The real wins are in 8-bit and 16-bit paths.
- */
+/* 8 and 16-bit types use the widening multiply-add of SVE2. The others are the
+ * same as SVE. */
 
 /* -- float dot products (same as SVE) ---------------------------------- */
 

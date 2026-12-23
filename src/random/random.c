@@ -18,15 +18,7 @@
 #include "intrinsics/math_rvv.h"
 #endif
 
-/* -- Stamp rand kernels for all 10 dtypes ---------------------------
- *
- * CONVERT_EXPR(raw) maps a raw uint64_t from the PRNG to C_TYPE.
- * It is called once per lane per loop iteration — a pure expression
- * on a local variable, enabling AVX2 vectorization.
- *
- * Float types:   uniform [0, 1) via IEEE 754 bit trick (_u64_to_f32/64).
- * Integer types: raw bits masked to type width.
- */
+/* -- rand kernels: floats in [0, 1), integers from the low bits ----- */
 
 #define CONV_INT8(raw)   ((NUMC_INT8)((raw) & 0xFFu))
 #define CONV_INT16(raw)  ((NUMC_INT16)((raw) & 0xFFFFu))
@@ -63,12 +55,7 @@ DEFINE_RAND_KERNEL(NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, CONV_F64)
 #undef CONV_F32
 #undef CONV_F64
 
-/* -- AVX2-optimized rand f64: batch uint64→f64 conversion ----------
- *
- * The generic macro uses scalar _u64_to_f64 per element.  With AVX2 we
- * convert 4 uint64 at a time: shift right 11, OR in the exponent bias
- * (0x3FF << 52), reinterpret as f64, subtract 1.0 → uniform [0, 1).
- */
+/* -- rand f64 with AVX2: _u64_to_f64 on four values at a time ------- */
 #if NUMC_HAVE_AVX2
 static inline void _rand_f64_convert4_avx2(const uint64_t *raw, double *dst) {
   __m256i r = _mm256_loadu_si256((const __m256i *)raw);
@@ -172,13 +159,7 @@ static void _kern_rand_f64_avx2(char *out, size_t n) {
 }
 #endif /* NUMC_HAVE_AVX2 */
 
-/* -- Stamp randn kernels for all 10 dtypes --------------------------
- *
- * Float types:    N(0,1) via Box-Muller transform (true normal samples).
- * Integer types:  N(0,1) double sample, truncated and cast.
- *                 Useful for near-zero initialisation of quantised
- *                 weights — most values land in [-3, 3] before cast.
- */
+/* -- randn kernels: integer types truncate the normal value --------- */
 
 DEFINE_RANDN_KERNEL(NUMC_DTYPE_INT8, NUMC_INT8, (NUMC_INT8)_prng_normal_f64())
 DEFINE_RANDN_KERNEL(NUMC_DTYPE_INT16, NUMC_INT16,
@@ -195,9 +176,7 @@ DEFINE_RANDN_KERNEL(NUMC_DTYPE_UINT32, NUMC_UINT32,
                     (NUMC_UINT32)_prng_normal_f64())
 DEFINE_RANDN_KERNEL(NUMC_DTYPE_UINT64, NUMC_UINT64,
                     (NUMC_UINT64)_prng_normal_f64())
-/* float32 randn: SIMD Box-Muller on AVX2, scalar fallback otherwise.
- * Generates 8 normals per iteration from 8 uniforms (4 Box-Muller pairs).
- * SIMD log + sqrt for magnitude, SIMD sincos for angle. */
+/* randn f32 with AVX2: 8 uniform values give 8 normal ones per step. */
 #if NUMC_HAVE_AVX2
 static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
   _prng_ensure_seeded();

@@ -1,13 +1,4 @@
-/**
- * @file elemwise_rvv.h
- * @brief RVV element-wise binary/unary kernels for all 10 types.
- *
- * Binary: sub, mul, maximum, minimum
- * Unary: neg, abs
- *
- * Uses LMUL=m4 for throughput. RVV vsetvl handles tails naturally,
- * so no scalar cleanup loop is needed.
- */
+/* sub, mul, maximum, minimum, neg and abs for RVV, in groups of 4 registers. */
 #ifndef NUMC_ELEMWISE_RVV_H
 #define NUMC_ELEMWISE_RVV_H
 
@@ -15,9 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Binary: signed integer macro
- * ==================================================================== */
+/* -- Binary: signed integer macro ------------------------------------- */
 
 #define FAST_BIN_SINT_RVV(OP, SFX, CT, SEW, VEC_OP)                          \
   static inline void _fast_##OP##_##SFX##_rvv(const void *restrict ap,       \
@@ -165,9 +154,7 @@ FAST_BIN_F64_RVV(minimum, __riscv_vfmin_vv_f64m4)
 #undef FAST_BIN_F32_RVV
 #undef FAST_BIN_F64_RVV
 
-/* ====================================================================
- * Unary operations
- * ==================================================================== */
+/* -- Unary operations ------------------------------------------------- */
 
 /* -- Neg (signed integer) ------------------------------------------- */
 

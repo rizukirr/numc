@@ -1,13 +1,4 @@
-/**
- * @file elemwise_sve.h
- * @brief SVE element-wise binary/unary kernels for all 10 types.
- *
- * Binary: sub, mul, maximum, minimum
- * Unary: neg, abs
- *
- * SVE has native support for all widths (8/16/32/64-bit) for all ops
- * including mul, max, min, abs. Predication handles tails automatically.
- */
+/* sub, mul, maximum, minimum, neg and abs for SVE. */
 #ifndef NUMC_ELEMWISE_SVE_H
 #define NUMC_ELEMWISE_SVE_H
 
@@ -15,9 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Binary: signed integer macro
- * ================================================================ */
+/* -- Binary: signed integer macro ------------------------------------- */
 
 #define FAST_BIN_SINT_SVE(OP, SFX, CT, W, CNT, VEC_OP)                       \
   static inline void _fast_##OP##_##SFX##_sve(const void *restrict ap,       \
@@ -157,9 +146,7 @@ FAST_BIN_F64_SVE(minimum, svmin_f64_x)
 #undef FAST_BIN_F32_SVE
 #undef FAST_BIN_F64_SVE
 
-/* ====================================================================
- * Unary operations
- * ================================================================ */
+/* -- Unary operations ------------------------------------------------- */
 
 /* -- Neg (signed integers) ----------------------------------------- */
 

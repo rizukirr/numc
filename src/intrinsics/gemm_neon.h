@@ -7,28 +7,24 @@
 
 #define GEMM_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/*
- * Cache-blocking parameters for NEON packed GEMM (BLIS Cortex-A57 derived).
- * AArch64 has 32 x 128-bit NEON registers (v0-v31).
- *
- * f32 8x12: 24 acc + 3 B + 2 A = 29/32 registers.
- *   KC x NR sliver in L1: 256 x 12 x 4 = 12KB < 32KB
- *   MC x KC panel  in L2: 128 x 256 x 4 = 128KB < 256KB
- *
- * f64 6x8: 24 acc + 4 B + 3 A = 31/32 registers.
- *   KC x NR sliver in L1: 256 x 8 x 8 = 16KB < 32KB
- *   MC x KC panel  in L2: 96 x 256 x 8 = 196KB < 256KB
- */
+/* Block sizes for packed matmul, from BLIS for Cortex-A57, assuming 32 KB L1
+ * and 256 KB L2. The names are explained in gemm_avx2.h. */
+/* 24 accumulators + 3 for B + 2 for A = 29 of 32 registers */
 constexpr int GEMM_NEON_F32_MR = 8;
-constexpr int GEMM_NEON_F32_NR = 12;
-constexpr int GEMM_NEON_F32_MC = 128;
-constexpr int GEMM_NEON_F32_KC = 256;
+constexpr int GEMM_NEON_F32_NR = 12;   /* 3 x 4 floats */
+constexpr int GEMM_NEON_F32_MC = 128;  /* 128 x 256 x 4 B = 128 KB */
+constexpr int GEMM_NEON_F32_KC = 256;  /* 256 x 12 x 4 B = 12 KB */
+constexpr int GEMM_NEON_F32_NC = 4080; /* 256 x 4080 x 4 B = 4 MB */
 
+/* 24 accumulators + 4 for B + 3 for A = 31 of 32 registers */
 constexpr int GEMM_NEON_F64_MR = 6;
-constexpr int GEMM_NEON_F64_NR = 8;
-constexpr int GEMM_NEON_F64_MC = 96;
-constexpr int GEMM_NEON_F64_KC = 256;
+constexpr int GEMM_NEON_F64_NR = 8;    /* 4 x 2 doubles */
+constexpr int GEMM_NEON_F64_MC = 96;   /* 96 x 256 x 8 B = 192 KB */
+constexpr int GEMM_NEON_F64_KC = 256;  /* 256 x 8 x 8 B = 16 KB */
+constexpr int GEMM_NEON_F64_NC = 2048; /* 256 x 2048 x 8 B = 4 MB */
 
+/* Integer kernels do not pack. NR is two registers, and the block sizes are not
+ * tuned. int8 sums are kept as 32-bit over all of K, so it has no KC. */
 constexpr int GEMM_NEON_I32_MR = 6;
 constexpr int GEMM_NEON_I32_NR = 8;
 constexpr int GEMM_NEON_I32_MC = 72;
@@ -48,10 +44,9 @@ constexpr int GEMM_NEON_I8_MR = 6;
 constexpr int GEMM_NEON_I8_NR = 8;
 constexpr int GEMM_NEON_I8_MC = 72;
 
+/* Use threads above this many multiply-adds (M x K x N), about 203^3. Not
+ * tuned: AVX2 and SVE start at 1 << 20. */
 constexpr int GEMM_NEON_OMP_THRESHOLD = 1 << 23;
-
-constexpr int GEMM_NEON_F32_NC = 4080;
-constexpr int GEMM_NEON_F64_NC = 2048;
 
 /* -- Float32 packing routines -------------------------------------------- */
 
@@ -135,9 +130,7 @@ static inline void gemm_pack_a_f32(const float *a, float *packed, size_t mc,
           __builtin_prefetch(a + (ir + GEMM_NEON_F32_MR + i) * rsa, 0, 3);
       }
       size_t p = 0;
-      /* Process 4 K-columns at a time via 4x4 NEON transpose:
-       * vzip1q_f32(a,b) = [a0,b0,a1,b1], vzip2q_f32(a,b) = [a2,b2,a3,b3]
-       * Then vcombine low/high halves to get correct column layout. */
+      /* Transpose 4 columns at a time. */
       for (; p + 4 <= kc; p += 4) {
         /* Load 4 consecutive floats from each of 8 rows */
         float32x4_t row0 = vld1q_f32(r0 + p);
@@ -391,15 +384,10 @@ static inline void gemm_pack_a_f64(const double *a, double *packed, size_t mc,
   }
 }
 
-/* ===========================================================================
-   Float32: 8x12 micro-kernel (24 acc + 3 B + 2 A = 29/32 NEON regs)
-   Uses vfmaq_laneq_f32 for fused broadcast+FMA — avoids explicit broadcast.
-   ===========================================================================
- */
+/* -- f32 8x12 kernel ----------------------------------------------------- */
 
-/* One K-iteration: uses pre-loaded b0/b1/b2 from outer scope, loads A,
- * does 24 FMA, then loads NEXT B into b0/b1/b2 (BLIS-style pipelining).
- * bp must point to CURRENT iter; next B is loaded from bp+rsb. */
+/* One step. b0 to b2 hold the current B row at bp, and the next one, at
+ * bp + rsb, is loaded at the end. */
 #define GEMM_F32_K_ITER(ap, bp)            \
   do {                                     \
     float32x4_t a0 = vld1q_f32(ap);        \
@@ -738,10 +726,7 @@ static inline void gemm_f32_neon(const float *a, const float *b, float *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Float64: 6x8 micro-kernel (24 acc + 4 B + 3 A = 31/32 NEON regs)
-   ===========================================================================
- */
+/* -- f64 6x8 kernel ------------------------------------------------------ */
 
 /* Uses pre-loaded b0/b1/b2/b3 from outer scope, loads A,
  * does 24 FMA, then loads NEXT B (BLIS-style pipelining). */
@@ -1081,10 +1066,7 @@ static inline void gemm_f64_neon(const double *a, const double *b, double *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Int32/Uint32: 6x8 unpacked micro-kernel (vmlaq_s32)
-   ===========================================================================
- */
+/* -- Int32/Uint32: 6x8 unpacked micro-kernel (vmlaq_s32) -------------- */
 
 static inline void gemm_ukernel_i32_6x8(const int32_t *a, const int32_t *b,
                                         int32_t *c, size_t kc, intptr_t rsa,
@@ -1200,10 +1182,7 @@ static inline void gemm_u32_neon(const uint32_t *a, const uint32_t *b,
                 k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int16/Uint16: 6x16 unpacked micro-kernel (vmlaq_s16)
-   ===========================================================================
- */
+/* -- Int16/Uint16: 6x16 unpacked micro-kernel (vmlaq_s16) ------------- */
 
 static inline void gemm_ukernel_i16_6x16(const int16_t *a, const int16_t *b,
                                          int16_t *c, size_t kc, intptr_t rsa,
@@ -1319,10 +1298,8 @@ static inline void gemm_u16_neon(const uint16_t *a, const uint16_t *b,
                 k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int64/Uint64: 6x4 unpacked (no native 64-bit multiply, scalar emulation)
-   ===========================================================================
- */
+/* -- Int64/Uint64: 6x4 unpacked (no native 64-bit multiply, scalar emulation)
+ * ---- */
 
 static inline void gemm_ukernel_i64_6x4(const int64_t *a, const int64_t *b,
                                         int64_t *c, size_t kc, intptr_t rsa,
@@ -1434,10 +1411,8 @@ static inline void gemm_u64_neon(const uint64_t *a, const uint64_t *b,
                 k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int8/Uint8: 6x8 promoted micro-kernel (widen to i32, full-K accumulation)
-   ===========================================================================
- */
+/* -- Int8/Uint8: 6x8 promoted micro-kernel (widen to i32, full-K accumulation)
+ * ---- */
 
 static inline void gemm_ukernel_i8_6x8(const int8_t *a, const int8_t *b,
                                        int8_t *c, size_t k_dim, intptr_t rsa,

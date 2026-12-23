@@ -1,13 +1,4 @@
-/**
- * @file elemwise_scalar_rvv.h
- * @brief RVV scalar arithmetic kernels for all 10 types.
- *
- * Operations: add_scalar, sub_scalar, mul_scalar
- *
- * Uses LMUL=m4 for throughput. RVV vsetvl handles tails naturally,
- * so no scalar cleanup loop is needed. Uses vector-scalar intrinsics
- * (_vx for integer, _vf for float) to avoid explicit broadcast.
- */
+/* add, sub and mul with a scalar for RVV, in groups of 4 registers. */
 #ifndef NUMC_ELEMWISE_SCALAR_RVV_H
 #define NUMC_ELEMWISE_SCALAR_RVV_H
 
@@ -15,9 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Scalar binary: signed integer macro
- * ==================================================================== */
+/* -- Scalar binary: signed integer macro ------------------------------ */
 
 #define FAST_SCAL_SINT_RVV(OP, SFX, CT, SEW, VEC_OP)                       \
   static inline void _fast_##OP##_scalar_##SFX##_rvv(                      \
@@ -34,9 +23,7 @@
     }                                                                      \
   }
 
-/* ====================================================================
- * Scalar binary: unsigned integer macro
- * ==================================================================== */
+/* -- Scalar binary: unsigned integer macro ---------------------------- */
 
 #define FAST_SCAL_UINT_RVV(OP, SFX, CT, SEW, VEC_OP)                       \
   static inline void _fast_##OP##_scalar_##SFX##_rvv(                      \
@@ -53,9 +40,7 @@
     }                                                                      \
   }
 
-/* ====================================================================
- * Scalar binary: float macros
- * ==================================================================== */
+/* -- Scalar binary: float macros -------------------------------------- */
 
 #define FAST_SCAL_F32_RVV(OP, VEC_OP)                                      \
   static inline void _fast_##OP##_scalar_f32_rvv(                          \

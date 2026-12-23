@@ -19,11 +19,7 @@ DEFINE_FLOAT_REDUCTION_KERNEL(sum, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32, 0,
 DEFINE_FLOAT_REDUCTION_KERNEL(sum, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, 0,
                               _pairwise_sum_f64, +, global += local, acc + val)
 
-/* -- Mean reduction kernels ------------------------------------------
- *
- * mean = sum / count. Reuse existing sum kernels (including pairwise
- * summation for floats), then divide by n. Integer types get truncating
- * division — same overflow semantics as sum. */
+/* -- Mean: sum, then divide by n. Integers truncate --------------- */
 
 /* int8/int16: promote through float for division */
 #define STAMP_MEAN_SMALL(TE, CT)                                  \
@@ -75,10 +71,7 @@ static const NumcReductionKernel mean_table[] = {
 
 #undef R
 
-/* -- Divide-by-count kernels for axis mean fast path -------------
- *
- * d[i] /= count — element-wise divide of output buffer.
- * Each d[i] is independent, so this auto-vectorizes. */
+/* -- Divide a row of sums by the count ----------------------------- */
 
 /* int8/int16: promote through float (vdivps — 8 lanes) */
 #define STAMP_DIV_COUNT_SMALL(TE, CT)                               \

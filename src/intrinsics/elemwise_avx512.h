@@ -1,13 +1,5 @@
-/**
- * @file elemwise_avx512.h
- * @brief AVX-512 element-wise binary/unary kernels for all 10 types.
- *
- * Binary: sub, mul, maximum, minimum
- * Unary: neg, abs
- *
- * Special cases: i8/u8 mul (widening, no native 8-bit multiply),
- * i64/u64 mul (scalar fallback — _mm512_mullo_epi64 requires AVX512DQ).
- */
+/* sub, mul, maximum, minimum, neg and abs for AVX-512. 8-bit multiply is
+ * widened, and 64-bit multiply is scalar, because it would need AVX-512DQ. */
 #ifndef NUMC_ELEMWISE_AVX512_H
 #define NUMC_ELEMWISE_AVX512_H
 
@@ -15,9 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Binary: generic integer macro (for ops with native AVX-512 support)
- * ================================================================ */
+/* -- Binary: generic integer macro (for ops with native AVX-512 support) ----
+ */
 
 #define FAST_BIN_INT_AVX512(OP, SFX, CT, VPV, VEC_OP, TAIL_EXPR)           \
   static inline void _fast_##OP##_##SFX##_avx512(                          \
@@ -238,9 +229,7 @@ FAST_BIN_F64_AVX512(mul, _mm512_mul_pd, a[i] * b[i])
 #undef FAST_BIN_F32_AVX512
 #undef FAST_BIN_F64_AVX512
 
-/* ====================================================================
- * Unary operations
- * ================================================================ */
+/* -- Unary operations ------------------------------------------------- */
 
 #define FAST_UN_INT_AVX512(OP, SFX, CT, VPV, VEC_OP, TAIL_EXPR)  \
   static inline void _fast_##OP##_##SFX##_avx512(                \

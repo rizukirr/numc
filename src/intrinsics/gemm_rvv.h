@@ -9,35 +9,24 @@
 
 #define GEMM_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/*
- * Cache-blocking parameters for RVV packed GEMM.
- * RISC-V Vector has scalable VLEN; NR is determined at runtime via vsetvl.
- * With LMUL=2 (m2), one vector register group holds VLEN*2/elem_bits elements.
- *   VLEN=128: f32 NR=8,  f64 NR=4
- *   VLEN=256: f32 NR=16, f64 NR=8
- *   VLEN=512: f32 NR=32, f64 NR=16
- *
- * f32 8xVL: 8 acc + 1 B = 9 m2 groups out of 16 available.
- *   KC x NR sliver in L1: 256 x 16 x 4 = 16KB < 32KB (VLEN=256)
- *   MC x KC panel  in L2: 128 x 256 x 4 = 128KB < 256KB
- *
- * f64 6xVL: 6 acc + 1 B = 7 m2 groups out of 16 available.
- *   KC x NR sliver in L1: 256 x 8 x 8 = 16KB < 32KB (VLEN=256)
- *   MC x KC panel  in L2: 96 x 256 x 8 = 196KB < 256KB
- *
- * Max NR for stack buffers: VLEN=1024 with m2 gives 64 f32 or 32 f64 elements.
- * We use 64 as the upper bound for tmp buffer sizing.
- */
+/* Block sizes for packed matmul, the same as NEON. The names are explained in
+ * gemm_avx2.h. The vector length is only known at run time, so NR is one group
+ * of 2 registers: 8, 16 or 32 floats for 128, 256 or 512 bits, and half as many
+ * doubles. */
+/* 8 accumulators + 1 for B = 9 of 16 register groups */
 constexpr int GEMM_RVV_F32_MR = 8;
-constexpr int GEMM_RVV_F32_MC = 128;
-constexpr int GEMM_RVV_F32_KC = 256;
-constexpr int GEMM_RVV_F32_NC = 4080;
+constexpr int GEMM_RVV_F32_MC = 128; /* 128 x 256 x 4 B = 128 KB */
+constexpr int GEMM_RVV_F32_KC = 256; /* 256 x 16 x 4 B = 16 KB at 256 bits */
+constexpr int GEMM_RVV_F32_NC = 4080; /* 256 x 4080 x 4 B = 4 MB */
 
+/* 6 accumulators + 1 for B = 7 of 16 register groups */
 constexpr int GEMM_RVV_F64_MR = 6;
-constexpr int GEMM_RVV_F64_MC = 96;
-constexpr int GEMM_RVV_F64_KC = 256;
-constexpr int GEMM_RVV_F64_NC = 2048;
+constexpr int GEMM_RVV_F64_MC = 96; /* 96 x 256 x 8 B = 192 KB */
+constexpr int GEMM_RVV_F64_KC = 256; /* 256 x 8 x 8 B = 16 KB at 256 bits */
+constexpr int GEMM_RVV_F64_NC = 2048; /* 256 x 2048 x 8 B = 4 MB */
 
+/* Integer kernels do not pack, and the block sizes are not tuned. int8 sums are
+ * kept as 32-bit over all of K, so it has no KC. */
 constexpr int GEMM_RVV_I32_MR = 6;
 constexpr int GEMM_RVV_I32_MC = 72;
 constexpr int GEMM_RVV_I32_KC = 256;
@@ -53,15 +42,14 @@ constexpr int GEMM_RVV_I64_KC = 64;
 constexpr int GEMM_RVV_I8_MR = 6;
 constexpr int GEMM_RVV_I8_MC = 72;
 
+/* Use threads above this many multiply-adds (M x K x N), about 203^3. Not
+ * tuned: AVX2 and SVE start at 1 << 20. */
 constexpr int GEMM_RVV_OMP_THRESHOLD = 1 << 23;
 
-/* Maximum NR for tmp buffer sizing (VLEN=1024, LMUL=2) */
+/* Largest NR, for buffers on the stack: 2 registers of 1024 bits. Longer vectors
+ * would overflow them. */
 constexpr int GEMM_RVV_MAX_VL_F32 = 64;
 constexpr int GEMM_RVV_MAX_VL_F64 = 32;
-constexpr int GEMM_RVV_MAX_VL_I32 = 64;
-constexpr int GEMM_RVV_MAX_VL_I16 = 128;
-constexpr int GEMM_RVV_MAX_VL_I64 = 32;
-constexpr int GEMM_RVV_MAX_VL_I8 = 64;
 
 /* -- Runtime NR query helpers -------------------------------------------- */
 
@@ -328,10 +316,9 @@ static inline void gemm_pack_a_f64_rvv(const double *a, double *packed,
   }
 }
 
-/* ===========================================================================
-   Float32: 8xVL micro-kernel (vfmacc_vf — scalar-vector FMA, no broadcast)
-   8 acc m2 groups + 1 B m2 group = 9 m2 groups out of 16 available.
-   ===========================================================================
+/* -- Float32: 8xVL micro-kernel (vfmacc_vf, scalar-vector FMA, no broadcast) ----
+ *
+ * 8 acc m2 groups + 1 B m2 group = 9 m2 groups out of 16 available.
  */
 
 /* One K-iteration: uses pre-loaded b0 from outer scope; does FMA into 8 rows;
@@ -589,10 +576,9 @@ static inline void gemm_f32_rvv(const float *a, const float *b, float *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Float64: 6xVL micro-kernel (vfmacc_vf — scalar-vector FMA)
-   6 acc m2 groups + 1 B m2 group = 7 m2 groups out of 16 available.
-   ===========================================================================
+/* -- Float64: 6xVL micro-kernel (vfmacc_vf, scalar-vector FMA) --------
+ *
+ * 6 acc m2 groups + 1 B m2 group = 7 m2 groups out of 16 available.
  */
 
 /* Uses pre-loaded b0 from outer scope; does FMA into 6 rows;
@@ -838,10 +824,9 @@ static inline void gemm_f64_rvv(const double *a, const double *b, double *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Int32/Uint32: 6xVL unpacked micro-kernel (vmacc_vx_i32m2)
-   vmacc_vx: acc += scalar * b_vec — identical low bits for signed/unsigned.
-   ===========================================================================
+/* -- Int32/Uint32: 6xVL unpacked micro-kernel (vmacc_vx_i32m2) --------
+ *
+ * vmacc_vx: acc += scalar * b_vec, identical low bits for signed/unsigned.
  */
 
 static inline void gemm_ukernel_i32_6xVL(const int32_t *a, const int32_t *b,
@@ -947,10 +932,9 @@ static inline void gemm_u32_rvv(const uint32_t *a, const uint32_t *b,
                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int16/Uint16: 6xVL unpacked micro-kernel (vmacc_vx_i16m2)
-   Same-width accumulation — matches the i32 overflow trade-off.
-   ===========================================================================
+/* -- Int16/Uint16: 6xVL unpacked micro-kernel (vmacc_vx_i16m2) --------
+ *
+ * Same-width accumulation, matches the i32 overflow trade-off.
  */
 
 static inline void gemm_ukernel_i16_6xVL(const int16_t *a, const int16_t *b,
@@ -1056,10 +1040,9 @@ static inline void gemm_u16_rvv(const uint16_t *a, const uint16_t *b,
                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int64/Uint64: 6xVL unpacked micro-kernel (vmacc_vx_i64m2)
-   RVV has native 64-bit integer multiply — unlike NEON and AVX2!
-   ===========================================================================
+/* -- Int64/Uint64: 6xVL unpacked micro-kernel (vmacc_vx_i64m2) --------
+ *
+ * RVV has native 64-bit integer multiply, unlike NEON and AVX2!
  */
 
 static inline void gemm_ukernel_i64_6xVL(const int64_t *a, const int64_t *b,
@@ -1153,11 +1136,10 @@ static inline void gemm_u64_rvv(const uint64_t *a, const uint64_t *b,
                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int8: 6xVL promoted micro-kernel (widen to i32, full-K accumulation)
-   NR matches i32 VL (e32m2). Each B element is widened i8->i16->i32.
-   Uses vwadd for widening, then vmacc_vx_i32m2 for accumulation.
-   ===========================================================================
+/* -- Int8: 6xVL promoted micro-kernel (widen to i32, full-K accumulation) ----
+ *
+ * NR matches i32 VL (e32m2). Each B element is widened i8->i16->i32.
+ * Uses vwadd for widening, then vmacc_vx_i32m2 for accumulation.
  */
 
 static inline void gemm_ukernel_i8_6xVL(const int8_t *a, const int8_t *b,
@@ -1251,10 +1233,7 @@ static inline void gemm_i8_rvv(const int8_t *a, const int8_t *b, int8_t *out,
   }
 }
 
-/* ===========================================================================
-   Uint8: 6xVL promoted micro-kernel (widen to u32, full-K accumulation)
-   ===========================================================================
- */
+/* -- Uint8: 6xVL promoted micro-kernel (widen to u32, full-K accumulation) ---- */
 
 static inline void gemm_ukernel_u8_6xVL(const uint8_t *a, const uint8_t *b,
                                           uint8_t *c, size_t k_dim,

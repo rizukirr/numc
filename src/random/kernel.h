@@ -1,10 +1,4 @@
-/**
- * @file kernel.h
- * @brief xoshiro256** PRNG with 4-stream SoA layout.
- *
- * Implements a vectorization-friendly PRNG using four interleaved
- * xoshiro256** generators for uniform and normal distribution sampling.
- */
+/* Random numbers: xoshiro256** with four streams side by side. */
 #ifndef NUMC_RANDOM_KERNEL_H
 #define NUMC_RANDOM_KERNEL_H
 
@@ -14,26 +8,10 @@
 #include <stdint.h>
 #include <string.h>
 
-/* -- xoshiro256** PRNG — 4-stream parallel state --------------------
+/* -- xoshiro256** state ------------------------------------------------
  *
- * To enable auto-vectorization the state is stored in Structure-of-Arrays
- * (SoA) layout: four independent xoshiro256** streams run in lockstep.
- * Each stream is seeded 2^128 steps apart via the xoshiro jump polynomial,
- * guaranteeing non-overlapping sequences.
- *
- * SoA layout (prng_s[word][lane]):
- *   prng_s[0][0..3]  = s0 for streams 0-3
- *   prng_s[1][0..3]  = s1 for streams 0-3
- *   prng_s[2][0..3]  = s2 for streams 0-3
- *   prng_s[3][0..3]  = s3 for streams 0-3
- *
- * The fill loop advances all 4 streams each iteration and writes 4
- * elements at once. Because all operations are pure arithmetic on local
- * arrays, the compiler can fully vectorize to AVX2 (4x uint64_t in YMM).
- *
- * Period per stream:  2^256 - 1
- * Gap between streams: 2^128 steps  (~3.4 * 10^38)
- */
+ * prng_s[word][lane]: four streams, 2^128 steps apart. 4 lanes because four
+ * uint64 values fill one AVX2 register. */
 
 constexpr int NUMC_PRNG_LANES = 4;
 
@@ -42,6 +20,7 @@ static thread_local bool prng_seeded = false;
 
 /* -- splitmix64: seed expansion -------------------------------------*/
 
+/* Constants from the reference implementation. */
 static inline uint64_t _splitmix64(uint64_t *x) {
   uint64_t z = (*x += UINT64_C(0x9e3779b97f4a7c15));
   z = (z ^ (z >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
@@ -53,11 +32,10 @@ static inline uint64_t numc_rotl64(const uint64_t x, int k) {
   return (x << k) | (x >> (64 - k));
 }
 
-/* -- xoshiro256** jump — advance one stream by 2^128 steps ----------
+/* -- Advance one stream by 2^128 steps ---------------------------------
  *
- * Jump polynomial from the official xoshiro reference implementation.
- * Applying this to stream k's state gives stream k+1's starting point.
- */
+ * The jump constants, and the 5, 7, 9, 17 and 45 in every step, come from the
+ * xoshiro256** reference implementation. */
 static inline void _xoshiro_jump(uint64_t s[4]) {
   static const uint64_t jump[4] = {
       UINT64_C(0x180ec6d33cfd0aba),
@@ -117,18 +95,12 @@ static inline void prng_seed(uint64_t seed) {
 
 static inline void _prng_ensure_seeded(void) {
   if (!prng_seeded)
-    prng_seed(UINT64_C(0xdeadbeefcafe1234));
+    prng_seed(UINT64_C(0xdeadbeefcafe1234)); /* arbitrary, only fixed */
 }
 
-/* -- Vectorizable 4-wide xoshiro256** step ---------------------------
+/* -- One step of all four streams --------------------------------------
  *
- * Operates on local uint64_t[4] arrays — no global reads/writes inside
- * the loop body. The compiler sees a pure arithmetic recurrence on
- * local variables and emits AVX2 VPMULUDQ / VPXOR / VPSLLQ / VPSRLQ.
- *
- * Caller loads state from prng_s into locals before the loop and
- * stores back after, keeping the hot state entirely in YMM registers.
- */
+ * Works on local arrays so that the compiler keeps the state in registers. */
 
 #define XOSHIRO_STEP_4(s0, s1, s2, s3, out)       \
   do {                                            \
@@ -170,11 +142,7 @@ static inline void _prng_ensure_seeded(void) {
     (out)[3] = _r3;                               \
   } while (0)
 
-/* -- Scalar fallback: single-stream step ----------------------------
- *
- * Used for the tail (n % 4 != 0) and for randn (Box-Muller pairs
- * don't benefit from SIMD due to the transcendental functions).
- */
+/* -- One step of lane 0, for leftovers and randn --------------------- */
 
 static inline uint64_t _prng_next_scalar(void) {
   _prng_ensure_seeded();
@@ -190,12 +158,11 @@ static inline uint64_t _prng_next_scalar(void) {
   return result;
 }
 
-/* -- Uniform [0, 1) helpers — operate on raw uint64_t ---------------
+/* -- Random bits to [0, 1) ----------------------------------------------
  *
- * IEEE 754 bit trick: OR in the exponent for [1.0, 2.0), subtract 1.0.
- * Inlined into the fill loop so the compiler fuses bit manipulation
- * with the store, avoiding intermediate float temporaries.
- */
+ * Random mantissa bits under the exponent of 1.0 give a value in [1, 2), then
+ * subtract 1. The shifts keep 23 bits for float and 53 for double, where the
+ * highest one lands on an exponent bit that is already 1. */
 
 static inline double _u64_to_f64(uint64_t raw) {
   const uint64_t bits = (raw >> 11) | UINT64_C(0x3FF0000000000000);
@@ -219,11 +186,9 @@ static inline float _prng_f32(void) {
   return _u64_to_f32(_prng_next_scalar());
 }
 
-/* -- Box-Muller — scalar only (transcendentals block vectorization) --
+/* -- Normal values by Box-Muller ---------------------------------------
  *
- * sin/cos/log cannot be SIMD'd by the auto-vectorizer without libmvec.
- * Box-Muller remains sequential; the spare caches one extra sample.
- */
+ * Each round makes two values. The second is kept for the next call. */
 
 static thread_local double bm_spare;
 static thread_local bool bm_spare_ready = false;
@@ -253,34 +218,7 @@ static inline float _prng_normal_f32(void) {
 
 typedef void (*NumcRandKernel)(char *out, size_t n);
 
-/* -- DEFINE_RAND_KERNEL ----------------------------------------------
- *
- * Two execution paths selected by total byte count (same threshold as
- * all other numc kernels: NUMC_OMP_BYTE_THRESHOLD = 1 MB):
- *
- * SMALL path (< 1 MB): single-threaded, 4-wide SIMD.
- *   - Loads SoA state into 4 local arrays (hot in registers/L1)
- *   - XOSHIRO_STEP_4 advances 4 independent streams per iteration
- *   - Scalar tail handles n % 4 remainder via lane 0
- *
- * LARGE path (>= 1 MB): multi-threaded via OpenMP + per-thread SIMD.
- *   - Thread count = total_bytes / NUMC_OMP_BYTES_PER_THREAD
- *   - Each thread derives a private sub-state by jumping the global
- *     state by (thread_id * chunk_size) steps, ensuring non-overlapping
- *     sequences with no locking.
- *   - Each thread runs the same 4-wide SIMD inner loop on its slice.
- *   - After all threads finish, global state is advanced past all
- *     elements via a single sequential writeback from thread 0's
- *     final state (threads are assigned contiguous chunks).
- *
- * CONVERT_EXPR(raw) maps a raw uint64_t to C_TYPE — must be a pure
- * expression on a local variable so the SIMD inner loop stays clean.
- */
-
-/* Helper: derive a private PRNG state for one OMP thread by advancing
- * the base state by `skip` individual xoshiro steps.  Each step is
- * one call to _prng_next_scalar(), so this is O(skip) — only called
- * once per thread at the start of the parallel region.             */
+/* Advance a stream by skip steps, one at a time. */
 static inline void prng_skip(uint64_t s[4], size_t skip) {
   for (size_t k = 0; k < skip; k++) {
     const uint64_t t = s[1] << 17;
@@ -293,12 +231,7 @@ static inline void prng_skip(uint64_t s[4], size_t skip) {
   }
 }
 
-/* -- _prng_get_tid: safe omp_get_thread_num wrapper -----------------
- *
- * Returns the OMP thread ID when OpenMP is available, 0 otherwise.
- * Declared here so DEFINE_RAND_KERNEL can call it without #ifdef inside
- * the macro body.  The compiler will constant-fold the HAVE_OMP==0 path.
- */
+/* Thread number, or 0 without OpenMP. */
 static inline int _prng_get_tid(void) {
 #ifdef HAVE_OMP
   return omp_get_thread_num();
@@ -309,20 +242,9 @@ static inline int _prng_get_tid(void) {
 
 /* -- DEFINE_RAND_KERNEL ----------------------------------------------
  *
- * Stamps _kern_rand_TYPE_ENUM with two execution paths:
- *
- * SMALL path (< 1 MB): single-threaded 4-wide SIMD.
- *   Loads SoA state into locals, runs XOSHIRO_STEP_4 per 4 elements,
- *   stores state back, handles tail with lane-0 scalar step.
- *
- * LARGE path (>= 1 MB): OMP parallel when HAVE_OMP, else single-thread.
- *   Each thread derives a private sub-state by advancing lane-0 of the
- *   global SoA by (tid * chunk) xoshiro steps via prng_skip(), then
- *   runs the same 4-wide SIMD loop on its slice.
- *   _prng_gettid() wraps omp_get_thread_num() safely without #ifdef
- *   inside the macro body.
- *   After the parallel region, lane-0 is advanced past all n elements.
- */
+ * CONVERT_EXPR(raw) turns 64 random bits into a C_TYPE. Up to 1 MB one thread
+ * fills the array from the four streams. Above that, each thread skips a copy
+ * of lane 0 to the start of its own chunk. */
 #define DEFINE_RAND_KERNEL(TYPE_ENUM, C_TYPE, CONVERT_EXPR)              \
   static void _kern_rand_##TYPE_ENUM(char *out, size_t n) {              \
     _prng_ensure_seeded();                                               \
@@ -424,17 +346,8 @@ static inline int _prng_get_tid(void) {
 
 /* -- DEFINE_RANDN_KERNEL ---------------------------------------------
  *
- * randn uses Box-Muller (log/sin/cos) which cannot be auto-vectorized
- * without libmvec. Parallelized with NUMC_OMP_FOR over a simple scalar
- * loop — each OMP thread has its own thread_local PRNG state so there
- * is no contention; the spare cache (_bm_spare) is also thread-local.
- *
- * Note: thread_local state is initialized lazily per thread via
- * _prng_ensure_seeded(), so worker threads auto-seed from the default
- * constant unless numc_manual_seed() was called on that thread.
- * For reproducible parallel randn the caller should seed each thread
- * explicitly (or accept that parallel threads get independent streams).
- */
+ * State is per thread, and numc_manual_seed() only seeds the calling one. The
+ * other threads use the default seed. */
 
 #define DEFINE_RANDN_KERNEL(TYPE_ENUM, C_TYPE, EXPR)         \
   static void _kern_randn_##TYPE_ENUM(char *out, size_t n) { \

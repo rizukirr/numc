@@ -1,10 +1,5 @@
-/**
- * @file math_neon.h
- * @brief Vectorized log/exp/sin/cos intrinsics for AArch64 NEON.
- *
- * Same fdlibm/Cephes algorithms as math_avx2.h, ported to NEON
- * 128-bit intrinsics: 4-wide float32, 2-wide float64.
- */
+/* log, exp, tanh, sigmoid, sin and cos for NEON. Same algorithms as
+ * math_avx2.h. */
 #ifndef NUMC_MATH_NEON_H
 #define NUMC_MATH_NEON_H
 
@@ -12,9 +7,7 @@
 #include <math.h>
 #include "math_helpers.h"
 
-/* ===================================================================
-   Vectorized log — float32 (4-wide, fdlibm algorithm)
-   =================================================================== */
+/* -- Vectorized log, float32 (4-wide, fdlibm algorithm) --------------- */
 
 static inline float32x4_t _neon_log_f32(float32x4_t x) {
   const float32x4_t ln2 = vdupq_n_f32(6.9314718056e-01f);
@@ -75,9 +68,7 @@ static inline float32x4_t _neon_log_f32(float32x4_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float32 (4-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized exp, float32 (4-wide, Cephes algorithm) --------------- */
 
 static inline float32x4_t _neon_exp_f32(float32x4_t x) {
   const float32x4_t log2e = vdupq_n_f32(1.44269504088896341f);
@@ -123,7 +114,7 @@ static inline float32x4_t _neon_exp_f32(float32x4_t x) {
 
   float32x4_t result = vreinterpretq_f32_s32(result_i);
 
-  /* Underflow: x < -103.972076 → 0, Overflow: x > 88.376 → +inf */
+  /* 0 below the log of the smallest normal float, inf above 88.376 */
   uint32x4_t underflow = vcltq_f32(x_orig, exp_lo);
   uint32x4_t overflow = vcgtq_f32(x_orig, exp_hi);
   result = vbslq_f32(underflow, vdupq_n_f32(0.0f), result);
@@ -132,9 +123,7 @@ static inline float32x4_t _neon_exp_f32(float32x4_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized log — float64 (2-wide, fdlibm algorithm)
-   =================================================================== */
+/* -- Vectorized log, float64 (2-wide, fdlibm algorithm) --------------- */
 
 static inline float64x2_t _neon_log_f64(float64x2_t x) {
   const float64x2_t ln2 = vdupq_n_f64(6.9314718055994530942e-01);
@@ -206,9 +195,7 @@ static inline float64x2_t _neon_log_f64(float64x2_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float64 (2-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized exp, float64 (2-wide, Cephes algorithm) --------------- */
 
 static inline float64x2_t _neon_exp_f64(float64x2_t x) {
   const float64x2_t log2e = vdupq_n_f64(1.44269504088896338700e+00);
@@ -267,7 +254,7 @@ static inline float64x2_t _neon_exp_f64(float64x2_t x) {
 
   float64x2_t result = vreinterpretq_f64_s64(result_i);
 
-  /* Underflow: x < -745.13 → 0, Overflow: x > 709.78 → +inf */
+  /* 0 below the log of the smallest normal double, inf above 709.78 */
   uint64x2_t underflow = vcltq_f64(x_orig, exp_lo);
   uint64x2_t overflow = vcgtq_f64(x_orig, exp_hi);
   result = vbslq_f64(underflow, vdupq_n_f64(0.0), result);
@@ -276,9 +263,7 @@ static inline float64x2_t _neon_exp_f64(float64x2_t x) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized sin — float32 (4-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized sin, float32 (4-wide, Cephes algorithm) --------------- */
 
 static inline float32x4_t _neon_sin_f32(float32x4_t x) {
   const float32x4_t minus_cephes_DP1 = vdupq_n_f32(-0.78515625f);
@@ -343,9 +328,7 @@ static inline float32x4_t _neon_sin_f32(float32x4_t x) {
   return y;
 }
 
-/* ===================================================================
-   Vectorized cos — float32 (4-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized cos, float32 (4-wide, Cephes algorithm) --------------- */
 
 static inline float32x4_t _neon_cos_f32(float32x4_t x) {
   const float32x4_t minus_cephes_DP1 = vdupq_n_f32(-0.78515625f);
@@ -404,9 +387,7 @@ static inline float32x4_t _neon_cos_f32(float32x4_t x) {
   return y;
 }
 
-/* ===================================================================
-   Combined sincos — float32 (4-wide)
-   =================================================================== */
+/* -- Combined sincos, float32 (4-wide) -------------------------------- */
 
 static inline void _neon_sincos_f32(float32x4_t x, float32x4_t *s,
                                     float32x4_t *c) {
@@ -474,10 +455,10 @@ static inline void _neon_sincos_f32(float32x4_t x, float32x4_t *s,
       vreinterpretq_u32_f32(vbslq_f32(cos_poly_mask, yc, yz)), sign_cos));
 }
 
-/* ===================================================================
-   Vectorize tanh - float32/float64
-   Uses identity: tanh(x) = 2 / (1 + exp(-2x)) -1
-   =================================================================== */
+/* -- Vectorize tanh - float32/float64 ---------------------------------
+ *
+ * Uses identity: tanh(x) = 2 / (1 + exp(-2x)) -1
+ */
 
 static inline float32x4_t _neon_tanh_f32(float32x4_t x) {
   const float32x4_t vtwo = vdupq_n_f32(2.0f);
@@ -523,12 +504,12 @@ static inline void _fast_tanh_f64_neon(const void *restrict ap,
     out[i] = tanh(a[i]);
 }
 
-/* ========================================================================
-   Vectorize sigmoid - float32/float64
-   Uses stable brances:
-   x >= 0: 1 / (1 + exp(-x))
-   x < 0: exp(x) / (1 + exp(x))
-   =======================================================================*/
+/* -- Vectorize sigmoid - float32/float64 ------------------------------
+ *
+ * Two forms, so that exp never overflows:
+ * x >= 0: 1 / (1 + exp(-x))
+ * x < 0: exp(x) / (1 + exp(x))
+ */
 
 static inline float32x4_t _neon_sigmoid_f32(float32x4_t x) {
   const float32x4_t zero = vdupq_n_f32(0.0f);

@@ -507,13 +507,9 @@ DEFINE_UNARY_KERNEL_NOSIMD(exp, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32, _exp_f32(in1))
 DEFINE_UNARY_KERNEL_NOSIMD(exp, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, _exp_f64(in1))
 #endif
 
-/* -- Stamp unary sqrt loop typed kernels ---------------------------------
- * float32: sqrtf -> hardware vsqrtps (auto-vectorized, -O3 -march=native)
- * float64: sqrt  -> hardware vsqrtpd (auto-vectorized)
- * signed integers:   clamp negative to 0 before cast (sqrt of negative is UB)
- * unsigned integers: always non-negative, cast directly
- * <32-bit: cast through float32; 32-bit+: cast through float64
- */
+/* -- sqrt kernels ----------------------------------------------------
+ * Negative integers become 0, because casting NaN to an integer is undefined.
+ * Integers below 32 bits go through float, the rest through double. */
 
 /* signed small: clamp negative to 0, cast through float32 */
 DEFINE_UNARY_KERNEL(sqrt, NUMC_DTYPE_INT8, NUMC_INT8,
@@ -611,9 +607,7 @@ static const NumcUnaryKernel sqrt_table[] = {
     E(sqrt, NUMC_DTYPE_FLOAT32), E(sqrt, NUMC_DTYPE_FLOAT64),
 };
 
-/* =======================================================================
- * Public API — Unary ops
- * ======================================================================= */
+/* -- Public API, Unary ops -------------------------------------------- */
 
 #define DEFINE_ELEMWISE_UNARY(NAME, TABLE)        \
   int numc_##NAME(NumcArray *a, NumcArray *out) { \

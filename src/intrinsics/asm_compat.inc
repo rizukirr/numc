@@ -1,34 +1,14 @@
 /*
- * asm_compat.inc — Cross-platform x86-64 assembly compatibility macros
+ * Lets the x86-64 kernels build on ELF and Windows. Kernel bodies use the SysV
+ * argument registers. On Windows, macros at entry and exit move the arguments and
+ * save the extra registers.
  *
- * Abstracts ELF vs COFF directive differences and SysV vs Win64 ABI
- * conventions.  Include at the top of every .S micro-kernel file.
- *
- * Modelled after OpenBLAS common_x86_64.h (PROLOGUE/EPILOGUE,
- * SAVEREGISTERS/RESTOREREGISTERS) but adapted for numc's approach:
- * kernel bodies stay in SysV register layout, and a thin ABI shim
- * remaps Win64 arguments at function entry/exit.
- *
- * -------------------------------------------------------------------
- * SysV x86-64 ABI (Linux, macOS, FreeBSD):
- *   args:  rdi, rsi, rdx, rcx, r8, r9, [rsp+8]
- *   callee-saved: rbx, rbp, r12-r15
- *   ALL xmm/ymm registers are caller-saved
- *
- * Win64 ABI (Windows):
- *   args:  rcx, rdx, r8, r9, [rsp+40], [rsp+48], [rsp+56]
- *   callee-saved: rbx, rbp, rdi, rsi, r12-r15, xmm6-xmm15
- *   32-byte shadow space above return address
- * -------------------------------------------------------------------
+ *            SysV (Linux, macOS)              Win64
+ * arguments  rdi rsi rdx rcx r8 r9 [rsp+8]    rcx rdx r8 r9 [rsp+40] [+48] [+56]
+ * preserved  rbx rbp r12-r15                  also rdi rsi xmm6-xmm15
  */
 
-/* --- ELF vs COFF function directives ---
- *
- * ELF:  .type name, @function  /  .size name, .-name
- * COFF: no equivalent needed for clang (symbols are functions by default)
- *
- * cf. OpenBLAS common_x86_64.h PROLOGUE/EPILOGUE
- */
+/* ELF needs symbol types and sizes, COFF does not. */
 
 #if defined(_WIN32) || defined(_WIN64)
 #define DECLARE_FUNC(name)
@@ -37,22 +17,12 @@
 #else
 #define DECLARE_FUNC(name) .type name, @function
 #define END_FUNC(name)     .size name, .-name
-/* Mark stack as non-executable. Place once at the very end of each .S file,
- * AFTER the last END_FUNC and before the #endif guard. */
+/* Non-executable stack. Goes at the end of each .S file. */
 #define GNU_STACK_NOTE     .section .note.GNU-stack,"",@progbits
 #endif
 
-/* --- Win64 callee-saved register save / restore ---
- *
- * On Win64, rdi, rsi, and xmm6-xmm15 are callee-saved.
- * Our kernels clobber all of these — save on entry, restore on exit.
- *
- * Stack cost: 2 pushes (16 bytes) + 160-byte xmm save area = 176 bytes.
- *
- * On SysV these macros expand to nothing.
- *
- * cf. OpenBLAS SAVEREGISTERS / RESTOREREGISTERS
- */
+/* Save what Win64 preserves: 2 pushes (16 bytes) + 10 xmm registers (160 bytes)
+ * = 176 bytes. */
 
 #if defined(_WIN32) || defined(_WIN64)
 
@@ -88,17 +58,9 @@
     pop     %rdi
 .endm
 
-/*
- * WIN64_REMAP_ARGS6 — Remap 6 Win64 arguments to SysV positions.
- *
- * Must be called immediately AFTER WIN64_SAVE, BEFORE any function pushes.
- * At this point rsp = entry_rsp - 176, so Win64 stack args are at:
- *   arg5 = [rsp + 176 + 40] = [rsp + 216]
- *   arg6 = [rsp + 176 + 48] = [rsp + 224]
- *
- * Move order avoids clobbering — each source is read before overwritten:
- *   rcx → rdi   rdx → rsi   r8 → rdx   r9 → rcx   [stk] → r8/r9
- */
+/* Move 6 arguments from Win64 to SysV places, right after WIN64_SAVE. Arguments 5
+ * and 6 were at rsp+40 and rsp+48, now 176 bytes further: 216 and 224. The order
+ * of the moves never overwrites an argument that is still needed. */
 .macro WIN64_REMAP_ARGS6
     mov     %rcx, %rdi
     mov     %rdx, %rsi
@@ -108,13 +70,8 @@
     mov     224(%rsp), %r9
 .endm
 
-/*
- * LOOP_ARG7_OFF — offset from rsp to the 7th stack argument in _loop
- * variants, measured AFTER WIN64_SAVE (176 bytes) + 6 function pushes (48).
- *
- * Win64: arg7 at [entry_rsp + 56], rsp = entry_rsp - 224 → offset 280
- * SysV:  arg7 at [entry_rsp + 8],  rsp = entry_rsp - 48  → offset 56
- */
+/* Stack offset of argument 7 after WIN64_SAVE and 6 pushes (48 bytes).
+ * Win64: 56 + 176 + 48 = 280. SysV: 8 + 48 = 56. */
 #define LOOP_ARG7_OFF 280
 
 #else /* SysV — macros expand to nothing */

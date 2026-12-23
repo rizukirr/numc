@@ -1,10 +1,4 @@
-/**
- * @file internal.h
- * @brief Internal struct definitions, OMP macros, and constants.
- *
- * Defines the NumcArray and NumcCtx structs, SIMD alignment constant,
- * and OpenMP convenience macros used throughout the library.
- */
+/* Structs, constants and OpenMP macros shared by the whole library. */
 #ifndef NUMC_INTERNAL_H
 #define NUMC_INTERNAL_H
 
@@ -18,9 +12,20 @@
 /* --- Constants --- */
 
 constexpr int NUMC_DTYPE_COUNT = NUMC_DTYPE_FLOAT64 + 1;
+
+/* Size of the shape and stride buffers on the stack. 64 because transpose marks
+ * the axes it has seen in the bits of one uint64_t. */
 constexpr int NUMC_MAX_DIMENSIONS = 64;
+
+/* Shapes up to this rank live inside NumcArray and need no extra allocation.
+ * 8 covers normal use and keeps the struct near 200 bytes. */
 constexpr int NUMC_MAX_INLINE_DIMS = 8;
-constexpr int NUMC_MAX_MEMORY = 8388608; // 8MB
+
+/* Size of the first arena block, 8 MB. Not a limit: later blocks double, and a
+ * bigger array gets a block of its own size. Not tuned. */
+constexpr int NUMC_MAX_MEMORY = 8388608;
+
+/* Width of one AVX2 register. Wider kernels use unaligned loads. */
 constexpr int NUMC_SIMD_ALIGN = 32;
 
 /* --- Opaque struct definitions (private) --- */
@@ -41,20 +46,9 @@ struct NumcArray {
 
 /* --- Aligned alloc (private) --- */
 
-/**
- * @brief Allocate aligned memory.
- *
- * @param alignment Alignment in bytes (must be a power of two).
- * @param size      Number of bytes to allocate.
- * @return Pointer to the allocated memory, or NULL on failure.
- */
+/* alignment must be a power of two. Release with numc_free. */
 void *numc_malloc(size_t alignment, size_t size);
 
-/**
- * @brief Free memory allocated by numc_malloc.
- *
- * @param ptr Pointer to the memory to be freed.
- */
 void numc_free(void *ptr);
 
 /* --- OMP macros (private) --- */
@@ -75,15 +69,17 @@ void numc_free(void *ptr);
 #define NUMC_UNROLL(n)
 #endif
 
-constexpr int NUMC_OMP_BYTE_THRESHOLD =
-    1 << 20; // 1 MB total (used by elemwise/random)
-constexpr int NUMC_OMP_BYTES_PER_THREAD =
-    1 << 19; // 512 KB minimum work per thread
+/* Starting threads costs about 20 to 50 us, so each one needs enough data to be
+ * worth it. 512 KB per thread is an empirical value. */
+constexpr int NUMC_OMP_BYTES_PER_THREAD = 1 << 19;
 
-/* Reduction-specific thresholds: lower because reductions are
- * memory-bandwidth-bound — threading helps at smaller sizes. */
-constexpr int NUMC_OMP_REDUCE_BYTE_THRESHOLD = 1 << 18;   // 256 KB
-constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18; // 256 KB per thread
+/* 1 MB: the smallest size that gives two threads 512 KB each. */
+constexpr int NUMC_OMP_BYTE_THRESHOLD = 1 << 20;
+
+/* Reductions wait on memory more than on the CPU, so threads already help at
+ * smaller sizes: 256 KB per thread, also empirical. */
+constexpr int NUMC_OMP_REDUCE_BYTE_THRESHOLD = 1 << 18;
+constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18;
 
 #if defined(__clang__)
 #define NUMC_LOOP_SIMD \
@@ -94,8 +90,7 @@ constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18; // 256 KB per thread
 #define NUMC_LOOP_NOSIMD
 #endif
 
-/* Cap computed thread count at the runtime maximum to avoid
- * over-subscription on hybrid (P+E core) and smaller CPUs. */
+/* Never ask for more threads than OpenMP would use. */
 #if defined(_OPENMP) || defined(HAVE_OMP)
 #define NUMC_OMP_CAP_THREADS(nt)      \
   do {                                \
@@ -135,7 +130,7 @@ constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18; // 256 KB per thread
     }                                                                       \
   } while (0)
 
-/* Reduction-specific OMP macros using lower thresholds. */
+/* NUMC_OMP_FOR with a reduction clause and the reduction threshold. */
 #define NUMC_OMP_REDUCE_FOR2(n, elem_size, omp_op, acc, loop)               \
   do {                                                                      \
     size_t _total_bytes = (n) * (elem_size);                                \
@@ -151,18 +146,11 @@ constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18; // 256 KB per thread
     }                                                                       \
   } while (0)
 
-/**
- * @brief Initialize runtime resources (BLIS, thread pools).
- *
- * Called during context creation to avoid first-call latency.
+/* Start the OpenMP threads early, so the first math call does not pay for it.
  */
 void _numc_runtime_init(void);
 
-/**
- * @brief Allocate an array without initializing its data.
- *
- * Only for callers that overwrite every element.
- */
+/* numc_array_create without the fill. The caller must write every element. */
 struct NumcArray *_numc_array_alloc(struct NumcCtx *ctx, const size_t *shape,
                                     size_t dim, NumcDType dtype);
 

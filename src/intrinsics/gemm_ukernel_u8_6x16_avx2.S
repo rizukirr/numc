@@ -1,38 +1,28 @@
 /*
- * numc — dedicated AVX2 u8 6x16 packed GEMM micro-kernel (u32 accumulation)
+ * u8 6x16 kernel for packed matmul, AVX2.
  *
  * void numc_gemm_ukernel_u8_6x16_avx2(
- *     const uint8_t *a,       // rdi — packed A micropanel (MR-column-panel)
- *     const uint8_t *b,       // rsi — packed B micropanel (NR-row-panel)
- *     uint8_t       *c,       // rdx — output tile (row 0)
- *     uint64_t       kc,      // rcx — K dimension of current block
- *     int64_t        rso,     // r8  — row stride of output C (in bytes)
- *     int            first    // r9d — beta flag: 1 = zero accumulators, 0 = load C
+ *     const uint8_t *a,  // rdi: packed A
+ *     const uint8_t *b,  // rsi: packed B
+ *     uint8_t *c,        // rdx: first row of the output tile
+ *     uint64_t kc,       // rcx: number of steps
+ *     int64_t rso,       // r8:  row stride of c, in elements
+ *     int first          // r9d: 1 starts from zero, 0 adds to c
  * );
  *
- * SysV x86-64 ABI.  Callee-saved: rbx, rbp, r12-r15.
- * All 16 YMM registers are clobbered (caller-saved on SysV).
+ * Values are widened to 32 bits. Stores saturate to the 8-bit range.
  *
- * Register map (YMM):
- *   ymm0-ymm11  : 12 accumulators (6 rows x 2 NR-halves), u32
- *   ymm12, ymm13: B pre-load vectors (cols 0-7, 8-15), u32
- *   ymm14       : A broadcast scratch
- *   ymm15       : multiply scratch (vpmulld result)
+ *   ymm0-ymm11   accumulators, 2 per row
+ *   ymm12, ymm13 current B row
+ *   ymm14        broadcast A value
+ *   ymm15        product, since integers have no fused multiply-add
  *
- * A elements: u8, zero-extended to u32 via movzbl + vpbroadcastd
- * B elements: u8, zero-extended to u32 via vpmovzxbd (8 bytes -> 8 u32)
- * C load:     u8, zero-extended to u32 via vpmovzxbd
- * C store:    u32 truncated to u8 via unsigned saturation (vpackusdw + vpackuswb)
+ * The B pointer is moved forward by 128, so that offsets fit in one
+ * signed byte and the loop stays small. 4 steps share one pointer update.
  *
- * Per K-step: A += 6 bytes (MR*1), B += 16 bytes (NR*1)
- * Per 4-unroll: A += 24, B += 64
- *
- * Techniques:
- *   - BLIS-style pointer bias (+128 on B) for disp8 encoding
- *   - 4x K-unroll, single pointer advance per group
- *   - B pre-load at end of each K-iter for latency hiding
- *   - Software prefetch: 2x A per 4-unroll, 1x B per 4-unroll
- *   - C prefetch before compute + refresh before store
+ * Prefetch distances, which are empirical:
+ *   A: 64 bytes ahead, about 10 steps of 6 bytes
+ *   B: 256 bytes ahead, 16 steps of 16 bytes
  */
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -52,9 +42,6 @@ numc_gemm_ukernel_u8_6x16_avx2:
     push    %r12
     push    %r13
 
-    /* --- map SysV arguments to working registers --- */
-    /* rdi = a, rsi = b, rdx = c, rcx = kc, r8 = rso, r9d = first */
-
     mov     %rdx, %rbx          /* rbx = c (free up rdx)                      */
     lea     (%rbx, %r8, 1), %r10 /* r10 = c + 1*rso (rso in bytes for u8)    */
     lea     (%r10, %r8, 1), %r11 /* r11 = c + 2*rso                          */
@@ -62,7 +49,7 @@ numc_gemm_ukernel_u8_6x16_avx2:
     lea     (%r12, %r8, 1), %r13 /* r13 = c + 4*rso                          */
     lea     (%r13, %r8, 1), %rbp /* rbp = c + 5*rso                          */
 
-    /* --- Bias B pointer by +128 for compact disp8 encoding --- */
+    /* --- Bias B pointer by +128 --- */
     add     $128, %rsi
 
     /* --- C prefetch (bring output tile into L1 before compute) --- */
@@ -120,8 +107,8 @@ numc_gemm_ukernel_u8_6x16_avx2:
     .p2align 5
 .Lu8_k_loop:
 
-    /* ===== K-iteration 0 ===== */
-    prefetcht0 64(%rdi)              /* A prefetch ahead */
+    /* K-iteration 0 */
+    prefetcht0 64(%rdi)
 
     movzbl      0(%rdi), %eax
     vmovd       %eax, %xmm14
@@ -174,7 +161,7 @@ numc_gemm_ukernel_u8_6x16_avx2:
     vpmovzxbd   -112(%rsi), %ymm12  /* reload B for K-iter 1 */
     vpmovzxbd   -104(%rsi), %ymm13
 
-    /* ===== K-iteration 1 ===== */
+    /* K-iteration 1 */
     movzbl      6(%rdi), %eax
     vmovd       %eax, %xmm14
     vpbroadcastd %xmm14, %ymm14
@@ -226,8 +213,8 @@ numc_gemm_ukernel_u8_6x16_avx2:
     vpmovzxbd   -96(%rsi),  %ymm12  /* reload B for K-iter 2 */
     vpmovzxbd   -88(%rsi),  %ymm13
 
-    /* ===== K-iteration 2 ===== */
-    prefetcht0 88(%rdi)              /* A prefetch (second) */
+    /* K-iteration 2 */
+    prefetcht0 88(%rdi)
 
     movzbl      12(%rdi), %eax
     vmovd       %eax, %xmm14
@@ -280,8 +267,8 @@ numc_gemm_ukernel_u8_6x16_avx2:
     vpmovzxbd   -80(%rsi),  %ymm12  /* reload B for K-iter 3 */
     vpmovzxbd   -72(%rsi),  %ymm13
 
-    /* ===== K-iteration 3 ===== */
-    prefetcht0 128(%rsi)             /* B prefetch ahead */
+    /* K-iteration 3 */
+    prefetcht0 128(%rsi)
 
     movzbl      18(%rdi), %eax
     vmovd       %eax, %xmm14
@@ -415,15 +402,7 @@ numc_gemm_ukernel_u8_6x16_avx2:
     prefetcht0  (%r13)
     prefetcht0  (%rbp)
 
-    /* --- Store accumulators to C: truncate u32 -> u8 via unsigned saturation ---
-     *
-     * For each row we have two YMM accumulators (acc0, acc1) with 8 u32 each.
-     * Pack 16 u32 -> 16 u8 using 128-bit ops to avoid cross-lane issues:
-     *   1. Extract high 128-bit halves
-     *   2. vpackusdw: 4+4 u32 -> 8 u16 (per accumulator)
-     *   3. vpackuswb: 8+8 u16 -> 16 u8
-     *   4. Store 16 bytes (xmm)
-     */
+    /* --- Store to C: pack 16 x 32-bit to 16 x 8-bit, saturating --- */
 
     /* Row 0: ymm0 (acc0), ymm1 (acc1) */
     vextracti128 $1, %ymm0, %xmm14
