@@ -6,13 +6,6 @@
 
 // clang-format off
 
-/*
- * RISC-V Vector (RVV 1.0) dot products — scalable vector length.
- *
- * RVV uses vsetvl to dynamically set vector length each iteration.
- * The hardware decides how many elements fit; the loop naturally
- * handles tails with no scalar fallback needed.
- */
 
 /* -- float dot products ------------------------------------------------ */
 

@@ -1,13 +1,5 @@
-/**
- * @file elemwise_neon.h
- * @brief NEON element-wise binary/unary kernels for all 10 types.
- *
- * Binary: sub, mul, maximum, minimum
- * Unary: neg, abs
- *
- * Special cases: i64/u64 mul (scalar, no native NEON instruction),
- * i64/u64 max/min (emulated via vcgtq + vbslq).
- */
+/* sub, mul, maximum, minimum, neg and abs for NEON. 64-bit multiply is scalar,
+ * and 64-bit max and min are emulated, because NEON lacks them. */
 #ifndef NUMC_ELEMWISE_NEON_H
 #define NUMC_ELEMWISE_NEON_H
 
@@ -15,9 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Binary: generic macros for signed int, unsigned int, float
- * ================================================================ */
+/* -- Binary: generic macros for signed int, unsigned int, float ------- */
 
 #define FAST_BIN_SINT_NEON(OP, SFX, CT, W, VPV, VEC_OP, TAIL_EXPR)            \
   static inline void _fast_##OP##_##SFX##_neon(const void *restrict ap,       \
@@ -270,9 +260,7 @@ FAST_BIN_F64_NEON(minimum, vminq_f64, a[i] < b[i] ? a[i] : b[i])
 #undef FAST_BIN_F32_NEON
 #undef FAST_BIN_F64_NEON
 
-/* ====================================================================
- * Unary operations
- * ================================================================ */
+/* -- Unary operations ------------------------------------------------- */
 
 #define FAST_UN_SINT_NEON(OP, SFX, CT, W, VPV, VEC_OP, TAIL_EXPR)             \
   static inline void _fast_##OP##_##SFX##_neon(const void *restrict ap,       \

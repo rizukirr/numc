@@ -1,10 +1,4 @@
-/**
- * @file math_rvv.h
- * @brief Vectorized log/exp/sin/cos intrinsics for RISC-V RVV.
- *
- * Same fdlibm/Cephes algorithms as math_avx2.h, ported to RVV
- * scalable-width intrinsics with LMUL=m4 for math kernels.
- * All operations take explicit vl parameter.
+/* log, exp, tanh, sigmoid, sin and cos for RVV. Same algorithms as math_avx2.h.
  */
 #ifndef NUMC_MATH_RVV_H
 #define NUMC_MATH_RVV_H
@@ -12,9 +6,7 @@
 #include "math_helpers.h"
 #include <riscv_vector.h>
 
-/* ===================================================================
-   Vectorized log — float32 (VL-wide, fdlibm algorithm)
-   =================================================================== */
+/* -- Vectorized log, float32 (VL-wide, fdlibm algorithm) -------------- */
 
 static inline vfloat32m4_t _rvv_log_f32(vfloat32m4_t x, size_t vl) {
   vfloat32m4_t ln2 = __riscv_vfmv_v_f_f32m4(6.9314718056e-01f, vl);
@@ -82,9 +74,7 @@ static inline vfloat32m4_t _rvv_log_f32(vfloat32m4_t x, size_t vl) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float32 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized exp, float32 (VL-wide, Cephes algorithm) -------------- */
 
 static inline vfloat32m4_t _rvv_exp_f32(vfloat32m4_t x, size_t vl) {
   vfloat32m4_t p0c = __riscv_vfmv_v_f_f32m4(1.9875691500e-4f, vl);
@@ -129,7 +119,7 @@ static inline vfloat32m4_t _rvv_exp_f32(vfloat32m4_t x, size_t vl) {
 
   vfloat32m4_t result = __riscv_vreinterpret_v_i32m4_f32m4(result_i);
 
-  /* Underflow: x < -87.33654475 -> 0, Overflow: x > 88.376 -> +inf */
+  /* 0 below the log of the smallest normal float, inf above 88.376 */
   vfloat32m4_t zero = __riscv_vfmv_v_f_f32m4(0.0f, vl);
   vfloat32m4_t inf = __riscv_vfmv_v_f_f32m4(1.0f / 0.0f, vl);
   vbool8_t underflow = __riscv_vmflt_vf_f32m4_b8(x_orig, -87.33654475f, vl);
@@ -140,9 +130,7 @@ static inline vfloat32m4_t _rvv_exp_f32(vfloat32m4_t x, size_t vl) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized log — float64 (VL-wide, fdlibm algorithm)
-   =================================================================== */
+/* -- Vectorized log, float64 (VL-wide, fdlibm algorithm) -------------- */
 
 static inline vfloat64m4_t _rvv_log_f64(vfloat64m4_t x, size_t vl) {
   vfloat64m4_t ln2 = __riscv_vfmv_v_f_f64m4(6.9314718055994530942e-01, vl);
@@ -210,9 +198,7 @@ static inline vfloat64m4_t _rvv_log_f64(vfloat64m4_t x, size_t vl) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized exp — float64 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized exp, float64 (VL-wide, Cephes algorithm) -------------- */
 
 static inline vfloat64m4_t _rvv_exp_f64(vfloat64m4_t x, size_t vl) {
   vfloat64m4_t c2 = __riscv_vfmv_v_f_f64m4(5.00000000000000000000e-01, vl);
@@ -268,7 +254,7 @@ static inline vfloat64m4_t _rvv_exp_f64(vfloat64m4_t x, size_t vl) {
 
   vfloat64m4_t result = __riscv_vreinterpret_v_i64m4_f64m4(result_i);
 
-  /* Underflow: x < -708.3964185322641 -> 0, Overflow: x > 709.78 -> +inf */
+  /* 0 below the log of the smallest normal double, inf above 709.78 */
   vfloat64m4_t zero = __riscv_vfmv_v_f_f64m4(0.0, vl);
   vfloat64m4_t inf = __riscv_vfmv_v_f_f64m4(1.0 / 0.0, vl);
   vbool16_t underflow =
@@ -281,9 +267,7 @@ static inline vfloat64m4_t _rvv_exp_f64(vfloat64m4_t x, size_t vl) {
   return result;
 }
 
-/* ===================================================================
-   Vectorized sin — float32 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized sin, float32 (VL-wide, Cephes algorithm) -------------- */
 
 static inline vfloat32m4_t _rvv_sin_f32(vfloat32m4_t x, size_t vl) {
   /* Extract sign */
@@ -342,9 +326,7 @@ static inline vfloat32m4_t _rvv_sin_f32(vfloat32m4_t x, size_t vl) {
   return y;
 }
 
-/* ===================================================================
-   Vectorized cos — float32 (VL-wide, Cephes algorithm)
-   =================================================================== */
+/* -- Vectorized cos, float32 (VL-wide, Cephes algorithm) -------------- */
 
 static inline vfloat32m4_t _rvv_cos_f32(vfloat32m4_t x, size_t vl) {
   vfloat32m4_t xa = __riscv_vfabs_v_f32m4(x, vl);
@@ -395,9 +377,7 @@ static inline vfloat32m4_t _rvv_cos_f32(vfloat32m4_t x, size_t vl) {
   return y;
 }
 
-/* ===================================================================
-   Combined sincos — float32 (VL-wide)
-   =================================================================== */
+/* -- Combined sincos, float32 (VL-wide) ------------------------------- */
 
 static inline void _rvv_sincos_f32(vfloat32m4_t x, vfloat32m4_t *s,
                                    vfloat32m4_t *c, size_t vl) {
@@ -460,10 +440,10 @@ static inline void _rvv_sincos_f32(vfloat32m4_t x, vfloat32m4_t *s,
       __riscv_vreinterpret_v_f32m4_u32m4(cos_val), sign_cos, vl));
 }
 
-/* ===================================================================
-    Vectorized tanh — float32/float64 (VLA, LMUL=4)
-    Uses identity: tanh(x) = 2 / (1 + exp(-2x)) - 1
-    =================================================================== */
+/* -- Vectorized tanh, float32/float64 (VLA, LMUL=4) -------------------
+ *
+ * Uses identity: tanh(x) = 2 / (1 + exp(-2x)) - 1
+ */
 
 static inline vfloat32m4_t _rvv_tanh_f32(vfloat32m4_t x, size_t vl) {
   vfloat32m4_t vtwo = __riscv_vfmv_v_f_f32m4(2.0f, vl);

@@ -1,10 +1,4 @@
-/**
- * @file math_helpers.h
- * @brief Scalar math helpers for element-wise operations.
- *
- * Provides fdlibm-based log/exp, minimax sin/cos, and integer power
- * functions used as building blocks by unary kernels.
- */
+/* Scalar log, exp, sin, cos and integer pow, written so they vectorize. */
 #ifndef NUMC_MATH_HELPERS_H
 #define NUMC_MATH_HELPERS_H
 
@@ -12,27 +6,13 @@
 #include <stdint.h>
 #include <string.h>
 
-/* -- Accurate scalar log helpers (fdlibm, argument reduction + Horner) --
+/* -- log (fdlibm) ------------------------------------------------------
  *
- * Algorithm (same as fdlibm / musl libm):
- *   1. Argument reduction: x = 2^k * m, m in [sqrt(2)/2, sqrt(2))
- *   2. f = m - 1  (f in [-0.293, 0.414])
- *   3. s = f/(2+f)  (s in [-0.172, 0.172] — keeps polynomial convergent)
- *   4. log(m) = f - hfsq + s*(hfsq + R)  where R is Horner polynomial in s^2
- *   5. log(x) = k*ln2 + log(m)
- *
- * float32: 4 Horner coefficients, max error < 0.5 ULP
- * float64: 7 Horner coefficients, max error < 1 ULP
- */
+ * Split x = 2^k * m with m in [sqrt(2)/2, sqrt(2)), then with f = m - 1 and
+ * s = f / (2 + f): log(x) = k*ln2 + f - f*f/2 + s*(f*f/2 + R(s*s)).
+ * lg1.. are the fdlibm coefficients of R. Error: below 0.5 ULP for float with
+ * 4 of them, below 1 ULP for double with 7. Returns 0 for x <= 0. */
 
-/**
- * @brief Compute the natural logarithm of a float (accurate scalar).
- *
- * Uses argument reduction and Horner's method.
- *
- * @param x Input value.
- * @return Natural logarithm of x.
- */
 static inline float _log_f32(float x) {
   static const float ln2 = 6.9314718056e-01f,
                      lg1 = 6.6666668653e-01f, /* 0x3F2AAAAB */
@@ -66,14 +46,6 @@ static inline float _log_f32(float x) {
   return (float)k * ln2 + f - hfsq + s * (hfsq + r);
 }
 
-/**
- * @brief Compute the natural logarithm of a double (accurate scalar).
- *
- * Uses argument reduction and Horner's method.
- *
- * @param x Input value.
- * @return Natural logarithm of x.
- */
 static inline double _log_f64(double x) {
   static const double ln2 = 6.9314718055994530942e-01,
                       lg1 = 6.6666666666666735130e-01, /* 0x3FE5555555555593 */
@@ -110,26 +82,13 @@ static inline double _log_f64(double x) {
   return (double)k * ln2 + f - hfsq + s * (hfsq + r);
 }
 
-/* -- Accurate scalar exp helpers (Cephes-style, argument reduction + Horner) --
+/* -- exp (Cephes) ------------------------------------------------------
  *
- * Algorithm (Cephes / Julien Pommier):
- *   1. Clamp: x > 88.38 -> inf, x < -103.97 -> 0
- *   2. Argument reduction: n = round(x / ln2), r = x - n*ln2 (compensated)
- *   3. Horner polynomial: exp(r) for |r| <= ln2/2
- *   4. Scale: multiply by 2^n via IEEE 754 exponent field bit-add
- *
- * float32: 6 Remez coefficients, max error < 1 ULP
- * float64: 11 Taylor coefficients (1/n!), truncation error < 0.23 * 2^-53
- */
+ * Split x = n*ln2 + r with |r| <= ln2/2, then exp(x) = 2^n * P(r). ln2 is
+ * stored in two parts so that n*ln2 loses no digits.
+ * Float uses 6 fitted coefficients, double the Taylor terms 1/2! to 1/12!.
+ * Error: below 1 ULP. */
 
-/**
- * @brief Compute the exponential of a float (accurate scalar).
- *
- * Uses argument reduction and Horner's method.
- *
- * @param x Input value.
- * @return e^x.
- */
 static inline float _exp_f32(float x) {
   static const float log2e = 1.44269504088896341f, /* log2(e) = 1/ln2 */
       ln2hi = 6.93359375000000000e-1f, /* ln2 upper half (355/512, exact)    */
@@ -139,7 +98,8 @@ static inline float _exp_f32(float x) {
                      p3 = 4.1665795894e-2f, p4 = 1.6666665459e-1f,
                      p5 = 5.0000001201e-1f;
 
-  /* Step 0: clamp */
+  /* 88.376 keeps n at 127 or less, the largest float exponent. -87.336 is the
+   * log of the smallest normal float. */
   if (x > 88.3762626647949f)
     return 1.0f / 0.0f; /* +inf */
   if (x < -87.33654475f)
@@ -171,14 +131,6 @@ static inline float _exp_f32(float x) {
   return p;
 }
 
-/**
- * @brief Compute the exponential of a double (accurate scalar).
- *
- * Uses argument reduction and Horner's method.
- *
- * @param x Input value.
- * @return e^x.
- */
 static inline double _exp_f64(double x) {
   static const double log2e = 1.44269504088896338700e+00,
                       ln2hi =
@@ -196,7 +148,7 @@ static inline double _exp_f64(double x) {
                       c11 = 2.50521083854417187751e-08,
                       c12 = 2.08767569878680989792e-09;
 
-  /* Step 0: clamp */
+  /* Logs of the largest double and of the smallest normal one. */
   if (x > 709.782712893383996843)
     return 1.0 / 0.0; /* +inf */
   if (x < -708.3964185322641)
@@ -233,38 +185,14 @@ static inline double _exp_f64(double x) {
   return p;
 }
 
-/* -- Accurate scalar sin/cos helpers (Cephes-style, argument reduction) --
+/* -- sin and cos (Cephes) ----------------------------------------------
  *
- * Algorithm (Cephes / Julien Pommier / SLEEF):
- *   1. Range reduction: subtract multiples of pi/2 to get r in [-pi/4, pi/4].
- *      Uses a three-part pi/2 constant (PIO2_HI + PIO2_LO) for float32 and
- *      four-part (PIO2_HI + PIO2_LO + PIO2_LL) for float64 to avoid
- *      catastrophic cancellation for large arguments.
- *      Quadrant index q = round(x / (pi/2)) & 3.
- *   2. Polynomial evaluation: minimax Horner polynomial on r in [-pi/4, pi/4].
- *      sin(r) ~ r * (1 + r^2 * P(r^2))
- *      cos(r) ~ 1 - r^2/2 + r^4 * Q(r^2)
- *   3. Quadrant reconstruction:
- *      q=0: sin=sin_poly, cos=cos_poly
- *      q=1: sin=cos_poly, cos=-sin_poly
- *      q=2: sin=-sin_poly, cos=-cos_poly
- *      q=3: sin=-cos_poly, cos=sin_poly
- *   4. Sign fix for negative original x (sin is odd, cos is even).
- *
- * float32: 5 Horner coefficients per polynomial, max error < 2 ULP
- * float64: 7 Horner coefficients per polynomial, max error < 1 ULP
- *
- * All operations are pure arithmetic on local variables — no libc calls,
- * no table lookups — so the auto-vectorizer can lift these into SIMD loops.
- * Accuracy degrades for very large |x| (> ~2^20 for f32, > ~2^52 for f64)
- * due to range reduction precision limits; this is acceptable for randn.
- */
+ * Subtract q * pi/2 to get r in [-pi/4, pi/4], then pick the sin or cos
+ * polynomial and the sign from q & 3. pi/2 is stored in parts so that the
+ * subtraction loses no digits.
+ * Error: below 2 ULP for float up to |x| = 2^18, below 1 ULP for double up to
+ * 2^52. Larger inputs lose accuracy. */
 
-/**
- * @brief Compute sine of a float (accurate scalar, vectorizable).
- * @param x Input in radians.
- * @return sin(x), max error < 2 ULP for |x| < 2^18.
- */
 static inline float _sin_f32(float x) {
   /* Minimax coefficients for sin(r)/r on [-pi/4, pi/4] (Cephes) */
   static const float s1 = -1.6666654611e-01f, /* -1/3! */
@@ -312,11 +240,6 @@ static inline float _sin_f32(float x) {
   return x < 0.0f ? -s : s;
 }
 
-/**
- * @brief Compute cosine of a float (accurate scalar, vectorizable).
- * @param x Input in radians.
- * @return cos(x), max error < 2 ULP for |x| < 2^18.
- */
 static inline float _cos_f32(float x) {
   static const float s1 = -1.6666654611e-01f, s2 = 8.3321608736e-03f,
                      s3 = -1.9515295891e-04f, s4 = 2.7557385942e-06f,
@@ -350,11 +273,6 @@ static inline float _cos_f32(float x) {
     return sp;
 }
 
-/**
- * @brief Compute sine of a double (accurate scalar, vectorizable).
- * @param x Input in radians.
- * @return sin(x), max error < 1 ULP for |x| < 2^52.
- */
 static inline double _sin_f64(double x) {
   /* Minimax coefficients for sin(r)/r on [-pi/4, pi/4] */
   static const double s1 = -1.6666666666666631704e-01,
@@ -409,11 +327,6 @@ static inline double _sin_f64(double x) {
   return x < 0.0 ? -s : s;
 }
 
-/**
- * @brief Compute cosine of a double (accurate scalar, vectorizable).
- * @param x Input in radians.
- * @return cos(x), max error < 1 ULP for |x| < 2^52.
- */
 static inline double _cos_f64(double x) {
   static const double s1 = -1.6666666666666631704e-01,
                       s2 = 8.3333333332248946124e-03,
@@ -462,25 +375,11 @@ static inline double _cos_f64(double x) {
     return sp;
 }
 
-/* -- Integer pow helpers ----------------------------------------------
+/* -- Integer pow -------------------------------------------------------
  *
- * Two strategies, chosen by element width:
- *
- * 8/16-bit — branchless fixed-iteration (auto-vectorizes to SIMD):
- *   Fixed iteration count (7-16) lets the compiler fully unroll the inner
- *   loop. Branchless mask selects base or 1 per exponent bit. The outer
- *   element loop then auto-vectorizes because every element executes the
- *   same number of operations. Unsigned arithmetic for well-defined overflow.
- *
- * 32/64-bit — variable-iteration with early exit (scalar, optimal throughput):
- *   For 32/64-bit types, the fixed iteration count (31/63) overwhelms
- *   the SIMD benefit. Variable-iteration exits early for typical small
- *   exponents (2-4 iterations for exp <= 10). AVX2 also lacks vpmullq
- *   for 64-bit, so int64 can't vectorize regardless.
- *
- * Negative bases work naturally: squaring produces positive values,
- * and the odd-bit selection from the original base preserves sign.
- */
+ * 8 and 16-bit: one step per exponent bit without branches, so the element loop
+ * vectorizes. 32 and 64-bit would need 31 to 64 steps, so they stop at the
+ * highest set bit instead, 4 steps for exponents up to 15. */
 
 /* -- 8/16-bit: branchless fixed-iteration (vectorizable) ------------- */
 
@@ -517,13 +416,6 @@ DEFINE_POWI_UNSIGNED(_powi_u16, uint16_t, 16)
 
 /* -- 32/64-bit: variable-iteration with early exit (scalar, fast) ---- */
 
-/**
- * @brief Compute the power of a signed 64-bit integer.
- *
- * @param base The base.
- * @param exp  The exponent.
- * @return base^exp.
- */
 static inline int64_t _powi_signed(int64_t base, int64_t exp) {
   if (exp < 0)
     return 0;
@@ -537,13 +429,6 @@ static inline int64_t _powi_signed(int64_t base, int64_t exp) {
   return result;
 }
 
-/**
- * @brief Compute the power of an unsigned 64-bit integer.
- *
- * @param base The base.
- * @param exp  The exponent.
- * @return base^exp.
- */
 static inline uint64_t _powi_unsigned(uint64_t base, uint64_t exp) {
   uint64_t result = 1;
   while (exp > 0) {

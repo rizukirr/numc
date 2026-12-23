@@ -10,14 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/**
- * @brief Calculate byte-strides for a contiguous array.
- *
- * @param strides   Output array for strides.
- * @param shape     Input array of dimensions.
- * @param dim       Number of dimensions.
- * @param elem_size Size of one element in bytes.
- */
+/* Row-major strides in bytes. False on overflow. */
 static inline bool _calculate_strides(size_t *strides, const size_t *shape,
                                       size_t dim, size_t elem_size) {
   strides[dim - 1] = elem_size;
@@ -28,17 +21,8 @@ static inline bool _calculate_strides(size_t *strides, const size_t *shape,
   return true;
 }
 
-/**
- * @brief Initialize shape and strides buffers for an array.
- *
- * Uses an inline buffer for small dimensionality (<= 8), otherwise allocates
- * from the arena.
- *
- * @param arr Pointer to the NumcArray.
- * @param ctx Pointer to the NumcCtx.
- * @param dim Number of dimensions.
- * @return 0 on success, -1 on failure.
- */
+/* Point shape and strides at the inline buffers, or at the arena for high
+ * ranks. */
 static inline int _init_dims(struct NumcArray *arr, struct NumcCtx *ctx,
                              size_t dim) {
   if (dim <= NUMC_MAX_INLINE_DIMS) {
@@ -72,8 +56,6 @@ NumcCtx *numc_ctx_create(void) {
     return nullptr;
   }
 
-  /* Pre-warm runtime resources (BLIS, OpenMP) to eliminate first-call latency
-   */
   _numc_runtime_init();
 
   return ctx;
@@ -737,28 +719,29 @@ void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint) {
 
 /* -- One-hot encoding ----------------------------------------------- */
 
-/* Per-dtype one-hot kernels generated via X-macro.
- * Each kernel reads labels of a specific integer type and writes
- * 1.0 into the corresponding column of an f32 or f64 output row. */
+/* Threads start above 100k rows. Each row writes one element, so small inputs
+ * finish before threads would start. Empirical. */
 
-#define DEFINE_ONE_HOT_KERN(DTYPE_ENUM, C_TYPE)                               \
-  static void _one_hot_f32_##DTYPE_ENUM(const char *lp, intptr_t lstride,     \
-                                        float *op, size_t n, size_t nc) {     \
-    NUMC_PRAGMA(omp parallel for schedule(static) if ((int64_t)n > 100000))   \
-    for (size_t i = 0; i < n; i++) {                                          \
-      int64_t idx = (int64_t)(*(const C_TYPE *)(lp + (intptr_t)i * lstride)); \
-      if (idx >= 0 && (size_t)idx < nc)                                       \
-        op[i * nc + (size_t)idx] = 1.0f;                                      \
-    }                                                                         \
-  }                                                                           \
-  static void _one_hot_f64_##DTYPE_ENUM(const char *lp, intptr_t lstride,     \
-                                        double *op, size_t n, size_t nc) {    \
-    NUMC_PRAGMA(omp parallel for schedule(static) if ((int64_t)n > 100000))   \
-    for (size_t i = 0; i < n; i++) {                                          \
-      int64_t idx = (int64_t)(*(const C_TYPE *)(lp + (intptr_t)i * lstride)); \
-      if (idx >= 0 && (size_t)idx < nc)                                       \
-        op[i * nc + (size_t)idx] = 1.0;                                       \
-    }                                                                         \
+[[maybe_unused]] static constexpr int ONE_HOT_OMP_ROWS = 100000;
+
+#define DEFINE_ONE_HOT_KERN(DTYPE_ENUM, C_TYPE)                                       \
+  static void _one_hot_f32_##DTYPE_ENUM(const char *lp, intptr_t lstride,             \
+                                        float *op, size_t n, size_t nc) {             \
+    NUMC_PRAGMA(omp parallel for schedule(static) if ((int64_t)n > ONE_HOT_OMP_ROWS)) \
+    for (size_t i = 0; i < n; i++) {                                                  \
+      int64_t idx = (int64_t)(*(const C_TYPE *)(lp + (intptr_t)i * lstride));         \
+      if (idx >= 0 && (size_t)idx < nc)                                               \
+        op[i * nc + (size_t)idx] = 1.0f;                                              \
+    }                                                                                 \
+  }                                                                                   \
+  static void _one_hot_f64_##DTYPE_ENUM(const char *lp, intptr_t lstride,             \
+                                        double *op, size_t n, size_t nc) {            \
+    NUMC_PRAGMA(omp parallel for schedule(static) if ((int64_t)n > ONE_HOT_OMP_ROWS)) \
+    for (size_t i = 0; i < n; i++) {                                                  \
+      int64_t idx = (int64_t)(*(const C_TYPE *)(lp + (intptr_t)i * lstride));         \
+      if (idx >= 0 && (size_t)idx < nc)                                               \
+        op[i * nc + (size_t)idx] = 1.0;                                               \
+    }                                                                                 \
   }
 
 GENERATE_INT_NUMC_TYPES(DEFINE_ONE_HOT_KERN)

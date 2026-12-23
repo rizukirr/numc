@@ -10,17 +10,12 @@
 #define GEMMSUP_MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 
-constexpr unsigned long GEMMSUP_RVV_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
-
-/* OMP gate for gemmsup: parallelize from ~128^3 and up. */
+/* Use threads above this many multiply-adds (M x K x N), about 100^3. */
 constexpr unsigned long long GEMMSUP_RVV_OMP_THRESHOLD = 1ULL << 20;
 
-/* =================================================================
-   Float32 unpacked scalable micro-kernel (RVV)
-   MR=6, NR=vsetvlmax_e32m2 (LMUL=m2), natural tail via vsetvl.
-   8x K-loop unroll. RVV's vfmacc_vf uses scalar operand directly
-   (no broadcast register needed).
-   ================================================================= */
+/* -- f32 kernel without packing, 6 rows x 2 registers ------------
+ *
+ * A is multiplied straight from memory, so it needs no register. */
 
 static inline void gemmsup_ukernel_f32_6xVL(const float *a, const float *b,
                                             float *c, size_t kc, size_t nr,
@@ -125,11 +120,7 @@ static inline void gemmsup_f32_rvv(const float *a, const float *b, float *out,
   }
 }
 
-/* =================================================================
-   Float64 unpacked scalable micro-kernel (RVV)
-   MR=6 (bumped from 4), NR=vsetvlmax_e64m2 (LMUL=m2)
-   8x K-loop unroll. vfmacc_vf uses scalar operand directly.
-   ================================================================= */
+/* -- f64 kernel without packing, 6 rows x 2 registers ------------ */
 
 static inline void gemmsup_ukernel_f64_6xVL(const double *a, const double *b,
                                             double *c, size_t kc, size_t nr,

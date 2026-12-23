@@ -35,14 +35,7 @@ static const NumcReductionKernel sum_table[] = {
 
 #undef R
 
-/* -- Fused row-reduce kernels for axis fast path -----------------
- *
- * Process all rows in a single call, eliminating per-row function
- * pointer overhead. Compiler sees the full nested loop, enabling
- * software pipelining and load/compute overlap.
- *
- * Each d[i] is independent across columns, so the inner loop
- * auto-vectorizes (vpaddd/vaddps for sum). */
+/* -- Sum of all rows in one call, for axis reductions ------------- */
 
 #define STAMP_SUM_FUSED(TE, CT)                                               \
   static void _sum_fused_##TE(const char *restrict base, intptr_t row_stride, \

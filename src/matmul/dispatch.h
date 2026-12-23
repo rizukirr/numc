@@ -1,7 +1,3 @@
-/**
- * @file dispatch.h
- * @brief Matmul shape validation.
- */
 #ifndef NUMC_MATH_MATMUL_DISPATCH_H
 #define NUMC_MATH_MATMUL_DISPATCH_H
 
@@ -9,14 +5,6 @@
 #include "numc/error.h"
 #include <stdint.h>
 
-/**
- * @brief Validate shapes and types for matrix multiplication.
- *
- * @param a   First input matrix.
- * @param b   Second input matrix.
- * @param out Output matrix.
- * @return 0 on success, negative error code on failure.
- */
 static inline int _check_matmul(const struct NumcArray *a,
                                 const struct NumcArray *b,
                                 struct NumcArray *out) {

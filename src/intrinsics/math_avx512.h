@@ -1,9 +1,5 @@
-/**
- * @file math_avx512.h
- * @brief Vectorized math intrinsics for AVX-512.
- *
- * Mirrors math_avx2.h with 16-wide float32 and 8-wide float64 processing.
- */
+/* log, exp, tanh, sigmoid, sin and cos for AVX-512. Same algorithms as
+ * math_avx2.h. */
 #ifndef NUMC_MATH_AVX512_H
 #define NUMC_MATH_AVX512_H
 

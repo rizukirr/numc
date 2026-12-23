@@ -8,19 +8,12 @@
 
 #define GEMMSUP_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/* OMP gate for gemmsup: parallelize from ~128^3 and up. */
+/* Use threads above this many multiply-adds (M x K x N), about 100^3. */
 constexpr unsigned long long GEMMSUP_AVX2_OMP_THRESHOLD = 1ULL << 20;
 
-/* Threshold: M*K*N below which we use unpacked kernels.
- * Packing overhead dominates for matrices <= ~128x128. */
-constexpr unsigned long GEMMSUP_AVX2_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
-
-/* =================================================================
-   Float32 unpacked 6x16 micro-kernel
-   Reads directly from strided A and B -- no packing needed.
-   Same register tile as packed kernel (12 YMM accumulators +
-   B loads + A bcast).
-   ================================================================= */
+/* -- f32 6x16 kernel without packing -----------------------------
+ *
+ * 12 accumulators + 2 for B + 2 for A = all 16 registers. */
 
 static inline void gemmsup_ukernel_f32_6x16(const float *a, const float *b,
                                             float *c, size_t kc, intptr_t rsa,
@@ -143,9 +136,7 @@ static inline void gemmsup_f32_avx2(const float *a, const float *b, float *out,
   }
 }
 
-/* =================================================================
-   Float64 unpacked 6x8 micro-kernel
-   ================================================================= */
+/* -- f64 6x8 kernel without packing -------------------------- */
 
 static inline void gemmsup_ukernel_f64_6x8(const double *a, const double *b,
                                            double *c, size_t kc, intptr_t rsa,
@@ -267,10 +258,7 @@ static inline void gemmsup_f64_avx2(const double *a, const double *b,
   }
 }
 
-/* =================================================================
-   Int32 unpacked 6x16 micro-kernel
-   Same tile as f32 but uses vpmulld + vpaddd instead of FMA.
-   ================================================================= */
+/* -- i32 6x16 kernel without packing --------------------------------- */
 
 static inline void gemmsup_ukernel_i32_6x16(const int32_t *a, const int32_t *b,
                                             int32_t *c, size_t kc, intptr_t rsa,
@@ -399,12 +387,7 @@ static inline void gemmsup_u32_avx2(const uint32_t *a, const uint32_t *b,
                    N, rsa, csa, rsb, rso);
 }
 
-/* =================================================================
-   Int16 unpacked 6x32 micro-kernel
-   Each YMM holds 16 i16 elements, so NR=32 needs 2 YMM loads per
-   B-row.  12 accumulators + 2 B loads + 2 A broadcasts = 16 YMM.
-   Uses vpmullw (sign-agnostic truncated multiply) + vpaddw.
-   ================================================================= */
+/* -- i16 6x32 kernel without packing --------------------------------- */
 
 static inline void gemmsup_ukernel_i16_6x32(const int16_t *a, const int16_t *b,
                                             int16_t *c, size_t kc, intptr_t rsa,
@@ -533,17 +516,9 @@ static inline void gemmsup_u16_avx2(const uint16_t *a, const uint16_t *b,
                    N, rsa, csa, rsb, rso);
 }
 
-/* =================================================================
-   Int64 unpacked 6x8 micro-kernel
-   Same tile as f64 (MR=6, NR=8).  AVX2 lacks vpmullq, so we use a
-   widening-multiply helper that computes lower 64 bits via three
-   vpmuludq operations.  Works for both signed and unsigned
-   (two's complement truncation).
-   ================================================================= */
+/* -- i64 6x8 kernel without packing ---------------------------------- */
 
-/* 64-bit multiply helper (no vpmullq on AVX2).
- * Computes lower 64 bits of a*b using three vpmuludq operations.
- * Works for both signed and unsigned (two's complement truncation). */
+/* Low 64 bits of a*b. AVX2 has no 64-bit multiply. */
 static inline __m256i _mm256_mullo_epi64_avx2(__m256i a, __m256i b) {
   __m256i lo = _mm256_mul_epu32(a, b);
   __m256i a_hi = _mm256_srli_epi64(a, 32);
@@ -670,13 +645,9 @@ static inline void gemmsup_u64_avx2(const uint64_t *a, const uint64_t *b,
                    N, rsa, csa, rsb, rso);
 }
 
-/* =================================================================
-   Int8 unpacked 6x16 micro-kernel
-   Accumulates in i32 to avoid overflow, stores back as (int8_t).
-   Each B load converts 8 i8 -> 8 i32 via _mm256_cvtepi8_epi32.
-   NR=16 output columns = 2 YMM vectors of 8 i32 each.
-   12 accumulators (6 rows x 2 halves) + 2 B loads + 2 A bcast = 16 YMM.
-   ================================================================= */
+/* -- i8 6x16 kernel without packing -----------------------------------
+ *
+ * Sums are kept as 32-bit. Stores wrap to 8 bits. */
 
 static inline __m256i _gemmsup_load_i8_to_i32(const int8_t *ptr) {
   return _mm256_cvtepi8_epi32(_mm_loadl_epi64((const __m128i *)ptr));
@@ -793,11 +764,7 @@ static inline void gemmsup_i8_avx2(const int8_t *a, const int8_t *b,
   }
 }
 
-/* =================================================================
-   UInt8 unpacked 6x16 micro-kernel
-   Same structure as i8 but uses _mm256_cvtepu8_epi32 for unsigned
-   extension, and stores as (uint8_t).
-   ================================================================= */
+/* -- u8 6x16 kernel without packing ---------------------------------- */
 
 static inline __m256i _gemmsup_load_u8_to_i32(const uint8_t *ptr) {
   return _mm256_cvtepu8_epi32(_mm_loadl_epi64((const __m128i *)ptr));

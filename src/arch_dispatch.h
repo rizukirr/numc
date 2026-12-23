@@ -1,10 +1,4 @@
-/**
- * @file arch_dispatch.h
- * @brief Compile-time architecture detection for SIMD dispatch.
- *
- * Defines NUMC_HAVE_AVX512, NUMC_HAVE_AVX2, NUMC_HAVE_NEON, and
- * NUMC_HAVE_RVV based on compiler-defined feature macros.
- */
+/* NUMC_HAVE_<ISA> is 1 when the compiler targets that instruction set. */
 #ifndef NUMC_ARCH_DISPATCH_H
 #define NUMC_ARCH_DISPATCH_H
 

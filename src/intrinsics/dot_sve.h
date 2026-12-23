@@ -7,13 +7,6 @@
 
 // clang-format off
 
-/*
- * SVE dot products — scalable vector length.
- *
- * SVE vectors have hardware-determined length (128–2048 bits).
- * svcntw() returns elements per vector for 32-bit, etc.
- * All loops use predicated operations with svwhilelt for clean tail handling.
- */
 
 /* -- float dot products ------------------------------------------------ */
 

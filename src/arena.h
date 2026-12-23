@@ -57,145 +57,39 @@ extern "C" {
 
 #endif
 
-// -----------------------------------------------------------------------------
-// PUBLIC API (opaque handles)
-// -----------------------------------------------------------------------------
 
-/**
- * @brief Opaque handle for an Arena allocator.
- *
- * The internal structure is hidden from users unless
- * `ARENA_IMPLEMENTATION` is defined. The arena manages memory using
- * fixed-size blocks and fast bump-pointer allocation.
+/* Allocator that hands out memory from large blocks and frees it all at once.
  */
 typedef struct Arena Arena;
 
-/**
- * @brief Checkpoint structure for saving/restoring arena state.
- *
- * Represents a specific point in the arena's allocation history.
- * Can be used to restore the arena to a previous state, effectively
- * freeing all allocations made after the checkpoint while keeping
- * allocations made before it.
- */
+/* A saved position. Restoring it frees everything allocated later. */
 typedef struct ArenaCheckpoint {
   struct ArenaBlock *block; // Block pointer at checkpoint
   size_t index;             // Index within block at checkpoint
 } ArenaCheckpoint;
 
-/**
- * @brief Create a new arena allocator.
- *
- * This allocates an `Arena` structure but does **not** allocate any memory
- * blocks yet. Blocks are lazily allocated on the first call to `arena_alloc()`.
- *
- * @param default_block_size  The size (in bytes) of each allocated block.
- *                            Larger allocations will allocate a block sized
- *                            exactly large enough for the request.
- *
- * @return Pointer to a newly initialized Arena, or nullptr if allocation fails.
- */
+/* The first block is allocated on the first arena_alloc(). */
 Arena *arena_create(size_t default_block_size);
 
-/**
- * @brief Allocate memory from the arena with a specific alignment.
- *
- * The arena grows by allocating new blocks when needed. Allocations never
- * return memory to the system until `arena_free()` is called.
- *
- * @param arena      Pointer to a valid Arena instance.
- * @param size       Number of bytes to allocate.
- * @param alignment  Alignment requirement (must be power of two).
- *
- * @return Pointer to allocated memory, or nullptr on failure.
- */
+/* alignment must be a power of two. nullptr on failure. */
 void *arena_alloc(Arena *arena, size_t size, size_t alignment);
 
-/**
- * @brief Reset the arena state for reuse.
- *
- * All blocks remain allocated, but their internal `index` pointers are reset
- * to zero. This effectively frees all previously allocated memory but retains
- * the capacity.
- *
- * Behavior note:
- * - The implementation resets **all blocks**.
- * - A different design may free all but the first block.
- *
- * @param arena  Pointer to an Arena instance.
- */
+/* Forget all allocations but keep the blocks for reuse. */
 void arena_reset(Arena *arena);
 
-/**
- * @brief Release all memory owned by the arena.
- *
- * This frees all blocks and the Arena structure itself. After this call,
- * the arena pointer must not be used.
- *
- * @param arena  Pointer to an Arena instance.
- */
+/* Free the arena and everything in it. */
 void arena_free(Arena *arena);
 
-/**
- * @brief Save current arena state as a checkpoint.
- *
- * Returns a checkpoint representing the current allocation position.
- * Allocations made after this point can be freed by restoring to this
- * checkpoint using arena_restore(), while allocations made before remain
- * intact.
- *
- * Supports nested checkpoints - multiple checkpoints can be saved and
- * restored independently.
- *
- * @param arena Pointer to Arena instance
- * @return Checkpoint representing current state
- *
- * @example Basic usage:
- *   Arena *arena = arena_create(4096);
- *   void *persistent = arena_alloc(arena, 1024, 8);
- *
- *   ArenaCheckpoint cp = arena_checkpoint(arena);
- *
- *   for (int i = 0; i < 1000; i++) {
- *       void *temp = arena_alloc(arena, 512, 8);
- *       // Use temp...
- *       arena_restore(arena, cp);  // Free temp, keep persistent
- *   }
- */
+/* Save the current position. Checkpoints can be nested. */
 ArenaCheckpoint arena_checkpoint(Arena *arena);
 
-/**
- * @brief Restore arena to a previous checkpoint.
- *
- * Resets the arena's allocation position to the saved checkpoint state.
- * All allocations made after the checkpoint are effectively freed
- * (their memory becomes available for reuse).
- *
- * IMPORTANT:
- * - The checkpoint must be valid (from the same arena)
- * - Using a checkpoint after arena_reset() or arena_free() is undefined
- * behavior
- * - Debug builds include validation checks via assertions
- *
- * @param arena Pointer to Arena instance
- * @param checkpoint Previously saved checkpoint from arena_checkpoint()
- */
+/* Free everything allocated after the checkpoint. It must come from this arena,
+ * and arena_reset() or arena_free() makes it invalid. */
 void arena_restore(Arena *arena, ArenaCheckpoint checkpoint);
 
-// -----------------------------------------------------------------------------
-// IMPLEMENTATION
-// -----------------------------------------------------------------------------
 #ifdef ARENA_IMPLEMENTATION
 
-/**
- * @brief Internal structure representing a memory block.
- *
- * Each block contains:
- *   - `next` pointer (linked list)
- *   - `capacity` total size of the block
- *   - `index` current write position
- *   - `data[]` flexible array member (actual memory region)
- */
+/* index is the number of bytes of data already used. */
 #ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable : 4200) /* C99 flexible array member */
@@ -210,35 +104,14 @@ struct ArenaBlock {
 #pragma warning(pop)
 #endif
 
-/**
- * @brief Internal arena structure.
- *
- * Fields:
- *   - `head`    → first allocated block
- *   - `current` → block currently accepting allocations
- *   - `default_block_size` → minimum block size
- */
+
 struct Arena {
   struct ArenaBlock *head;
   struct ArenaBlock *current;
   size_t default_block_size;
 };
-/**
- * @brief Compute padding needed to align a pointer.
- *
- * This uses a bitmask trick (requires alignment to be power of two):
- *
- *   padding = (-ptr) & (alignment - 1)
- *
- * This ensures:
- *   - If pointer is already aligned → padding = 0
- *   - Otherwise → padding = minimal offset to align
- *
- * @param ptr        Pointer value as integer.
- * @param alignment  Required alignment (must be power of two).
- *
- * @return Number of bytes of padding needed.
- */
+
+/* Bytes needed to move ptr up to a multiple of alignment, a power of two. */
 static size_t align_up(uintptr_t ptr, size_t alignment) {
   return ((size_t)0 - (size_t)ptr) & (alignment - 1);
 }

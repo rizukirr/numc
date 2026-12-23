@@ -1,10 +1,4 @@
-/**
- * @file helpers.h
- * @brief Pairwise summation and multi-accumulator helpers for reductions.
- *
- * Provides numerically stable summation routines that maintain O(log n)
- * error growth, along with 4-way unrolled accumulation for better ILP.
- */
+/* Sum, max and min for floats with 8 accumulators, so they vectorize. */
 #ifndef NUMC_REDUCTION_HELPERS_H
 #define NUMC_REDUCTION_HELPERS_H
 
@@ -28,30 +22,16 @@
 #include "intrinsics/reduce_rvv.h"
 #endif
 
-/* -- Pairwise summation for float types ------------------------------
+/* -- Pairwise summation ------------------------------------------------
  *
- * IEEE-754 non-associativity prevents the compiler from vectorizing
- * a serial `acc += val` loop — it emits scalar vaddss/vaddsd with a
- * single accumulator (latency-bound, ~4 cycles per add).
+ * A single accumulator cannot vectorize, because float addition must keep its
+ * order. 8 accumulators fill one AVX2 register for float, two for double.
+ * Splitting the array in halves keeps the rounding error at O(log n).
  *
- * Pairwise summation uses 8 independent accumulators in the leaf,
- * which the SLP vectorizer packs into vaddps/vaddpd (throughput-bound,
- * 8 or 4 floats per vector add). Recursive splitting keeps the
- * accumulators independent across blocks.
- *
- * Block size 128: standard pairwise-summation block size.
- * 8 accumulators: fills one ymm (float32) or two ymm (float64).
- */
+ * 128 elements per leaf is the block size NumPy uses. */
 
 constexpr int PAIRWISE_BLOCKSIZE = 128;
 
-/**
- * @brief Pairwise summation for float32 (accurate and vectorizable).
- *
- * @param a Pointer to the float32 data.
- * @param n Number of elements.
- * @return Sum of all elements.
- */
 static inline float _pairwise_sum_f32(const float *restrict a, size_t n) {
   if (n <= PAIRWISE_BLOCKSIZE) {
     float r0 = 0, r1 = 0, r2 = 0, r3 = 0;
@@ -76,13 +56,6 @@ static inline float _pairwise_sum_f32(const float *restrict a, size_t n) {
   return _pairwise_sum_f32(a, half) + _pairwise_sum_f32(a + half, n - half);
 }
 
-/**
- * @brief Pairwise summation for float64 (accurate and vectorizable).
- *
- * @param a Pointer to the float64 data.
- * @param n Number of elements.
- * @return Sum of all elements.
- */
 static inline double _pairwise_sum_f64(const double *restrict a, size_t n) {
   if (n <= PAIRWISE_BLOCKSIZE) {
     double r0 = 0, r1 = 0, r2 = 0, r3 = 0;
@@ -107,15 +80,9 @@ static inline double _pairwise_sum_f64(const double *restrict a, size_t n) {
   return _pairwise_sum_f64(a, half) + _pairwise_sum_f64(a + half, n - half);
 }
 
-/* -- Multi-accumulator max/min for float types -------------------------
+/* -- Max and min ------------------------------------------------------
  *
- * Same technique as pairwise summation: 8 independent accumulators
- * that the SLP vectorizer packs into vmaxps/vminps (float32) or
- * vmaxpd/vminpd (float64).
- *
- * Unlike pairwise sum, no recursion needed — max/min is exact
- * (no rounding error), so a flat multi-accumulator loop suffices.
- */
+ * Also 8 accumulators. They do not round, so no splitting is needed. */
 
 #define NUMC_VMAX(a, b) ((a) > (b) ? (a) : (b))
 #define NUMC_VMIN(a, b) ((a) < (b) ? (a) : (b))

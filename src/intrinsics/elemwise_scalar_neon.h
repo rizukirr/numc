@@ -1,12 +1,5 @@
-/**
- * @file elemwise_scalar_neon.h
- * @brief NEON scalar arithmetic kernels for all 10 types.
- *
- * Operations: add_scalar, sub_scalar, mul_scalar
- *
- * Special cases: i64/u64 mul_scalar (scalar fallback, no native NEON
- * 64-bit multiply instruction).
- */
+/* add, sub and mul with a scalar for NEON. 64-bit multiply is scalar, because
+ * NEON lacks it. */
 #ifndef NUMC_ELEMWISE_SCALAR_NEON_H
 #define NUMC_ELEMWISE_SCALAR_NEON_H
 
@@ -14,9 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * Generic macros for signed int, unsigned int, float scalar ops
- * ================================================================ */
+/* -- Generic macros for signed int, unsigned int, float scalar ops ---- */
 
 #define FAST_SCAL_SINT_NEON(OP, SFX, CT, W, VPV, VEC_OP, TAIL_EXPR)        \
   static inline void _fast_##OP##_scalar_##SFX##_neon(                     \

@@ -10,16 +10,12 @@
 #define GEMMSUP_MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 
-constexpr unsigned long GEMMSUP_NEON_FLOPS_THRESHOLD = 128UL * 128UL * 128UL;
-
-/* OMP gate for gemmsup: parallelize from ~128^3 and up. */
+/* Use threads above this many multiply-adds (M x K x N), about 100^3. */
 constexpr unsigned long long GEMMSUP_NEON_OMP_THRESHOLD = 1ULL << 20;
 
-/* =================================================================
-   Float32 unpacked 6x12 micro-kernel (NEON 128-bit)
-   6 rows x 12 cols = 18 accumulators (float32x4_t) + 3 B + 2 A = 23 regs
-   8x K-loop unroll with 2 alternating A broadcast registers.
-   ================================================================= */
+/* -- f32 6x12 kernel without packing -----------------------------
+ *
+ * 18 accumulators + 3 for B + 2 for A = 23 of 32 registers. */
 
 static inline void gemmsup_ukernel_f32_6x12(const float *a, const float *b,
                                             float *c, size_t kc, intptr_t rsa,
@@ -155,12 +151,7 @@ static inline void gemmsup_f32_neon(const float *a, const float *b, float *out,
   }
 }
 
-/* =================================================================
-   Float64 unpacked 6x8 micro-kernel (NEON 128-bit)
-   6 rows x 8 cols = 24 accumulators (float64x2_t) + 4 B + 2 A = 30 regs
-   Bumped from MR=4 to MR=6 to better utilize register file.
-   8x K-loop unroll with 2 alternating A broadcast registers.
-   ================================================================= */
+/* -- f64 6x8 kernel without packing -------------------------- */
 
 static inline void gemmsup_ukernel_f64_6x8(const double *a, const double *b,
                                            double *c, size_t kc, intptr_t rsa,

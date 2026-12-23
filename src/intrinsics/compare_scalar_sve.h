@@ -1,11 +1,4 @@
-/**
- * @file compare_scalar_sve.h
- * @brief SVE scalar comparison kernels — uint8 output (0/1).
- *
- * All comparison functions output uint8_t* (boolean as 0/1).
- * SVE uses predicated loops with svwhilelt for natural tail handling.
- * Scalar-immediate compare variants (svcmpeq_n_*) avoid broadcast.
- */
+/* Comparisons with a scalar, SVE. See compare_sve.h. */
 #ifndef NUMC_COMPARE_SCALAR_SVE_H
 #define NUMC_COMPARE_SCALAR_SVE_H
 

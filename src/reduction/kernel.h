@@ -1,11 +1,4 @@
-/**
- * @file kernel.h
- * @brief Reduction kernel typedefs and X-macro generators.
- *
- * Provides DEFINE_REDUCTION_KERNEL and DEFINE_BINARY_REDUCTION_KERNEL
- * that expand via GENERATE_NUMC_TYPES to produce per-dtype reduction
- * functions with optional OpenMP parallel reduction.
- */
+/* Kernel types, and the macros that generate one kernel per dtype. */
 #ifndef NUMC_REDUCTION_KERNEL_H
 #define NUMC_REDUCTION_KERNEL_H
 
@@ -77,16 +70,12 @@ typedef void (*NumcBinaryReductionKernel)(const char *a, const char *b,
     *(C_TYPE *)out = acc;                                                      \
   }
 
-/* Float reduction kernel with OMP-parallel vectorized helper.
- * Used for sum (pairwise), max, min — replaces hand-written copies.
+/* Float sum, max and min, threaded for large contiguous arrays.
  *
- * HELPER_FN:    vectorized helper, e.g. _pairwise_sum_f32, _vec_max_f64
- * OMP_OP:       OMP reduction clause operator (+, max, min)
- * COMBINE:      how per-thread result merges into global
- *               sum: global += local
- *               max: if (local > global) global = local
- *               min: if (local < global) global = local
- * STRIDED_EXPR: fallback expression for non-contiguous (uses acc, val)
+ * HELPER_FN:    reduces one chunk, e.g. _pairwise_sum_f32
+ * OMP_OP:       reduction clause operator: +, max or min
+ * COMBINE:      merges local into global
+ * STRIDED_EXPR: merges val into acc for non-contiguous data
  */
 #define DEFINE_FLOAT_REDUCTION_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, INIT, \
                                       HELPER_FN, OMP_OP, COMBINE,       \
@@ -127,18 +116,8 @@ typedef void (*NumcBinaryReductionKernel)(const char *a, const char *b,
     }                                                                   \
   }
 
-/* Arg-reduction kernel: finds the INDEX of the max/min element.
- * Output is always int64_t regardless of input type.
- *
- * Two-pass algorithm for contiguous data:
- *   Pass 1: find extreme value (auto-vectorizes to vpmaxsb/vmaxps etc.)
- *   Pass 2: find first index matching that value (early-exit scan)
- * Data stays cache-hot between passes. Pass 1 is the bottleneck;
- * pass 2 exits on the first match.
- *
- * Integer variant: pass 1 ternary auto-vectorizes directly.
- * Float variant: uses multi-accumulator helper (same as max/min kernels)
- * because single-accumulator float ternary doesn't auto-vectorize. */
+/* Index of the max or min, always int64. Contiguous data takes two passes: find
+ * the value, which vectorizes, then find where it first occurs. */
 #define DEFINE_ARGREDUCTION_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, INIT, CMP) \
   static void _kern_##OP_NAME##_##TYPE_ENUM(const char *a, char *out,     \
                                             size_t n, intptr_t sa) {      \
@@ -176,11 +155,9 @@ typedef void (*NumcBinaryReductionKernel)(const char *a, const char *b,
     }                                                                     \
   }
 
-/* Float arg-reduction: chunked single-pass algorithm.
- * Each chunk uses multi-accumulator helper (SLP-vectorizes to vmaxps/vminps)
- * to find the chunk-local extreme. Only when a chunk beats the global best
- * do we scan within that chunk for the first matching index. Reads data
- * once (vs. two-pass), winning when data exceeds L3 cache. */
+/* Same for floats, one chunk at a time: a chunk is searched for the index only
+ * when it beats the best value so far. 1024 doubles are 8 KB, so the chunk is
+ * still in L1 for that search. */
 constexpr int NUMC_ARGCHUNK = 1024;
 
 #define DEFINE_FLOAT_ARGREDUCTION_KERNEL(OP_NAME, TYPE_ENUM, C_TYPE, INIT,     \

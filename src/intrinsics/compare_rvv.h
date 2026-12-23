@@ -1,18 +1,6 @@
-/**
- * @file compare_rvv.h
- * @brief RVV binary comparison kernels — uint8 output (0/1).
- *
- * All comparison functions output uint8_t* (boolean as 0/1).
- * RVV comparisons produce vbool masks, then convert to 0/1 uint8
- * via vmerge and store with vse8.
- *
- * For 8-bit types, input and output are both e8m4 — straightforward.
- * For wider types, the mask from a wider compare (e.g. vbool4 from e16m4)
- * must be used with a matching-ratio u8 LMUL:
- *   e16m4 (vbool4) → u8m2 (vbool4)
- *   e32m4 (vbool8) → u8m1 (vbool8)
- *   e64m4 (vbool16) → u8mf2 (vbool16)
- */
+/* Comparisons of two arrays, RVV. Results are uint8, 0 or 1. The output
+ * register group must hold as many values as the input: e16m4 and u8m2, e32m4
+ * and u8m1, e64m4 and u8mf2. */
 #ifndef NUMC_COMPARE_RVV_H
 #define NUMC_COMPARE_RVV_H
 
@@ -20,9 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* ====================================================================
- * 8-bit: input and output both e8m4 — direct path
- * ================================================================ */
+/* -- 8-bit: input and output both e8m4, direct path ------------------- */
 
 #define FAST_CMP_8_RVV(SFX, CT, VTYPE, SETVL, LOAD, BOOLBITS, CMPEQ, CMPGT, \
                        CMPLT, CMPGE, CMPLE)                                 \
@@ -133,17 +119,7 @@ FAST_CMP_8_RVV(u8, uint8_t, vuint8m4_t,
 /* clang-format on */
 #undef FAST_CMP_8_RVV
 
-/* ====================================================================
- * Wider types (16/32/64): load at native width, compare, produce
- * uint8 output via matching-ratio u8 LMUL merge + vse8.
- *
- * The mask type must match between the compare and the merge:
- *   e16m4 → vbool4 → use u8m2 (ratio 4) for merge/store
- *   e32m4 → vbool8 → use u8m1 (ratio 8) for merge/store
- *   e64m4 → vbool16 → use u8mf2 (ratio 16) for merge/store
- *
- * OLMU = output LMUL suffix for u8 (m2, m1, mf2)
- * ================================================================ */
+/* Wider types. OLMU is the output register group, from the list at the top. */
 
 #define FAST_CMP_WIDE_RVV(SFX, CT, VTYPE, SETVL, LOAD, BOOLBITS, OLMU, CMPEQ, \
                           CMPGT, CMPLT, CMPGE, CMPLE)                         \

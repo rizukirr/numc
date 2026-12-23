@@ -1,7 +1,4 @@
-/**
- * @file dispatch.h
- * @brief Reduction validation, contiguity checks, and dispatch helpers.
- */
+/* Shape checks, N-D iteration and kernel dispatch for reductions. */
 #ifndef NUMC_REDUCTION_DISPATCH_H
 #define NUMC_REDUCTION_DISPATCH_H
 
@@ -10,17 +7,7 @@
 #include <numc/error.h>
 #include <string.h>
 
-/* Check if the non-reduced dims of 'a' form a contiguous block.
- * Walk from last dim backwards (skipping reduction axis), verify
- * strides match C-order contiguous layout. */
-/**
- * @brief Check if the non-reduced dimensions of an array form a contiguous
- * block.
- *
- * @param a    Input array.
- * @param axis The reduction axis.
- * @return true if contiguous, false otherwise.
- */
+/* True if the dimensions other than axis are packed in row-major order. */
 static inline bool _iter_contiguous(const struct NumcArray *a, size_t axis) {
   size_t expected = a->elem_size;
   for (size_t i = a->dim; i-- > 0;) {
@@ -33,19 +20,6 @@ static inline bool _iter_contiguous(const struct NumcArray *a, size_t axis) {
   return true;
 }
 
-/**
- * @brief Recursive N-dimensional iteration for axis reduction.
- *
- * @param kern          Reduction kernel function.
- * @param a             Pointer to input data.
- * @param sa            Strides for input iteration space.
- * @param out           Pointer to output data.
- * @param so            Strides for output iteration space.
- * @param iter_shape    Shape of the iteration space (excluding reduction axis).
- * @param iter_ndim     Number of dimensions in the iteration space.
- * @param reduce_stride Stride along the reduction axis.
- * @param reduce_len    Length of the reduction axis.
- */
 static inline void _reduce_axis_nd(NumcReductionKernel kern, const char *a,
                                    const size_t *sa, char *out,
                                    const size_t *so, const size_t *iter_shape,
@@ -61,14 +35,6 @@ static inline void _reduce_axis_nd(NumcReductionKernel kern, const char *a,
   }
 }
 
-/**
- * @brief Dispatch a full reduction operation (all elements reduced to a
- * scalar).
- *
- * @param a     Input array.
- * @param out   Output array (scalar).
- * @param table Reduction kernel function table.
- */
 static inline void _reduce_full_op(const struct NumcArray *a,
                                    struct NumcArray *out,
                                    const NumcReductionKernel *table) {
@@ -78,10 +44,7 @@ static inline void _reduce_full_op(const struct NumcArray *a,
     kern((const char *)a->data, (char *)out->data, a->size,
          (intptr_t)a->elem_size);
   } else {
-    /* Non-contiguous: create a contiguous copy directly.
-     * Uses dimension collapsing for efficient chunk copying.
-     * Single allocation (vs. numc_array_copy + numc_array_contiguous
-     * which allocates twice and misses elements for strided views). */
+    /* Not contiguous: reduce a packed copy. */
     size_t cap = a->size * a->elem_size;
     char *buf = (char *)arena_alloc(a->ctx->arena, cap, NUMC_SIMD_ALIGN);
     if (!buf)
@@ -143,15 +106,6 @@ static inline void _reduce_full_op(const struct NumcArray *a,
   }
 }
 
-/**
- * @brief Dispatch a reduction operation along a specific axis.
- *
- * @param a       Input array.
- * @param axis    The axis to reduce.
- * @param keepdim If true, the reduced axis is kept with size 1.
- * @param out     Output array.
- * @param table   Reduction kernel function table.
- */
 static inline void _reduce_axis_op(const struct NumcArray *a, size_t axis,
                                    int keepdim, struct NumcArray *out,
                                    const NumcReductionKernel *table) {
@@ -159,10 +113,8 @@ static inline void _reduce_axis_op(const struct NumcArray *a, size_t axis,
   size_t reduce_len = a->shape[axis];
   intptr_t reduce_stride = (intptr_t)a->strides[axis];
 
-  /* Build iteration arrays: shape/strides with reduction axis removed.
-   * For input (a), skip the reduction axis.
-   * For output, skip the reduction axis when keepdim (it has size 1 there),
-   * otherwise out already has ndim-1 dims so index sequentially. */
+  /* Shape and strides without the reduced axis. With keepdim, out still has
+   * that axis, so skip it there too. */
   size_t iter_ndim = a->dim - 1;
   size_t iter_shape[NUMC_MAX_DIMENSIONS];
   size_t iter_sa[NUMC_MAX_DIMENSIONS];
@@ -210,14 +162,7 @@ static inline int _check_dot(const struct NumcArray *a,
     return NUMC_ERR_TYPE;
   }
 
-  /* dot behavior:
-   * 1. If both a and b are 1-D, inner product of vectors.
-   * 2. If both a and b are 2-D, matrix multiplication.
-   * 3. If either a or b is 0-D (scalar), it is equivalent to multiply(a, b).
-   * 4. If a is N-D and b is 1-D, sum-product over the last axis of a and b.
-   * 5. If a is N-D and b is M-D (M>=2), sum-product over last axis of a and
-   *    second-to-last axis of b.
-   */
+  /* The five cases are listed at numc_dot in math.h. */
 
   /* Case 3: Either is 0-D */
   if (a->dim == 0 || b->dim == 0) {
@@ -287,13 +232,6 @@ shape_err:
   return NUMC_ERR_SHAPE;
 }
 
-/**
- * @brief Validate full reduction operation.
- *
- * @param a   Input array.
- * @param out Output array.
- * @return 0 on success, negative error code on failure.
- */
 static inline int _check_reduce_full(const struct NumcArray *a,
                                      const struct NumcArray *out) {
   if (!a || !out) {
@@ -314,15 +252,6 @@ static inline int _check_reduce_full(const struct NumcArray *a,
   return 0;
 }
 
-/**
- * @brief Validate axis reduction operation.
- *
- * @param a       Input array.
- * @param axis    The reduction axis.
- * @param keepdim If true, the reduced axis is kept with size 1.
- * @param out     Output array.
- * @return 0 on success, negative error code on failure.
- */
 static inline int _check_reduce_axis(const struct NumcArray *a, int axis,
                                      int keepdim, const struct NumcArray *out) {
   if (!a || !out) {
@@ -403,13 +332,6 @@ static inline int _check_reduce_axis(const struct NumcArray *a, int axis,
   return 0;
 }
 
-/**
- * @brief Validate full arg-reduction operation (argmax/argmin).
- *
- * @param a   Input array.
- * @param out Output array (must be INT64 scalar).
- * @return 0 on success, negative error code on failure.
- */
 static inline int _check_argreduce_full(const struct NumcArray *a,
                                         const struct NumcArray *out) {
   if (!a || !out) {
@@ -432,15 +354,6 @@ static inline int _check_argreduce_full(const struct NumcArray *a,
   return 0;
 }
 
-/**
- * @brief Validate axis arg-reduction operation.
- *
- * @param a       Input array.
- * @param axis    The reduction axis.
- * @param keepdim If true, the reduced axis is kept with size 1.
- * @param out     Output array (must be INT64).
- * @return 0 on success, negative error code on failure.
- */
 static inline int _check_argreduce_axis(const struct NumcArray *a, int axis,
                                         int keepdim,
                                         const struct NumcArray *out) {

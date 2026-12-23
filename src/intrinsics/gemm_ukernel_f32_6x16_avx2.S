@@ -1,29 +1,25 @@
 /*
- * numc — dedicated AVX2 f32 6×16 packed GEMM micro-kernel
+ * f32 6x16 kernel for packed matmul, AVX2.
  *
  * void numc_gemm_ukernel_f32_6x16_avx2(
- *     const float *a,       // rdi — packed A micropanel (MR-column-panel)
- *     const float *b,       // rsi — packed B micropanel (NR-row-panel)
- *     float       *c,       // rdx — output tile (row 0)
- *     uint64_t     kc,      // rcx — K dimension of current block
- *     int64_t      rso,     // r8  — row stride of output C (in elements)
- *     int          first    // r9d — beta flag: 1 = zero accumulators, 0 = load C
+ *     const float *a,    // rdi: packed A
+ *     const float *b,    // rsi: packed B
+ *     float *c,          // rdx: first row of the output tile
+ *     uint64_t kc,       // rcx: number of steps
+ *     int64_t rso,       // r8:  row stride of c, in elements
+ *     int first          // r9d: 1 starts from zero, 0 adds to c
  * );
  *
- * SysV x86-64 ABI.  Callee-saved: rbx, rbp, r12–r15.
- * All 16 YMM registers are clobbered (caller-saved on SysV).
+ *   ymm0-ymm11   accumulators, 2 per row
+ *   ymm12, ymm13 current B row
+ *   ymm14, ymm15 broadcast A values
  *
- * Register map (YMM):
- *   ymm0–ymm11  : 12 accumulators (6 rows × 2 NR-halves)
- *   ymm12, ymm13: B pre-load vectors (cols 0–7, 8–15)
- *   ymm14, ymm15: A broadcast scratch (2 alternating)
+ * The B pointer is moved forward by 128, so that offsets fit in one
+ * signed byte and the loop stays small. 4 steps share one pointer update.
  *
- * Techniques:
- *   - BLIS-style pointer bias (+128 on B) for disp8 encoding
- *   - 4× K-unroll, single pointer advance per group
- *   - B pre-load at end of each K-iter for latency hiding
- *   - Software prefetch: 2× A per 4-unroll, 1× B per 4-unroll
- *   - C prefetch before compute + refresh before store
+ * Prefetch distances, which are empirical:
+ *   A: 256 bytes ahead, about 10 steps of 24 bytes
+ *   B: 640 bytes ahead, 10 steps of 64 bytes
  */
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -43,14 +39,6 @@ numc_gemm_ukernel_f32_6x16_avx2:
     push    %r12
     push    %r13
 
-    /* --- map SysV arguments to working registers --- */
-    /* rdi = a (A pointer)                              */
-    /* rsi = b (B pointer)                              */
-    /* rdx = c (C base pointer, row 0)                  */
-    /* rcx = kc                                         */
-    /* r8  = rso (row stride of C, in elements)         */
-    /* r9d = first (beta flag)                          */
-
     mov     %rdx, %rbx          /* rbx = c (free up rdx for computation)     */
     lea     (%rbx, %r8, 4), %r10 /* r10 = c + 1*rso (in bytes, rso*4)       */
     lea     (%r10, %r8, 4), %r11 /* r11 = c + 2*rso                         */
@@ -58,7 +46,7 @@ numc_gemm_ukernel_f32_6x16_avx2:
     lea     (%r12, %r8, 4), %r13 /* r13 = c + 4*rso                         */
     lea     (%r13, %r8, 4), %rbp /* rbp = c + 5*rso                         */
 
-    /* --- Bias B pointer by +128 for compact disp8 encoding --- */
+    /* --- Bias B pointer by +128 --- */
     add     $128, %rsi
 
     /* --- C prefetch (bring output tile into L1 before compute) --- */
@@ -104,7 +92,7 @@ numc_gemm_ukernel_f32_6x16_avx2:
     vmovups 32(%rbp),    %ymm11     /* C[row5, 8:15] */
 
 .Lf32_preload_b:
-    /* --- Pre-load first B vectors (BLIS-style, before loop entry) --- */
+    /* --- Pre-load first B vectors --- */
     vmovups -128(%rsi),  %ymm12     /* B[0:7]  */
     vmovups -96(%rsi),   %ymm13     /* B[8:15] */
 
@@ -116,8 +104,8 @@ numc_gemm_ukernel_f32_6x16_avx2:
     .p2align 5
 .Lf32_k_loop:
 
-    /* ===== K-iteration 0 ===== */
-    prefetcht0 256(%rdi)             /* A prefetch: 256 bytes = ~10.7 K-iters ahead */
+    /* K-iteration 0 */
+    prefetcht0 256(%rdi)
 
     vbroadcastss 0(%rdi),   %ymm14
     vbroadcastss 4(%rdi),   %ymm15
@@ -140,7 +128,7 @@ numc_gemm_ukernel_f32_6x16_avx2:
     vmovups      -64(%rsi), %ymm12  /* reload B for K-iter 1 */
     vmovups      -32(%rsi), %ymm13
 
-    /* ===== K-iteration 1 ===== */
+    /* K-iteration 1 */
     vbroadcastss 24(%rdi),  %ymm14
     vbroadcastss 28(%rdi),  %ymm15
     vfmadd231ps  %ymm14, %ymm12, %ymm0
@@ -162,8 +150,8 @@ numc_gemm_ukernel_f32_6x16_avx2:
     vmovups      0(%rsi),   %ymm12  /* reload B for K-iter 2 */
     vmovups      32(%rsi),  %ymm13
 
-    /* ===== K-iteration 2 ===== */
-    prefetcht0 304(%rdi)             /* A prefetch: 304 bytes ahead (second) */
+    /* K-iteration 2 */
+    prefetcht0 304(%rdi)
 
     vbroadcastss 48(%rdi),  %ymm14
     vbroadcastss 52(%rdi),  %ymm15
@@ -186,8 +174,8 @@ numc_gemm_ukernel_f32_6x16_avx2:
     vmovups      64(%rsi),  %ymm12  /* reload B for K-iter 3 */
     vmovups      96(%rsi),  %ymm13
 
-    /* ===== K-iteration 3 ===== */
-    prefetcht0 512(%rsi)             /* B prefetch: 512 bytes ahead (8 K-iters) */
+    /* K-iteration 3 */
+    prefetcht0 512(%rsi)
 
     vbroadcastss 72(%rdi),  %ymm14
     vbroadcastss 76(%rdi),  %ymm15
@@ -288,25 +276,11 @@ numc_gemm_ukernel_f32_6x16_avx2:
     END_FUNC(numc_gemm_ukernel_f32_6x16_avx2)
 
 /*
- * numc_gemm_f32_6x16_avx2_loop — IR-loop fused micro-kernel
+ * void numc_gemm_f32_6x16_avx2_loop(..., uint64_t mr_iters)
  *
- * void numc_gemm_f32_6x16_avx2_loop(
- *     const float *a,       // rdi — packed A (start of first MR panel)
- *     const float *b,       // rsi — packed B micropanel (constant across IR)
- *     float       *c,       // rdx — output C (row 0 of first MR tile)
- *     uint64_t     kc,      // rcx — K dimension
- *     int64_t      rso,     // r8  — row stride of output C (in elements)
- *     int          first,   // r9d — beta flag: 1 = zero, 0 = accumulate
- *     uint64_t     mr_iters // [rsp+8] — number of full MR (6-row) iterations
- * );
- *
- * Loops mr_iters times over the 6×16 micro-kernel body without returning
- * to C between tiles, eliminating vzeroupper + constant reload overhead.
- *
- * Per iteration:
- *   A (rdi): advances automatically by kc*MR*4 bytes from K-loop
- *   B (rsi): reset to original each iteration (same packed B strip)
- *   C (rdx): advances by MR*rso*4 bytes (6 rows)
+ * Runs the kernel above on mr_iters tiles, one below the other. Staying in
+ * assembly saves a call and a vzeroupper per tile. Same arguments, plus
+ * mr_iters on the stack.
  */
     .balign 32
     .globl numc_gemm_f32_6x16_avx2_loop

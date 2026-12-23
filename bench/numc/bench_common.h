@@ -1,15 +1,4 @@
-/*
- * bench/numc/bench_common.h — Shared benchmark infrastructure for numc
- *
- * Include this header in per-function benchmark files to get:
- * - Timer, min-time benchmark macro
- * - dtype arrays, dtype helpers
- * - fill_value / fill_value_exp / fill_pow_exp
- * - CSV output helpers
- *
- * All functions are static/static inline to avoid linker issues when
- * included from multiple translation units.
- */
+/* Timer, fill helpers and CSV output shared by the benchmarks. */
 
 #ifndef NUMC_BENCH_COMMON_H
 #define NUMC_BENCH_COMMON_H
@@ -28,6 +17,10 @@
 
 /* -- Config ---------------------------------------------------------- */
 
+/* Warmup runs load the caches and start the threads. The fastest of the timed
+ * runs is reported, so 200 only has to be enough to hit a quiet one. One
+ * million elements take 1 to 8 MB, enough to turn on threading for every dtype
+ * except the 8-bit ones. */
 #define BENCH_WARMUP 20
 #define BENCH_ITERS  200
 #define BENCH_SIZE   1000000

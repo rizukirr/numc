@@ -1,15 +1,4 @@
-/**
- * @file compare_scalar_avx512.h
- * @brief AVX-512 scalar comparison kernels — uint8 output (0/1).
- *
- * All comparison functions output uint8_t* (boolean as 0/1).
- * AVX-512 comparisons return mask registers; we convert to byte vectors:
- *   8-bit:  __mmask64 → _mm512_maskz_set1_epi8 → store 64 bytes
- *  16-bit:  __mmask32 → _mm256_maskz_set1_epi8 → store 32 bytes
- *  32-bit:  __mmask16 → _mm_maskz_set1_epi8    → store 16 bytes
- *  64-bit:  __mmask8  → _mm_maskz_set1_epi8((__mmask16)m) → storel 8 bytes
- * Float:   same as 32/64-bit integer mask widths.
- */
+/* Comparisons with a scalar, AVX-512. See compare_avx512.h. */
 #ifndef NUMC_COMPARE_SCALAR_AVX512_H
 #define NUMC_COMPARE_SCALAR_AVX512_H
 

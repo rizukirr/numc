@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+/* One line of text. Half is for the message, half for function, file and line.
+ */
 static constexpr int NUMC_ERROR_MSG_SIZE = 256;
 
 static thread_local char error_buf[NUMC_ERROR_MSG_SIZE];

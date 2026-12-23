@@ -4,10 +4,7 @@
 #include <numc/math.h>
 #include <string.h>
 
-/* -- Min reduction kernels -------------------------------------------
- *
- * Per-type INIT = type maximum so any element is <= INIT.
- * EXPR = val < acc ? val : acc. OMP reduction(min:acc). */
+/* -- Min: starts from the largest value of the type ----------- */
 
 #define MIN_EXPR val < acc ? val : acc
 

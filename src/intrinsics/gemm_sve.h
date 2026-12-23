@@ -7,32 +7,23 @@
 
 #define GEMM_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/*
- * Cache-blocking parameters for SVE packed GEMM.
- * SVE has scalable vector length (128-2048 bits, runtime-determined).
- * AArch64 SVE: 32 scalable vector registers (z0-z31) + 16 predicates (p0-p15).
- *
- * NR is runtime: NR = 2 * svcntw() for f32, NR = 2 * svcntd() for f64.
- * At 128-bit SVE: NR_f32 = 2*4 = 8,  NR_f64 = 2*2 = 4
- * At 256-bit SVE: NR_f32 = 2*8 = 16, NR_f64 = 2*4 = 8
- * At 512-bit SVE: NR_f32 = 2*16 = 32, NR_f64 = 2*8 = 16
- *
- * f32 8x(2*VL): 16 acc + 2 B + 8 A-broadcast = 26 regs (fits in 32).
- *   KC x NR sliver in L1: 256 x 32 x 4 = 32KB (worst case 512-bit)
- *   MC x KC panel  in L2: 128 x 256 x 4 = 128KB < 256KB
- *
- * f64 6x(2*VL): 12 acc + 2 B + 6 A-broadcast = 20 regs (fits in 32).
- *   KC x NR sliver in L1: 256 x 16 x 8 = 32KB (worst case 512-bit)
- *   MC x KC panel  in L2: 96 x 256 x 8 = 196KB < 256KB
- */
+/* Block sizes for packed matmul, the same as NEON. The names are explained in
+ * gemm_avx2.h. The vector length is only known at run time, so NR is 2 vectors:
+ * 8, 16 or 32 floats for 128, 256 or 512 bits, and half as many doubles. */
+/* 16 accumulators + 2 for B + 2 for A = 20 of 32 registers */
 constexpr int GEMM_SVE_F32_MR = 8;
-constexpr int GEMM_SVE_F32_MC = 128;
-constexpr int GEMM_SVE_F32_KC = 256;
+constexpr int GEMM_SVE_F32_MC = 128;  /* 128 x 256 x 4 B = 128 KB */
+constexpr int GEMM_SVE_F32_KC = 256;  /* 256 x 32 x 4 B = 32 KB at 512 bits */
+constexpr int GEMM_SVE_F32_NC = 4080; /* 256 x 4080 x 4 B = 4 MB */
 
+/* 12 accumulators + 2 for B + 2 for A = 16 of 32 registers */
 constexpr int GEMM_SVE_F64_MR = 6;
-constexpr int GEMM_SVE_F64_MC = 96;
-constexpr int GEMM_SVE_F64_KC = 256;
+constexpr int GEMM_SVE_F64_MC = 96;   /* 96 x 256 x 8 B = 192 KB */
+constexpr int GEMM_SVE_F64_KC = 256;  /* 256 x 16 x 8 B = 32 KB at 512 bits */
+constexpr int GEMM_SVE_F64_NC = 2048; /* 256 x 2048 x 8 B = 4 MB */
 
+/* Integer kernels do not pack, and the block sizes are not tuned. int8 sums are
+ * kept as 32-bit over all of K, so it has no KC. */
 constexpr int GEMM_SVE_I32_MR = 6;
 constexpr int GEMM_SVE_I32_MC = 72;
 constexpr int GEMM_SVE_I32_KC = 256;
@@ -41,20 +32,18 @@ constexpr int GEMM_SVE_I16_MR = 6;
 constexpr int GEMM_SVE_I16_MC = 72;
 constexpr int GEMM_SVE_I16_KC = 512;
 
-constexpr int GEMM_SVE_I64_MR = 6;
 constexpr int GEMM_SVE_I64_MC = 72;
 constexpr int GEMM_SVE_I64_KC = 64;
 
 constexpr int GEMM_SVE_I8_MR = 6;
 constexpr int GEMM_SVE_I8_MC = 72;
 
+/* Use threads above this many multiply-adds (M x K x N), about 100^3, as AVX2
+ * does. */
 constexpr int GEMM_SVE_OMP_THRESHOLD = 1 << 20;
 
-constexpr int GEMM_SVE_F32_NC = 4080;
-constexpr int GEMM_SVE_F64_NC = 2048;
-
-/* Maximum NR across all SVE implementations (2048-bit / 16-bit = 128 elems).
- * Used for stack-allocated temporary buffers. */
+/* Largest NR, for buffers on the stack: 2 vectors of 64 floats at 2048 bits,
+ * the longest vector SVE allows. */
 constexpr int GEMM_SVE_SVE_MAX_NR = 128;
 
 /* -- Float32 packing routines -------------------------------------------- */
@@ -297,12 +286,7 @@ static inline void gemm_pack_a_f64_sve(const double *a, double *packed,
   }
 }
 
-/* ===========================================================================
-   Float32: 8x(2*VL) micro-kernel
-   Uses svdup_f32(scalar) for A broadcast + svmla_f32_x for FMA.
-   16 accumulator regs (8 rows x 2 B-vectors), 2 B regs, 1 A broadcast.
-   ===========================================================================
- */
+/* -- f32 kernel, 8 rows x 2 vectors -------------------------------------- */
 
 /* Uses pre-loaded b0/b1 from outer scope; 2 alternating A broadcast regs
  * (av0/av1) to break dependency chains; loads NEXT B at end (BLIS pipeline). */
@@ -624,12 +608,7 @@ static inline void gemm_f32_sve(const float *a, const float *b, float *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Float64: 6x(2*VL) micro-kernel
-   Uses svdup_f64(scalar) for A broadcast + svmla_f64_x for FMA.
-   12 accumulator regs (6 rows x 2 B-vectors), 2 B regs, 1 A broadcast.
-   ===========================================================================
- */
+/* -- f64 kernel, 6 rows x 2 vectors -------------------------------------- */
 
 /* Uses pre-loaded b0/b1 from outer scope; 2 alternating A broadcast regs
  * (av0/av1) to break dependency chains; loads NEXT B at end (BLIS pipeline). */
@@ -927,10 +906,7 @@ static inline void gemm_f64_sve(const double *a, const double *b, double *out,
   numc_free(packed_b);
 }
 
-/* ===========================================================================
-   Int32/Uint32: 6x(2*VL) unpacked micro-kernel (svmla_s32_x)
-   ===========================================================================
- */
+/* -- Int32/Uint32: 6x(2*VL) unpacked micro-kernel (svmla_s32_x) ------- */
 
 static inline void gemm_ukernel_i32_sve(const int32_t *a, const int32_t *b,
                                         int32_t *c, size_t kc, intptr_t rsa,
@@ -1065,10 +1041,7 @@ static inline void gemm_u32_sve(const uint32_t *a, const uint32_t *b,
                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int16/Uint16: 6x(2*VL) unpacked micro-kernel (svmla_s16_x)
-   ===========================================================================
- */
+/* -- Int16/Uint16: 6x(2*VL) unpacked micro-kernel (svmla_s16_x) ------- */
 
 static inline void gemm_ukernel_i16_sve(const int16_t *a, const int16_t *b,
                                         int16_t *c, size_t kc, intptr_t rsa,
@@ -1203,10 +1176,7 @@ static inline void gemm_u16_sve(const uint16_t *a, const uint16_t *b,
                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int64/Uint64: scalar loop (no native 64-bit multiply in SVE base)
-   ===========================================================================
- */
+/* -- Int64/Uint64: scalar loop (no native 64-bit multiply in SVE base) ---- */
 
 static inline void gemm_edge_i64_sve(const int64_t *a, const int64_t *b,
                                      int64_t *c, size_t mr, size_t nr,
@@ -1249,10 +1219,8 @@ static inline void gemm_u64_sve(const uint64_t *a, const uint64_t *b,
                k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
-/* ===========================================================================
-   Int8: 6x(2*VL32) promoted micro-kernel (widen to i32, full-K accumulation)
-   ===========================================================================
- */
+/* -- Int8: 6x(2*VL32) promoted micro-kernel (widen to i32, full-K accumulation)
+ * ---- */
 
 static inline void gemm_ukernel_i8_sve(const int8_t *a, const int8_t *b,
                                        int8_t *c, size_t k_dim, intptr_t rsa,
@@ -1360,10 +1328,8 @@ static inline void gemm_i8_sve(const int8_t *a, const int8_t *b, int8_t *out,
   }
 }
 
-/* ===========================================================================
-   Uint8: 6x(2*VL32) promoted micro-kernel (widen to u32, full-K accumulation)
-   ===========================================================================
- */
+/* -- Uint8: 6x(2*VL32) promoted micro-kernel (widen to u32, full-K
+ * accumulation) ---- */
 
 static inline void gemm_ukernel_u8_sve(const uint8_t *a, const uint8_t *b,
                                        uint8_t *c, size_t k_dim, intptr_t rsa,

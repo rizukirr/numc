@@ -60,6 +60,7 @@ static inline int64_t _hsum_epi64_avx2(__m256i v) {
     a0 = add_fn(a0, a4);                                      \
   } while (0)
 
+/* Callers prefetch 256 or 512 elements ahead. Empirical. */
 #define PREFETCH2(a, b, off)                               \
   _mm_prefetch((const char *)((a) + (off)), _MM_HINT_T0);  \
   _mm_prefetch((const char *)((b) + (off)), _MM_HINT_T0)
