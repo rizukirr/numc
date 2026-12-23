@@ -1454,13 +1454,13 @@ static inline void gemm_ukernel_i8_6x8(const int8_t *a, const int8_t *b,
     c51 = vmlaq_s32(c51, av, b1);
   }
 
-  /* Narrow i32 -> i16 -> i8 with saturation, store 8 bytes per row */
+  /* Keep the low 8 bits and store 8 values per row */
 #define NEON_STORE_I8_ROW(cx0, cx1, row)  \
   do {                                    \
-    int16x4_t lo = vqmovn_s32(cx0);       \
-    int16x4_t hi = vqmovn_s32(cx1);       \
+    int16x4_t lo = vmovn_s32(cx0);        \
+    int16x4_t hi = vmovn_s32(cx1);        \
     int16x8_t p16 = vcombine_s16(lo, hi); \
-    int8x8_t p8 = vqmovn_s16(p16);        \
+    int8x8_t p8 = vmovn_s16(p16);         \
     vst1_s8(c + (row) * rso, p8);         \
   } while (0)
   NEON_STORE_I8_ROW(c00, c01, 0);
@@ -1554,10 +1554,10 @@ static inline void gemm_ukernel_u8_6x8(const uint8_t *a, const uint8_t *b,
 
 #define NEON_STORE_U8_ROW(cx0, cx1, row)   \
   do {                                     \
-    uint16x4_t lo = vqmovn_u32(cx0);       \
-    uint16x4_t hi = vqmovn_u32(cx1);       \
+    uint16x4_t lo = vmovn_u32(cx0);        \
+    uint16x4_t hi = vmovn_u32(cx1);        \
     uint16x8_t p16 = vcombine_u16(lo, hi); \
-    uint8x8_t p8 = vqmovn_u16(p16);        \
+    uint8x8_t p8 = vmovn_u16(p16);         \
     vst1_u8(c + (row) * rso, p8);          \
   } while (0)
   NEON_STORE_U8_ROW(c00, c01, 0);

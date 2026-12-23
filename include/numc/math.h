@@ -6,7 +6,7 @@
 typedef struct NumcArray NumcArray;
 
 /* Every function returns 0 on success and a negative error code on failure.
- * Views and slices work as inputs and outputs, except in matmul (see there). */
+ * Views and slices work as inputs and outputs. */
 
 /* --- Arithmetic: out = a op b --- */
 
@@ -116,8 +116,8 @@ NUMC_API int numc_argmin_axis(const NumcArray *a, int axis, int keepdim,
 
 /* --- Linear algebra --- */
 
-/** (M, K) @ (K, N) = (M, N). The rows of b and out must be packed: call
- * numc_array_contiguous() on a transposed b first. */
+/** (M, K) @ (K, N) = (M, N). Integers wrap around on overflow. If b or out is
+ * transposed or has gaps between columns, it works on a temporary copy. */
 NUMC_API int numc_matmul(const NumcArray *a, const NumcArray *b,
                          NumcArray *out);
 /**
@@ -129,8 +129,7 @@ NUMC_API int numc_matmul(const NumcArray *a, const NumcArray *b,
  * - N-D and M-D: over the last axis of a and the second-to-last axis of b.
  */
 NUMC_API int numc_dot(const NumcArray *a, const NumcArray *b, NumcArray *out);
-/** numc_matmul without SIMD, for testing. All three arrays must be contiguous.
- */
+/** numc_matmul without SIMD, for testing. */
 NUMC_API int numc_matmul_naive(const NumcArray *a, const NumcArray *b,
                                NumcArray *out);
 

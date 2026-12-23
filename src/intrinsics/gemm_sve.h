@@ -1264,16 +1264,11 @@ static inline void gemm_ukernel_i8_sve(const int8_t *a, const int8_t *b,
     c51 = svmla_s32_x(pt32, c51, av, b1);
   }
 
-  /* Narrow i32 -> i8 with saturation and store.
-   * Use svst1b_s32 to narrow-store i32 as i8 (truncates). We clamp first. */
-#define SVE_STORE_I8_ROW(cx0, cx1, row)                     \
-  do {                                                      \
-    svint32_t lo = svmax_s32_x(pt32, cx0, svdup_s32(-128)); \
-    lo = svmin_s32_x(pt32, lo, svdup_s32(127));             \
-    svint32_t hi = svmax_s32_x(pt32, cx1, svdup_s32(-128)); \
-    hi = svmin_s32_x(pt32, hi, svdup_s32(127));             \
-    svst1b_s32(pt32, c + (row) * rso, lo);                  \
-    svst1b_s32(pt32, c + (row) * rso + vl32, hi);           \
+  /* svst1b stores the low 8 bits */
+#define SVE_STORE_I8_ROW(cx0, cx1, row)            \
+  do {                                             \
+    svst1b_s32(pt32, c + (row) * rso, cx0);        \
+    svst1b_s32(pt32, c + (row) * rso + vl32, cx1); \
   } while (0)
   SVE_STORE_I8_ROW(c00, c01, 0);
   SVE_STORE_I8_ROW(c10, c11, 1);
@@ -1372,14 +1367,11 @@ static inline void gemm_ukernel_u8_sve(const uint8_t *a, const uint8_t *b,
     c51 = svmla_u32_x(pt32, c51, av, b1);
   }
 
-  /* Narrow u32 -> u8 with saturation and store.
-   * Clamp to [0, 255], then use svst1b_u32 to narrow-store. */
-#define SVE_STORE_U8_ROW(cx0, cx1, row)                     \
-  do {                                                      \
-    svuint32_t lo = svmin_u32_x(pt32, cx0, svdup_u32(255)); \
-    svuint32_t hi = svmin_u32_x(pt32, cx1, svdup_u32(255)); \
-    svst1b_u32(pt32, c + (row) * rso, lo);                  \
-    svst1b_u32(pt32, c + (row) * rso + vl32, hi);           \
+  /* svst1b stores the low 8 bits */
+#define SVE_STORE_U8_ROW(cx0, cx1, row)            \
+  do {                                             \
+    svst1b_u32(pt32, c + (row) * rso, cx0);        \
+    svst1b_u32(pt32, c + (row) * rso + vl32, cx1); \
   } while (0)
   SVE_STORE_U8_ROW(c00, c01, 0);
   SVE_STORE_U8_ROW(c10, c11, 1);

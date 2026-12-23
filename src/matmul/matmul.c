@@ -328,10 +328,71 @@ static const MatmulKernel matmul_table[] = {
 };
 #undef E
 
+/* -- Arrays that are not packed ------------------------------------ */
+
+static inline bool _is_packed(const NumcArray *x) {
+  return x->strides[1] == x->elem_size &&
+         x->strides[0] == x->shape[1] * x->elem_size;
+}
+
+static void _copy_2d(char *dst, const size_t dst_strides[2], const char *src,
+                     const size_t src_strides[2], const NumcArray *like) {
+  for (size_t i = 0; i < like->shape[0]; i++)
+    for (size_t j = 0; j < like->shape[1]; j++)
+      memcpy(dst + i * dst_strides[0] + j * dst_strides[1],
+             src + i * src_strides[0] + j * src_strides[1], like->elem_size);
+}
+
+/* Run matmul on packed copies of the arrays that need one. The copies do not
+ * come from the arena, so threads may still share a context for reading. */
+static int _matmul_on_copies(int (*matmul)(const NumcArray *, const NumcArray *,
+                                           NumcArray *),
+                             const NumcArray *a, const NumcArray *b,
+                             NumcArray *out) {
+  const NumcArray *orig[3] = {a, b, out};
+  NumcArray tmp[3] = {*a, *b, *out};
+  size_t strides[3][2];
+  void *buf[3] = {};
+  int err = 0;
+
+  for (int i = 0; i < 3 && !err; i++) {
+    const NumcArray *x = orig[i];
+    if (_is_packed(x))
+      continue;
+    size_t bytes = x->size * x->elem_size;
+    buf[i] = numc_malloc(NUMC_SIMD_ALIGN, bytes);
+    if (!buf[i]) {
+      NUMC_SET_ERROR(NUMC_ERR_MALLOC, "matmul: failed to allocate %zu bytes",
+                     bytes);
+      err = NUMC_ERR_MALLOC;
+      break;
+    }
+    strides[i][0] = x->shape[1] * x->elem_size;
+    strides[i][1] = x->elem_size;
+    tmp[i].data = buf[i];
+    tmp[i].strides = strides[i];
+    tmp[i].capacity = bytes;
+    tmp[i].is_contiguous = true;
+    if (x != out)
+      _copy_2d(buf[i], strides[i], x->data, x->strides, x);
+  }
+
+  if (!err)
+    err = matmul(&tmp[0], &tmp[1], &tmp[2]);
+  if (!err && buf[2])
+    _copy_2d(out->data, out->strides, buf[2], strides[2], out);
+
+  for (int i = 0; i < 3; i++)
+    numc_free(buf[i]);
+  return err;
+}
+
 int numc_matmul_naive(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   int err = _check_matmul(a, b, out);
   if (err)
     return err;
+  if (!_is_packed(a) || !_is_packed(b) || !_is_packed(out))
+    return _matmul_on_copies(numc_matmul_naive, a, b, out);
 
   MatmulKernel kern = matmul_table[a->dtype];
   memset(out->data, 0, out->capacity);
@@ -346,6 +407,11 @@ int numc_matmul(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   int err = _check_matmul(a, b, out);
   if (err)
     return err;
+
+  /* The SIMD kernels take any strides for a, but only a row stride for b and
+   * out. */
+  if (b->strides[1] != b->elem_size || out->strides[1] != out->elem_size)
+    return _matmul_on_copies(numc_matmul, a, b, out);
 
   /* Small matrices: no packing */
   {
@@ -379,9 +445,5 @@ int numc_matmul(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   }
 
   /* No SIMD kernel for this target */
-  MatmulKernel kern = matmul_table[a->dtype];
-  memset(out->data, 0, out->capacity);
-  kern((const char *)a->data, (const char *)b->data, (char *)out->data,
-       a->shape[0], b->shape[0], out->shape[1]);
-  return 0;
+  return numc_matmul_naive(a, b, out);
 }
