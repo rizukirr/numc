@@ -105,6 +105,43 @@ jobs:
     - name: Run Tests
       run: ctest --test-dir build --output-on-failure
 
+  # ── BUILD & TEST (Windows, clang-cl) ──────────────────────────────────────
+  # Builds numc with clang-cl, then links it from a project built with cl.exe.
+  build-and-test-windows-clang-cl:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shared: ["OFF", "ON"]
+    defaults:
+      run:
+        shell: cmd
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set Up MSVC Environment
+      run: |
+        for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+        set >> "%GITHUB_ENV%"
+        where cl clang-cl ninja
+
+    - name: Build
+      run: |
+        clang-cl --version || exit /b 1
+        cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DNUMC_BUILD_TESTS=ON -DNUMC_BUILD_BENCHMARKS=OFF || exit /b 1
+        cmake --build build || exit /b 1
+        cmake --install build --prefix install
+
+    - name: Run Tests
+      run: ctest --test-dir build --output-on-failure
+
+    - name: Use numc from cl.exe
+      run: |
+        cmake -S tests/msvc -B consumer -G Ninja -DCMAKE_C_COMPILER=cl -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%CD%\install" || exit /b 1
+        cmake --build consumer || exit /b 1
+        set "PATH=%CD%\install\bin;%PATH%"
+        ctest --test-dir consumer --output-on-failure --no-tests=error
+
   # ── BUILD & TEST (macOS) ──────────────────────────────────────────────────
   build-and-test-macos:
     runs-on: macos-latest

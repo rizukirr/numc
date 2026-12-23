@@ -6,6 +6,13 @@ project(numc VERSION 0.1.1 LANGUAGES C ASM)
 set(NUMC_VERSION_SUFFIX "-rc.1")
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+    message(FATAL_ERROR
+        "cl.exe lacks C23 features that numc needs, such as constexpr. "
+        "Build numc with clang-cl: -G Ninja -DCMAKE_C_COMPILER=clang-cl. "
+        "Projects built with cl.exe can link the result.")
+endif()
+
 # Target standard
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)

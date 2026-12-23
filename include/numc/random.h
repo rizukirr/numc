@@ -29,7 +29,7 @@ NUMC_API void numc_manual_seed(uint64_t seed);
  * @param dtype Data type of elements.
  * @return Pointer to the newly created array, or NULL on failure.
  */
-[[nodiscard]] NUMC_API NumcArray *
+NUMC_NODISCARD NUMC_API NumcArray *
 numc_array_rand(NumcCtx *ctx, const size_t *shape, size_t dim, NumcDType dtype);
 
 /**
@@ -44,9 +44,10 @@ numc_array_rand(NumcCtx *ctx, const size_t *shape, size_t dim, NumcDType dtype);
  * @param dtype Data type of elements.
  * @return Pointer to the newly created array, or NULL on failure.
  */
-[[nodiscard]] NUMC_API NumcArray *numc_array_randn(NumcCtx *ctx,
-                                                   const size_t *shape,
-                                                   size_t dim, NumcDType dtype);
+NUMC_NODISCARD NUMC_API NumcArray *numc_array_randn(NumcCtx *ctx,
+                                                    const size_t *shape,
+                                                    size_t dim,
+                                                    NumcDType dtype);
 
 /**
  * @brief He (Kaiming) initialization: N(0, sqrt(2 / fan_in)).
@@ -60,7 +61,7 @@ numc_array_rand(NumcCtx *ctx, const size_t *shape, size_t dim, NumcDType dtype);
  * @param fan_in Number of input units (e.g. in_channels * kH * kW).
  * @return Pointer to the newly created array, or NULL on failure.
  */
-[[nodiscard]] NUMC_API NumcArray *
+NUMC_NODISCARD NUMC_API NumcArray *
 numc_array_random_he(NumcCtx *ctx, const size_t *shape, size_t dim,
                      NumcDType dtype, size_t fan_in);
 
@@ -78,7 +79,7 @@ numc_array_random_he(NumcCtx *ctx, const size_t *shape, size_t dim,
  * @param fan_out Number of output units.
  * @return Pointer to the newly created array, or NULL on failure.
  */
-[[nodiscard]] NUMC_API NumcArray *
+NUMC_NODISCARD NUMC_API NumcArray *
 numc_array_random_xavier(NumcCtx *ctx, const size_t *shape, size_t dim,
                          NumcDType dtype, size_t fan_in, size_t fan_out);
 
