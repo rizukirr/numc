@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 /* -- Box-Muller spare caching — consecutive calls differ ------------*/
 
@@ -164,6 +165,83 @@ static int test_randn_null_shape(void) {
   return 0;
 }
 
+/* -- Large arrays, which are filled by several threads -------------*/
+
+static int _compare_double(const void *a, const void *b) {
+  double x = *(const double *)a, y = *(const double *)b;
+  return (x > y) - (x < y);
+}
+
+/* 53 random bits collide rarely enough to expect no repeats. */
+static int test_randn_large_no_repeats(void) {
+  size_t shape[] = {300001};
+  NumcCtx *ctx = numc_ctx_create();
+  numc_manual_seed(42);
+  NumcArray *a = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  ASSERT_MSG_CTX(a, "randn must not return NULL", ctx);
+
+  double *v = numc_array_data(a);
+  double sum = 0, squares = 0;
+  for (size_t i = 0; i < shape[0]; i++) {
+    sum += v[i];
+    squares += v[i] * v[i];
+  }
+  /* 0.01 is over 3.8 standard errors for both, and the seed is fixed. */
+  ASSERT_MSG_CTX(fabs(sum / (double)shape[0]) < 0.01, "mean must be 0", ctx);
+  ASSERT_MSG_CTX(fabs(squares / (double)shape[0] - 1) < 0.01,
+                 "variance must be 1", ctx);
+
+  qsort(v, shape[0], sizeof *v, _compare_double);
+  size_t repeats = 0;
+  for (size_t i = 1; i < shape[0]; i++)
+    repeats += v[i] == v[i - 1];
+  numc_ctx_free(ctx);
+  ASSERT_MSG(repeats == 0, "large randn arrays must not repeat values");
+  return 0;
+}
+
+/* The seed must reach every part of the array, and a second call must go on
+ * with new values. */
+static int test_randn_large_follows_seed(void) {
+  size_t shape[] = {300001};
+  size_t bytes = shape[0] * sizeof(double);
+  NumcCtx *ctx = numc_ctx_create();
+  numc_manual_seed(1);
+  NumcArray *a = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  NumcArray *next = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  numc_manual_seed(1);
+  NumcArray *same = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  numc_manual_seed(2);
+  NumcArray *other = numc_array_randn(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  ASSERT_MSG_CTX(a && next && same && other, "randn returned NULL", ctx);
+
+  const double *va = numc_array_data(a), *vn = numc_array_data(next),
+               *vo = numc_array_data(other);
+  ASSERT_MSG_CTX(memcmp(va, numc_array_data(same), bytes) == 0,
+                 "same seed must give the same values", ctx);
+  size_t equal = 0;
+  for (size_t i = 0; i < shape[0]; i++)
+    equal += (va[i] == vn[i]) + (va[i] == vo[i]);
+  numc_ctx_free(ctx);
+  ASSERT_MSG(equal == 0, "another call or seed must give other values");
+  return 0;
+}
+
+/* An odd count leaves half of a Box-Muller pair over. */
+static int test_randn_seed_drops_leftover(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  numc_manual_seed(7);
+  NumcArray *a = numc_array_randn(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT64);
+  numc_manual_seed(7);
+  NumcArray *b = numc_array_randn(ctx, (size_t[]){3}, 1, NUMC_DTYPE_FLOAT64);
+  ASSERT_MSG_CTX(a && b, "randn must not return NULL", ctx);
+  ASSERT_MSG_CTX(
+      memcmp(numc_array_data(a), numc_array_data(b), 3 * sizeof(double)) == 0,
+      "same seed must give the same values", ctx);
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== random/test_randn ===\n\n");
@@ -183,6 +261,9 @@ int main(void) {
   printf("\nnumc_array_randn error cases:\n");
   RUN_TEST(test_randn_null_ctx);
   RUN_TEST(test_randn_null_shape);
+  RUN_TEST(test_randn_large_no_repeats);
+  RUN_TEST(test_randn_large_follows_seed);
+  RUN_TEST(test_randn_seed_drops_leftover);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

@@ -2413,7 +2413,7 @@ static inline void gemm_u64_avx2(const uint64_t *a, const uint64_t *b,
 
 /* -- i8 and u8 6x16 kernel -----------------------------------------------
  *
- * Sums are kept as 32-bit. Stores saturate to the 8-bit range. */
+ * Sums are kept as 32-bit. Stores keep the low 8 bits. */
 
 /* -- i8 packing routines -- */
 
@@ -2480,6 +2480,24 @@ static inline void gemm_pack_a_i8(const int8_t *a, int8_t *packed, size_t mc,
 
 /* -- i8 6×16 packed micro-kernel -- */
 
+/* Store the low 8 bits of two rows of 16 sums. The pack instructions saturate,
+ * so clear the upper 24 bits first. Two rows go through one 8-bit pack, which
+ * keeps this as short as a saturating store. */
+static inline void gemm_store_low8_avx2(__m256i r0a, __m256i r0b, __m256i r1a,
+                                        __m256i r1b, void *row0, void *row1) {
+  const __m256i low8 = _mm256_set1_epi32(0xFF);
+  __m256i r0 = _mm256_packus_epi32(_mm256_and_si256(r0a, low8),
+                                   _mm256_and_si256(r0b, low8));
+  __m256i r1 = _mm256_packus_epi32(_mm256_and_si256(r1a, low8),
+                                   _mm256_and_si256(r1b, low8));
+  __m256i p8 = _mm256_packus_epi16(r0, r1);
+  /* Each half of p8 holds 4 bytes of every input. Pair them up. */
+  __m128i lo = _mm256_castsi256_si128(p8);
+  __m128i hi = _mm256_extracti128_si256(p8, 1);
+  _mm_storeu_si128((__m128i *)row0, _mm_unpacklo_epi32(lo, hi));
+  _mm_storeu_si128((__m128i *)row1, _mm_unpackhi_epi32(lo, hi));
+}
+
 static inline void gemm_ukernel_i8_6x16(const int8_t *a, const int8_t *b,
                                         int8_t *c, size_t kc, intptr_t rso,
                                         int first) {
@@ -2536,25 +2554,9 @@ static inline void gemm_ukernel_i8_6x16(const int8_t *a, const int8_t *b,
     bp += GEMM_AVX2_I8_NR;
   }
 
-  /* Saturate to int8 and store 16 values per row. */
-#define GEMM_STORE_I8_ROW_16(acc0, acc1, row)           \
-  do {                                                  \
-    __m128i lo0 = _mm256_castsi256_si128(acc0);         \
-    __m128i hi0 = _mm256_extracti128_si256(acc0, 1);    \
-    __m128i lo1 = _mm256_castsi256_si128(acc1);         \
-    __m128i hi1 = _mm256_extracti128_si256(acc1, 1);    \
-    __m128i p16a = _mm_packs_epi32(lo0, hi0);           \
-    __m128i p16b = _mm_packs_epi32(lo1, hi1);           \
-    __m128i p8 = _mm_packs_epi16(p16a, p16b);           \
-    _mm_storeu_si128((__m128i *)(c + (row) * rso), p8); \
-  } while (0)
-  GEMM_STORE_I8_ROW_16(c00, c01, 0);
-  GEMM_STORE_I8_ROW_16(c10, c11, 1);
-  GEMM_STORE_I8_ROW_16(c20, c21, 2);
-  GEMM_STORE_I8_ROW_16(c30, c31, 3);
-  GEMM_STORE_I8_ROW_16(c40, c41, 4);
-  GEMM_STORE_I8_ROW_16(c50, c51, 5);
-#undef GEMM_STORE_I8_ROW_16
+  gemm_store_low8_avx2(c00, c01, c10, c11, c + 0 * rso, c + 1 * rso);
+  gemm_store_low8_avx2(c20, c21, c30, c31, c + 2 * rso, c + 3 * rso);
+  gemm_store_low8_avx2(c40, c41, c50, c51, c + 4 * rso, c + 5 * rso);
 }
 
 static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
@@ -2777,26 +2779,9 @@ static inline void gemm_ukernel_u8_6x16(const uint8_t *a, const uint8_t *b,
     bp += GEMM_AVX2_I8_NR;
   }
 
-  /* Truncate i32 → u8 via unsigned saturation packing and store NR=16 per row
-   */
-#define GEMM_STORE_U8_ROW_16(acc0, acc1, row)           \
-  do {                                                  \
-    __m128i lo0 = _mm256_castsi256_si128(acc0);         \
-    __m128i hi0 = _mm256_extracti128_si256(acc0, 1);    \
-    __m128i lo1 = _mm256_castsi256_si128(acc1);         \
-    __m128i hi1 = _mm256_extracti128_si256(acc1, 1);    \
-    __m128i p16a = _mm_packus_epi32(lo0, hi0);          \
-    __m128i p16b = _mm_packus_epi32(lo1, hi1);          \
-    __m128i p8 = _mm_packus_epi16(p16a, p16b);          \
-    _mm_storeu_si128((__m128i *)(c + (row) * rso), p8); \
-  } while (0)
-  GEMM_STORE_U8_ROW_16(c00, c01, 0);
-  GEMM_STORE_U8_ROW_16(c10, c11, 1);
-  GEMM_STORE_U8_ROW_16(c20, c21, 2);
-  GEMM_STORE_U8_ROW_16(c30, c31, 3);
-  GEMM_STORE_U8_ROW_16(c40, c41, 4);
-  GEMM_STORE_U8_ROW_16(c50, c51, 5);
-#undef GEMM_STORE_U8_ROW_16
+  gemm_store_low8_avx2(c00, c01, c10, c11, c + 0 * rso, c + 1 * rso);
+  gemm_store_low8_avx2(c20, c21, c30, c31, c + 2 * rso, c + 3 * rso);
+  gemm_store_low8_avx2(c40, c41, c50, c51, c + 4 * rso, c + 5 * rso);
 }
 
 static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,

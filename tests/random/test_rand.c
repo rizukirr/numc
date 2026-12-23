@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 /* -- numc_manual_seed reproducibility ------------------------------*/
 
@@ -202,6 +203,56 @@ static int test_rand_zero_dim(void) {
   return 0;
 }
 
+/* -- Large arrays must not repeat values ---------------------------*/
+
+static int _compare_u64(const void *a, const void *b) {
+  uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+  return (x > y) - (x < y);
+}
+
+/* 64-bit values almost never collide, so every repeat is a bug. The odd size
+ * also covers the leftovers after the last group of four. */
+static int test_rand_large_no_repeats(void) {
+  size_t shape[] = {300001};
+  NumcCtx *ctx = numc_ctx_create();
+  numc_manual_seed(42);
+  NumcArray *a = numc_array_rand(ctx, shape, 1, NUMC_DTYPE_UINT64);
+  NumcArray *b = numc_array_rand(ctx, shape, 1, NUMC_DTYPE_UINT64);
+  ASSERT_MSG_CTX(a && b, "rand must not return NULL", ctx);
+
+  uint64_t *all = malloc(2 * shape[0] * sizeof *all);
+  ASSERT_MSG_CTX(all, "malloc failed", ctx);
+  memcpy(all, numc_array_data(a), shape[0] * sizeof *all);
+  memcpy(all + shape[0], numc_array_data(b), shape[0] * sizeof *all);
+  numc_ctx_free(ctx);
+
+  qsort(all, 2 * shape[0], sizeof *all, _compare_u64);
+  size_t repeats = 0;
+  for (size_t i = 1; i < 2 * shape[0]; i++)
+    repeats += all[i] == all[i - 1];
+  free(all);
+  ASSERT_MSG(repeats == 0, "large rand arrays must not repeat values");
+  return 0;
+}
+
+/* float64 has its own AVX2 kernel. 53 random bits collide rarely enough to
+ * expect none in 300,001 values. */
+static int test_rand_large_f64_no_repeats(void) {
+  size_t shape[] = {300001};
+  NumcCtx *ctx = numc_ctx_create();
+  numc_manual_seed(42);
+  NumcArray *a = numc_array_rand(ctx, shape, 1, NUMC_DTYPE_FLOAT64);
+  ASSERT_MSG_CTX(a, "rand must not return NULL", ctx);
+
+  /* Positive doubles sort the same way as their bits. */
+  uint64_t *v = numc_array_data(a);
+  qsort(v, shape[0], sizeof *v, _compare_u64);
+  for (size_t i = 1; i < shape[0]; i++)
+    ASSERT_MSG_CTX(v[i] != v[i - 1], "large f64 arrays must not repeat", ctx);
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== random/test_rand ===\n\n");
@@ -227,6 +278,8 @@ int main(void) {
   RUN_TEST(test_rand_null_ctx);
   RUN_TEST(test_rand_null_shape);
   RUN_TEST(test_rand_zero_dim);
+  RUN_TEST(test_rand_large_no_repeats);
+  RUN_TEST(test_rand_large_f64_no_repeats);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

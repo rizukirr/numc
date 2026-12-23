@@ -1,5 +1,6 @@
 #include "../helpers.h"
 #include <math.h>
+#include <stdlib.h>
 
 /*
  * Tests for the unified numc_matmul() API, which dispatches to packed
@@ -553,8 +554,7 @@ static int test_matmul_gemm_vs_naive_i8(void) {
   int8_t *da = (int8_t *)numc_array_data(a);
   int8_t *db = (int8_t *)numc_array_data(b);
   /* Use small values so accumulation stays within i8 range [-128,127].
-   * Max per-element: 1*1*64 = 64, well within range.
-   * This avoids saturation-vs-truncation differences between ISAs. */
+   * Max per-element: 1*1*64 = 64, well within range. */
   for (size_t i = 0; i < (size_t)N * N; i++) {
     da[i] = (int8_t)(i % 2);
     db[i] = (int8_t)(i % 2);
@@ -820,6 +820,142 @@ DEFINE_EDGE_TEST(test_matmul_i16_prime, 37, 41, 43, NUMC_DTYPE_INT16, int16_t,
 
 /* -- main --------------------------------------------------------- */
 
+/* -- Strided inputs and 8-bit overflow, against a plain loop --------- */
+
+static double _load(const NumcArray *x, size_t i, size_t j) {
+  size_t s[2];
+  numc_array_strides(x, s);
+  const char *p = (const char *)numc_array_data(x) + i * s[0] + j * s[1];
+  switch (numc_array_dtype(x)) {
+  case NUMC_DTYPE_INT8:
+    return *(const int8_t *)p;
+  case NUMC_DTYPE_UINT8:
+    return *(const uint8_t *)p;
+  case NUMC_DTYPE_INT16:
+    return *(const int16_t *)p;
+  case NUMC_DTYPE_UINT16:
+    return *(const uint16_t *)p;
+  case NUMC_DTYPE_INT32:
+    return *(const int32_t *)p;
+  case NUMC_DTYPE_UINT32:
+    return *(const uint32_t *)p;
+  case NUMC_DTYPE_INT64:
+    return (double)*(const int64_t *)p;
+  case NUMC_DTYPE_UINT64:
+    return (double)*(const uint64_t *)p;
+  case NUMC_DTYPE_FLOAT32:
+    return *(const float *)p;
+  default:
+    return *(const double *)p;
+  }
+}
+
+/* rows x cols filled with 0..mod-1. Transposed arrays are created the other way
+ * round and then transposed, so their columns are not packed. */
+static NumcArray *_filled(NumcCtx *ctx, size_t rows, size_t cols, int mod,
+                          NumcDType dtype, bool transposed) {
+  size_t shape[] = {transposed ? cols : rows, transposed ? rows : cols};
+  NumcArray *x = numc_array_create(ctx, shape, 2, dtype, nullptr);
+  if (!x)
+    return nullptr;
+  size_t elem = numc_dtype_size(dtype);
+  char *p = numc_array_data(x);
+  for (size_t i = 0; i < rows * cols; i++, p += elem) {
+    int v = (int)((i * 7 + i / 11) % (size_t)mod);
+    if (dtype == NUMC_DTYPE_FLOAT32)
+      *(float *)p = (float)v;
+    else if (dtype == NUMC_DTYPE_FLOAT64)
+      *(double *)p = v;
+    else
+      for (size_t b = 0; b < elem; b++)
+        p[b] = (char)(b < sizeof v ? v >> (8 * b) : 0);
+  }
+  if (transposed && numc_array_transpose(x, (size_t[]){1, 0}) != 0)
+    return nullptr;
+  return x;
+}
+
+typedef int (*MatmulFn)(const NumcArray *, const NumcArray *, NumcArray *);
+
+static int _check_against_loop(MatmulFn fn, NumcDType dtype, size_t m, size_t k,
+                               size_t n, int mod, bool ta, bool tb, bool tout) {
+  NumcCtx *ctx = numc_ctx_create();
+  NumcArray *a = _filled(ctx, m, k, mod, dtype, ta);
+  NumcArray *b = _filled(ctx, k, n, mod, dtype, tb);
+  NumcArray *out = _filled(ctx, m, n, mod, dtype, tout);
+  ASSERT_MSG_CTX(a && b && out, "setup failed", ctx);
+  ASSERT_MSG_CTX(fn(a, b, out) == 0, "matmul should succeed", ctx);
+
+  int64_t *bv = malloc(k * n * sizeof *bv);
+  int64_t *row = malloc(n * sizeof *row);
+  bool ok = bv && row;
+  for (size_t i = 0; ok && i < k * n; i++)
+    bv[i] = (int64_t)_load(b, i / n, i % n);
+  for (size_t i = 0; ok && i < m; i++) {
+    memset(row, 0, n * sizeof *row);
+    for (size_t p = 0; p < k; p++) {
+      int64_t aip = (int64_t)_load(a, i, p);
+      for (size_t j = 0; j < n; j++)
+        row[j] += aip * bv[p * n + j];
+    }
+    for (size_t j = 0; ok && j < n; j++) {
+      int64_t want = dtype == NUMC_DTYPE_INT8    ? (int8_t)row[j]
+                     : dtype == NUMC_DTYPE_UINT8 ? (uint8_t)row[j]
+                                                 : row[j];
+      ok = _load(out, i, j) == (double)want;
+    }
+  }
+  free(bv);
+  free(row);
+  ASSERT_MSG_CTX(ok, "wrong product", ctx);
+  numc_ctx_free(ctx);
+  return 0;
+}
+
+/* flags: 1 transposes a, 2 transposes b, 4 transposes out. */
+static int _check_strided(MatmulFn fn, size_t m, size_t k, size_t n,
+                          int flags) {
+  for (int t = NUMC_DTYPE_INT8; t <= NUMC_DTYPE_FLOAT64; t++)
+    if (_check_against_loop(fn, (NumcDType)t, m, k, n, 3, flags & 1, flags & 2,
+                            flags & 4))
+      return 1;
+  return 0;
+}
+
+static int test_matmul_strided_small(void) {
+  for (int flags = 0; flags < 8; flags++)
+    if (_check_strided(numc_matmul, 9, 14, 21, flags))
+      return 1;
+  return 0;
+}
+
+/* 197 x 200 x 211 is above every small-matrix cutoff up to 192^3. */
+static int test_matmul_strided_packed(void) {
+  return _check_strided(numc_matmul, 197, 200, 211, 2) ||
+         _check_strided(numc_matmul, 197, 200, 211, 7);
+}
+
+static int test_matmul_strided_naive(void) {
+  for (int flags = 0; flags < 8; flags++)
+    if (_check_strided(numc_matmul_naive, 9, 14, 21, flags))
+      return 1;
+  return 0;
+}
+
+/* 8-bit products wrap around like the other integer types at every size. 600 is
+ * longer than one block of 512, so partial sums are stored and added to. */
+static int test_matmul_8bit_wraps(void) {
+  size_t inner[] = {9, 200, 600};
+  for (size_t i = 0; i < 3; i++) {
+    if (_check_against_loop(numc_matmul, NUMC_DTYPE_INT8, 197, inner[i], 211,
+                            128, false, false, false) ||
+        _check_against_loop(numc_matmul, NUMC_DTYPE_UINT8, 197, inner[i], 211,
+                            256, false, false, false))
+      return 1;
+  }
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== matmul/test_matmul (unified API) ===\n\n");
@@ -911,6 +1047,10 @@ int main(void) {
   RUN_TEST(test_matmul_f64_prime);
   RUN_TEST(test_matmul_i32_prime);
   RUN_TEST(test_matmul_i16_prime);
+  RUN_TEST(test_matmul_strided_small);
+  RUN_TEST(test_matmul_strided_packed);
+  RUN_TEST(test_matmul_strided_naive);
+  RUN_TEST(test_matmul_8bit_wraps);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

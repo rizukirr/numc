@@ -10,7 +10,7 @@
  *     int first          // r9d: 1 starts from zero, 0 adds to c
  * );
  *
- * Values are widened to 32 bits. Stores saturate to the 8-bit range.
+ * Values are widened to 32 bits. Stores keep the low 8 bits.
  *
  *   ymm0-ymm11   accumulators, 2 per row
  *   ymm12, ymm13 current B row
@@ -402,54 +402,55 @@ numc_gemm_ukernel_i8_6x16_avx2:
     prefetcht0  (%r13)
     prefetcht0  (%rbp)
 
-    /* --- Store to C: pack 16 x 32-bit to 16 x 8-bit, saturating --- */
+    /* --- Store to C: the low 8 bits of 16 x 32-bit sums --- */
 
-    /* Row 0: ymm0 (acc0), ymm1 (acc1) */
-    vextracti128 $1, %ymm0, %xmm14
-    vpackssdw    %xmm14, %xmm0, %xmm14   /* acc0: 8 i32 -> 8 i16 */
-    vextracti128 $1, %ymm1, %xmm15
-    vpackssdw    %xmm15, %xmm1, %xmm15   /* acc1: 8 i32 -> 8 i16 */
-    vpacksswb    %xmm15, %xmm14, %xmm14  /* 16 i16 -> 16 i8 */
-    vmovdqu      %xmm14, (%rbx)
+    /* The pack instructions saturate, so clear the upper 24 bits first. Two
+     * rows go through one 8-bit pack, which keeps this as short as a
+     * saturating store. */
+    vpcmpeqd     %ymm13, %ymm13, %ymm13
+    vpsrld       $24, %ymm13, %ymm13     /* 0xFF in every 32-bit lane */
 
-    /* Row 1: ymm2 (acc0), ymm3 (acc1) */
-    vextracti128 $1, %ymm2, %xmm14
-    vpackssdw    %xmm14, %xmm2, %xmm14
-    vextracti128 $1, %ymm3, %xmm15
-    vpackssdw    %xmm15, %xmm3, %xmm15
-    vpacksswb    %xmm15, %xmm14, %xmm14
+    /* Rows 0 and 1: ymm0 to ymm3 */
+    vpand        %ymm13, %ymm0, %ymm0
+    vpand        %ymm13, %ymm1, %ymm1
+    vpand        %ymm13, %ymm2, %ymm2
+    vpand        %ymm13, %ymm3, %ymm3
+    vpackusdw    %ymm1, %ymm0, %ymm14
+    vpackusdw    %ymm3, %ymm2, %ymm15
+    vpackuswb    %ymm15, %ymm14, %ymm14
+    /* Each half of ymm14 holds 4 bytes of every accumulator. Pair them up. */
+    vextracti128 $1, %ymm14, %xmm15
+    vpunpckldq   %xmm15, %xmm14, %xmm12
+    vpunpckhdq   %xmm15, %xmm14, %xmm14
+    vmovdqu      %xmm12, (%rbx)
     vmovdqu      %xmm14, (%r10)
 
-    /* Row 2: ymm4 (acc0), ymm5 (acc1) */
-    vextracti128 $1, %ymm4, %xmm14
-    vpackssdw    %xmm14, %xmm4, %xmm14
-    vextracti128 $1, %ymm5, %xmm15
-    vpackssdw    %xmm15, %xmm5, %xmm15
-    vpacksswb    %xmm15, %xmm14, %xmm14
-    vmovdqu      %xmm14, (%r11)
-
-    /* Row 3: ymm6 (acc0), ymm7 (acc1) */
-    vextracti128 $1, %ymm6, %xmm14
-    vpackssdw    %xmm14, %xmm6, %xmm14
-    vextracti128 $1, %ymm7, %xmm15
-    vpackssdw    %xmm15, %xmm7, %xmm15
-    vpacksswb    %xmm15, %xmm14, %xmm14
+    /* Rows 2 and 3: ymm4 to ymm7 */
+    vpand        %ymm13, %ymm4, %ymm4
+    vpand        %ymm13, %ymm5, %ymm5
+    vpand        %ymm13, %ymm6, %ymm6
+    vpand        %ymm13, %ymm7, %ymm7
+    vpackusdw    %ymm5, %ymm4, %ymm14
+    vpackusdw    %ymm7, %ymm6, %ymm15
+    vpackuswb    %ymm15, %ymm14, %ymm14
+    vextracti128 $1, %ymm14, %xmm15
+    vpunpckldq   %xmm15, %xmm14, %xmm12
+    vpunpckhdq   %xmm15, %xmm14, %xmm14
+    vmovdqu      %xmm12, (%r11)
     vmovdqu      %xmm14, (%r12)
 
-    /* Row 4: ymm8 (acc0), ymm9 (acc1) */
-    vextracti128 $1, %ymm8, %xmm14
-    vpackssdw    %xmm14, %xmm8, %xmm14
-    vextracti128 $1, %ymm9, %xmm15
-    vpackssdw    %xmm15, %xmm9, %xmm15
-    vpacksswb    %xmm15, %xmm14, %xmm14
-    vmovdqu      %xmm14, (%r13)
-
-    /* Row 5: ymm10 (acc0), ymm11 (acc1) */
-    vextracti128 $1, %ymm10, %xmm14
-    vpackssdw    %xmm14, %xmm10, %xmm14
-    vextracti128 $1, %ymm11, %xmm15
-    vpackssdw    %xmm15, %xmm11, %xmm15
-    vpacksswb    %xmm15, %xmm14, %xmm14
+    /* Rows 4 and 5: ymm8 to ymm11 */
+    vpand        %ymm13, %ymm8, %ymm8
+    vpand        %ymm13, %ymm9, %ymm9
+    vpand        %ymm13, %ymm10, %ymm10
+    vpand        %ymm13, %ymm11, %ymm11
+    vpackusdw    %ymm9, %ymm8, %ymm14
+    vpackusdw    %ymm11, %ymm10, %ymm15
+    vpackuswb    %ymm15, %ymm14, %ymm14
+    vextracti128 $1, %ymm14, %xmm15
+    vpunpckldq   %xmm15, %xmm14, %xmm12
+    vpunpckhdq   %xmm15, %xmm14, %xmm14
+    vmovdqu      %xmm12, (%r13)
     vmovdqu      %xmm14, (%rbp)
 
     /* --- epilogue --- */

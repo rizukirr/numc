@@ -1263,9 +1263,9 @@ static inline void gemm_ukernel_i8_12x16(const int8_t *a, const int8_t *b,
     }
   }
 
-  /* Narrow i32 accumulators back to i8 via _mm512_cvtsepi32_epi8 */
+  /* Keep the low 8 bits */
   for (size_t i = 0; i < GEMM_AVX512_I8_MR; i++) {
-    __m128i narrow = _mm512_cvtsepi32_epi8(acc[i]);
+    __m128i narrow = _mm512_cvtepi32_epi8(acc[i]);
     _mm_storeu_si128((__m128i *)(c + i * rso), narrow);
   }
 }
@@ -1331,9 +1331,9 @@ static inline void gemm_ukernel_u8_12x16(const uint8_t *a, const uint8_t *b,
     }
   }
 
-  /* Narrow i32 accumulators back to u8 via _mm512_cvtusepi32_epi8 */
+  /* Keep the low 8 bits */
   for (size_t i = 0; i < GEMM_AVX512_I8_MR; i++) {
-    __m128i narrow = _mm512_cvtusepi32_epi8(acc[i]);
+    __m128i narrow = _mm512_cvtepi32_epi8(acc[i]);
     _mm_storeu_si128((__m128i *)(c + i * rso), narrow);
   }
 }
