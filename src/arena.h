@@ -57,6 +57,27 @@ extern "C" {
 
 #endif
 
+/* Under AddressSanitizer only the bytes that arena_alloc() handed out may be
+ * touched, and a gap after each allocation catches overruns into the next one.
+ */
+#if defined(__SANITIZE_ADDRESS__)
+#define ARENA_ASAN
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define ARENA_ASAN
+#endif
+#endif
+
+#ifdef ARENA_ASAN
+#include <sanitizer/asan_interface.h>
+#define ARENA_GAP              ((size_t)64) /* widest x86 vector */
+#define ARENA_POISON(ptr, n)   ASAN_POISON_MEMORY_REGION(ptr, n)
+#define ARENA_UNPOISON(ptr, n) ASAN_UNPOISON_MEMORY_REGION(ptr, n)
+#else
+#define ARENA_GAP              ((size_t)0)
+#define ARENA_POISON(ptr, n)   ((void)0)
+#define ARENA_UNPOISON(ptr, n) ((void)0)
+#endif
 
 /* Allocator that hands out memory from large blocks and frees it all at once.
  */
@@ -150,6 +171,7 @@ static struct ArenaBlock *arena_block_create(size_t capacity,
   block->next = nullptr;
   block->capacity = capacity;
   block->index = 0;
+  ARENA_POISON(block->data, capacity);
   return block;
 }
 
@@ -173,8 +195,10 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
   if (alignment & (alignment - 1))
     return nullptr;
 
+  size_t reserved = 0;
   size_t min_needed = 0;
-  if (!arena_min_needed(size, alignment, &min_needed))
+  if (arena_add_overflow(size, ARENA_GAP, &reserved) ||
+      !arena_min_needed(reserved, alignment, &min_needed))
     return nullptr;
 
   // Lazily allocate first block.
@@ -196,13 +220,14 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
 
     size_t used = 0;
     if (arena_add_overflow(arena->current->index, padding, &used) ||
-        arena_add_overflow(used, size, &used))
+        arena_add_overflow(used, reserved, &used))
       return nullptr;
 
     if (used <= arena->current->capacity) {
       arena->current->index += padding;
       void *ptr = arena->current->data + arena->current->index;
-      arena->current->index += size;
+      arena->current->index += reserved;
+      ARENA_UNPOISON(ptr, size);
       return ptr;
     }
 
@@ -239,6 +264,7 @@ void arena_reset(Arena *arena) {
   struct ArenaBlock *block = arena->head;
   while (block) {
     block->index = 0;
+    ARENA_POISON(block->data, block->capacity);
     block = block->next;
   }
   arena->current = arena->head;
@@ -317,6 +343,8 @@ void arena_restore(Arena *arena, ArenaCheckpoint checkpoint) {
 
   // Reset current block to checkpoint position
   checkpoint.block->index = checkpoint.index;
+  ARENA_POISON(checkpoint.block->data + checkpoint.index,
+               checkpoint.block->capacity - checkpoint.index);
   arena->current = checkpoint.block;
 }
 

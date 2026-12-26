@@ -46,6 +46,10 @@ jobs:
           - compiler: gcc
           - compiler: clang
             asan: ON
+          # Debug builds have no AVX2 code. A fixed march gives ASan some.
+          - compiler: clang
+            asan: ON
+            march: x86-64-v3
 
     steps:
     - uses: actions/checkout@v4
@@ -59,16 +63,23 @@ jobs:
       env:
         COMPILER: ${{ matrix.compiler }}
         ASAN: ${{ matrix.asan || 'OFF' }}
+        MARCH: ${{ matrix.march }}
       run: |
         BUILD_TYPE="Release"
         if [ "$ASAN" = "ON" ]; then
           BUILD_TYPE="Debug"
         fi
+        EXTRA=()
+        if [ -n "$MARCH" ]; then
+          BUILD_TYPE="RelWithDebInfo"
+          EXTRA=(-DNUMC_OPTIMIZE_NATIVE=OFF -DCMAKE_C_FLAGS="-march=$MARCH")
+        fi
         cmake -S . -B build \
           -DCMAKE_C_COMPILER="$COMPILER" \
           -DNUMC_ENABLE_ASAN="$ASAN" \
           -DNUMC_BUILD_TESTS=ON \
-          -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+          -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+          "${EXTRA[@]}"
 
     - name: Build
       run: cmake --build build --parallel $(nproc)
