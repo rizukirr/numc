@@ -512,6 +512,68 @@ static int test_abs_inplace_null(void) {
   return 0;
 }
 
+/* -- Unsigned views ---------------------------------------------------- */
+
+#define ABS_N 331
+
+/* A view takes the odd elements of a base twice its length. Every byte of the
+ * output base outside the view keeps its fill. */
+static int check_abs_view(NumcDType dtype, bool view_in, bool view_out) {
+  NumcCtx *ctx = numc_ctx_create();
+  size_t shape[] = {ABS_N};
+  size_t wide[] = {2 * ABS_N};
+  NumcArray *a =
+      numc_array_create(ctx, view_in ? wide : shape, 1, dtype, nullptr);
+  NumcArray *out =
+      numc_array_create(ctx, view_out ? wide : shape, 1, dtype, nullptr);
+  size_t es = numc_array_elem_size(a);
+  uint8_t *src = (uint8_t *)numc_array_data(a);
+  uint8_t *dst = (uint8_t *)numc_array_data(out);
+  for (size_t i = 0; i < numc_array_capacity(a); i++)
+    src[i] = (uint8_t)(i * 37 + i / 256 + 1);
+  memset(dst, 0xAB, numc_array_capacity(out));
+
+  NumcArray *in = a, *res = out;
+  if (view_in)
+    in = NUMC_SLICE(a, .axis = 0, .start = 1, .step = 2);
+  if (view_out)
+    res = NUMC_SLICE(out, .axis = 0, .start = 1, .step = 2);
+  ASSERT_MSG_CTX(numc_abs(in, res) == 0, "abs of a view should succeed", ctx);
+
+  for (size_t i = 0; i < ABS_N; i++) {
+    const uint8_t *want = src + (view_in ? 2 * i + 1 : i) * es;
+    const uint8_t *got = dst + (view_out ? 2 * i + 1 : i) * es;
+    ASSERT_MSG_CTX(memcmp(got, want, es) == 0,
+                   "abs should return the elements of the view", ctx);
+    for (size_t b = 0; view_out && b < es; b++)
+      ASSERT_MSG_CTX(dst[2 * i * es + b] == 0xAB,
+                     "abs should not write outside the output view", ctx);
+  }
+  numc_ctx_free(ctx);
+  return 0;
+}
+
+static const NumcDType unsigned_types[] = {
+    NUMC_DTYPE_UINT8,
+    NUMC_DTYPE_UINT16,
+    NUMC_DTYPE_UINT32,
+    NUMC_DTYPE_UINT64,
+};
+
+static int test_abs_unsigned_view_to_contiguous(void) {
+  for (size_t t = 0; t < 4; t++)
+    if (check_abs_view(unsigned_types[t], true, false))
+      return 1;
+  return 0;
+}
+
+static int test_abs_unsigned_contiguous_to_view(void) {
+  for (size_t t = 0; t < 4; t++)
+    if (check_abs_view(unsigned_types[t], false, true))
+      return 1;
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== elemwise/test_abs ===\n\n");
@@ -546,6 +608,10 @@ int main(void) {
   RUN_TEST(test_abs_inplace_uint8);
   RUN_TEST(test_abs_inplace_uint32);
   RUN_TEST(test_abs_inplace_null);
+
+  printf("\nUnsigned views:\n");
+  RUN_TEST(test_abs_unsigned_view_to_contiguous);
+  RUN_TEST(test_abs_unsigned_contiguous_to_view);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

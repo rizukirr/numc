@@ -1,5 +1,6 @@
 #include "dispatch.h"
 #include "numc/dtype.h"
+#include <math.h>
 #include <numc/math.h>
 
 #include "arch_dispatch.h"
@@ -200,6 +201,74 @@ static const NumcCmpKernel le_cmp_table[] = {
     CE(le, NUMC_DTYPE_UINT32),  CE(le, NUMC_DTYPE_UINT64),
     CE(le, NUMC_DTYPE_FLOAT32), CE(le, NUMC_DTYPE_FLOAT64),
 };
+
+/* -- Scalar comparison rewrite ------------------------------------- */
+
+typedef enum {
+  NUMC_CMP_eq,
+  NUMC_CMP_gt,
+  NUMC_CMP_lt,
+  NUMC_CMP_ge,
+  NUMC_CMP_le,
+} NumcCmpOp;
+
+static const NumcCmpKernel *const cmp_tables[] = {
+    [NUMC_CMP_eq] = eq_cmp_table, [NUMC_CMP_gt] = gt_cmp_table,
+    [NUMC_CMP_lt] = lt_cmp_table, [NUMC_CMP_ge] = ge_cmp_table,
+    [NUMC_CMP_le] = le_cmp_table,
+};
+
+/* Smallest value of each integer type and one past its largest. All are exact
+ * as doubles. */
+static const struct {
+  double min, end;
+} int_ranges[] = {
+    [NUMC_DTYPE_INT8] = {-0x1p7, 0x1p7},
+    [NUMC_DTYPE_INT16] = {-0x1p15, 0x1p15},
+    [NUMC_DTYPE_INT32] = {-0x1p31, 0x1p31},
+    [NUMC_DTYPE_INT64] = {-0x1p63, 0x1p63},
+    [NUMC_DTYPE_UINT8] = {0, 0x1p8},
+    [NUMC_DTYPE_UINT16] = {0, 0x1p16},
+    [NUMC_DTYPE_UINT32] = {0, 0x1p32},
+    [NUMC_DTYPE_UINT64] = {0, 0x1p64},
+};
+
+/* Store the scalar for a kernel in buf and return the operator to run. For an
+ * integer dtype the result equals the exact comparison with the double. A
+ * result that is the same for every element becomes x >= min (all 1) or
+ * x < min (all 0). */
+static NumcCmpOp _cmp_scalar_rewrite(NumcCmpOp op, double scalar,
+                                     NumcDType dtype, char buf[static 8]) {
+  if (dtype != NUMC_DTYPE_FLOAT32 && dtype != NUMC_DTYPE_FLOAT64) {
+    double min = int_ranges[dtype].min;
+    double r =
+        op == NUMC_CMP_gt || op == NUMC_CMP_le ? floor(scalar) : ceil(scalar);
+    if (isnan(scalar) || (op == NUMC_CMP_eq && r != scalar)) {
+      op = NUMC_CMP_lt;
+      r = min;
+    } else if (r >= int_ranges[dtype].end) {
+      op = op == NUMC_CMP_lt || op == NUMC_CMP_le ? NUMC_CMP_ge : NUMC_CMP_lt;
+      r = min;
+    } else if (r < min) {
+      op = op == NUMC_CMP_gt || op == NUMC_CMP_ge ? NUMC_CMP_ge : NUMC_CMP_lt;
+      r = min;
+    }
+    scalar = r;
+  }
+  _double_to_dtype(scalar, dtype, buf);
+  return op;
+}
+
+static inline NumcCmpOp _cmp_scalar_prepare(NumcCmpOp op, double scalar,
+                                            NumcDType dtype,
+                                            char buf[static 8]) {
+  if (dtype != NUMC_DTYPE_FLOAT32 && dtype != NUMC_DTYPE_FLOAT64 &&
+      !(scalar >= int_ranges[dtype].min && scalar < int_ranges[dtype].end &&
+        scalar == trunc(scalar)))
+    return _cmp_scalar_rewrite(op, scalar, dtype, buf);
+  _double_to_dtype(scalar, dtype, buf);
+  return op;
+}
 
 /* -- Dispatch tables ----------------------------------------------- */
 
@@ -450,44 +519,52 @@ CMPSC_TABLE(le);
 #undef CMPSC_TABLE
 #undef CMPSC
 
-#define DEFINE_CMP_SCALAR_WITH_SIMD(NAME, TABLE)                  \
-  int numc_##NAME##_scalar(const NumcArray *a, double scalar,     \
-                           NumcArray *out) {                      \
-    int err = _check_cmp_unary(a, out);                           \
-    if (err)                                                      \
-      return err;                                                 \
-    char buf[8];                                                  \
-    _double_to_dtype(scalar, a->dtype, buf);                      \
-    if (a->is_contiguous && out->is_contiguous) {                 \
-      CmpScKern kern = NAME##_sc_table[a->dtype];                 \
-      size_t n = a->size;                                         \
-      size_t in_es = a->elem_size;                                \
-      size_t io_total = n * (2 * in_es + 1);                      \
-      int nt = (int)(io_total / NUMC_OMP_BYTES_PER_THREAD);       \
-      NUMC_OMP_CAP_THREADS(nt);                                   \
-      if (nt >= 2) {                                              \
-        size_t chunk = (n + (size_t)nt - 1) / (size_t)nt;         \
+static const CmpScKern *const sc_tables[] = {
+    [NUMC_CMP_eq] = eq_sc_table, [NUMC_CMP_gt] = gt_sc_table,
+    [NUMC_CMP_lt] = lt_sc_table, [NUMC_CMP_ge] = ge_sc_table,
+    [NUMC_CMP_le] = le_sc_table,
+};
+
+#define DEFINE_CMP_SCALAR_WITH_SIMD(NAME, TABLE)                     \
+  int numc_##NAME##_scalar(const NumcArray *a, double scalar,        \
+                           NumcArray *out) {                         \
+    int err = _check_cmp_unary(a, out);                              \
+    if (err)                                                         \
+      return err;                                                    \
+    char buf[8];                                                     \
+    NumcCmpOp op =                                                   \
+        _cmp_scalar_prepare(NUMC_CMP_##NAME, scalar, a->dtype, buf); \
+    if (a->is_contiguous && out->is_contiguous) {                    \
+      CmpScKern kern = sc_tables[op][a->dtype];                      \
+      size_t n = a->size;                                            \
+      size_t in_es = a->elem_size;                                   \
+      size_t io_total = n * (2 * in_es + 1);                         \
+      int nt = (int)(io_total / NUMC_OMP_BYTES_PER_THREAD);          \
+      if (nt >= 2)                                                   \
+        NUMC_OMP_CAP_THREADS(nt);                                    \
+      if (nt >= 2) {                                                 \
+        size_t chunk = (n + (size_t)nt - 1) / (size_t)nt;            \
         NUMC_PRAGMA(                                                   \
-            omp parallel for schedule(static) num_threads(nt))    \
-        for (int t = 0; t < nt; t++) {                            \
-          size_t s = (size_t)t * chunk;                           \
-          size_t e = s + chunk;                                   \
-          if (e > n)                                              \
-            e = n;                                                \
-          if (s < n)                                              \
-            kern((const char *)a->data + s * in_es, buf,          \
-                 (char *)out->data + s, e - s);                   \
-        }                                                         \
-      } else {                                                    \
-        kern(a->data, buf, out->data, n);                         \
-      }                                                           \
-      return 0;                                                   \
-    }                                                             \
-    _cmp_scalar_op(a, buf, out, NAME##_cmp_table);                \
-    return 0;                                                     \
-  }                                                               \
-  int numc_##NAME##_scalar_inplace(NumcArray *a, double scalar) { \
-    return _scalar_op_inplace(a, scalar, TABLE);                  \
+            omp parallel for schedule(static) num_threads(nt))       \
+        for (int t = 0; t < nt; t++) {                               \
+          size_t s = (size_t)t * chunk;                              \
+          size_t e = s + chunk;                                      \
+          if (e > n)                                                 \
+            e = n;                                                   \
+          if (s < n)                                                 \
+            kern((const char *)a->data + s * in_es, buf,             \
+                 (char *)out->data + s, e - s);                      \
+        }                                                            \
+      } else {                                                       \
+        kern(a->data, buf, out->data, n);                            \
+      }                                                              \
+      return 0;                                                      \
+    }                                                                \
+    _cmp_scalar_op(a, buf, out, cmp_tables[op]);                     \
+    return 0;                                                        \
+  }                                                                  \
+  int numc_##NAME##_scalar_inplace(NumcArray *a, double scalar) {    \
+    return _scalar_op_inplace(a, scalar, TABLE);                     \
   }
 
 static const NumcBinaryKernel eq_table[] = {
@@ -548,12 +625,13 @@ DEFINE_CMP_SCALAR_WITH_SIMD(le, le_table)
     if (err)                                                                  \
       return err;                                                             \
     char buf[8];                                                              \
-    _double_to_dtype(scalar, a->dtype, buf);                                  \
+    NumcCmpOp op =                                                            \
+        _cmp_scalar_prepare(NUMC_CMP_##NAME, scalar, a->dtype, buf);          \
     if (a->is_contiguous && out->is_contiguous) {                             \
-      TABLE[a->dtype]((const char *)a->data, buf, (char *)out->data, a->size, \
-                      (intptr_t)a->elem_size, 0, 1);                          \
+      cmp_tables[op][a->dtype]((const char *)a->data, buf, (char *)out->data, \
+                               a->size, (intptr_t)a->elem_size, 0, 1);        \
     } else {                                                                  \
-      _cmp_scalar_op(a, buf, out, TABLE);                                     \
+      _cmp_scalar_op(a, buf, out, cmp_tables[op]);                            \
     }                                                                         \
     return 0;                                                                 \
   }                                                                           \

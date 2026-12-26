@@ -1,4 +1,5 @@
 #include "../helpers.h"
+#include <math.h>
 
 /* -- numc_eq ----------------------------------------------------------- */
 
@@ -519,6 +520,226 @@ static int test_comparison_wrong_output_type(void) {
   return 0;
 }
 
+/* -- Integer arrays against any double --------------------------------- */
+
+/* Longer than one vector, with a tail, for every element size. */
+#define CMP_N 331
+
+static const struct {
+  NumcDType dtype;
+  int bits;
+  bool is_signed;
+} int_types[] = {
+    {NUMC_DTYPE_INT8, 8, true},     {NUMC_DTYPE_INT16, 16, true},
+    {NUMC_DTYPE_INT32, 32, true},   {NUMC_DTYPE_INT64, 64, true},
+    {NUMC_DTYPE_UINT8, 8, false},   {NUMC_DTYPE_UINT16, 16, false},
+    {NUMC_DTYPE_UINT32, 32, false}, {NUMC_DTYPE_UINT64, 64, false},
+};
+
+static int (*const scalar_ops[])(const NumcArray *, double, NumcArray *) = {
+    numc_eq_scalar, numc_gt_scalar, numc_lt_scalar,
+    numc_ge_scalar, numc_le_scalar,
+};
+
+/* -1, 0 or 1 as the integer is below, equal to or above s, which is not NaN.
+ * The integer is never converted to floating point. */
+static int order_signed(int64_t x, double s) {
+  if (s >= 0x1p63)
+    return -1;
+  if (s < -0x1p63)
+    return 1;
+  int64_t f = (int64_t)floor(s);
+  if (x != f)
+    return x < f ? -1 : 1;
+  return s > floor(s) ? -1 : 0;
+}
+
+static int order_unsigned(uint64_t x, double s) {
+  if (s >= 0x1p64)
+    return -1;
+  if (s < 0)
+    return 1;
+  uint64_t f = (uint64_t)floor(s);
+  if (x != f)
+    return x < f ? -1 : 1;
+  return s > floor(s) ? -1 : 0;
+}
+
+static uint8_t expected_cmp(int op, uint64_t x, bool is_signed, double s) {
+  if (isnan(s))
+    return 0;
+  int o = is_signed ? order_signed((int64_t)x, s) : order_unsigned(x, s);
+  const bool res[] = {o == 0, o > 0, o < 0, o >= 0, o <= 0};
+  return res[op];
+}
+
+static void store_int(void *data, size_t i, int bits, uint64_t v) {
+  if (bits == 8)
+    ((uint8_t *)data)[i] = (uint8_t)v;
+  else if (bits == 16)
+    ((uint16_t *)data)[i] = (uint16_t)v;
+  else if (bits == 32)
+    ((uint32_t *)data)[i] = (uint32_t)v;
+  else
+    ((uint64_t *)data)[i] = v;
+}
+
+/* Layout 0: both contiguous. 1: strided input view. 2: output view. */
+static int check_int_scalar_compare(int layout) {
+  for (size_t t = 0; t < sizeof(int_types) / sizeof(int_types[0]); t++) {
+    int bits = int_types[t].bits;
+    bool is_signed = int_types[t].is_signed;
+    uint64_t max = UINT64_MAX >> (64 - bits + (is_signed ? 1 : 0));
+    uint64_t min = is_signed ? ~max : 0;
+    /* Values are two's complement, sign-extended to 64 bits. The 64-bit types
+     * also get neighbours of 2^53, which double cannot tell apart. */
+    uint64_t big = bits == 64 ? UINT64_C(1) << 53 : 100;
+    const uint64_t values[] = {
+        min,     min + 1, max,
+        max - 1, 0,       1,
+        2,       100,     is_signed ? (uint64_t)-1 : max / 2,
+        big,     big + 1, is_signed ? 0 - (big + 1) : big + 2,
+    };
+    size_t n_values = sizeof(values) / sizeof(values[0]);
+
+    double end = ldexp(1.0, is_signed ? bits - 1 : bits);
+    double low = is_signed ? -end : 0.0;
+    const double scalars[] = {
+        0.0,
+        -0.0,
+        0.5,
+        -0.5,
+        1.0,
+        -1.0,
+        1.5,
+        -1.5,
+        100.0,
+        100.25,
+        -100.25,
+        0x1p53,
+        0x1p53 + 2,
+        -0x1p53,
+        low,
+        low - 1,
+        low - 0.5,
+        low + 0.5,
+        low + 1,
+        nextafter(low, -INFINITY),
+        end,
+        end - 1,
+        end - 0.5,
+        end + 1,
+        nextafter(end, 0),
+        nextafter(end, INFINITY),
+        1e300,
+        -1e300,
+        INFINITY,
+        -INFINITY,
+        NAN,
+    };
+
+    NumcCtx *ctx = numc_ctx_create();
+    size_t shape[] = {CMP_N};
+    size_t wide[] = {2 * CMP_N};
+    NumcArray *a = numc_array_create(ctx, layout == 1 ? wide : shape, 1,
+                                     int_types[t].dtype, nullptr);
+    NumcArray *out = numc_array_create(ctx, layout == 2 ? wide : shape, 1,
+                                       NUMC_DTYPE_UINT8, nullptr);
+    /* A view takes the odd elements of its base. */
+    size_t step = layout == 1 ? 2 : 1;
+    for (size_t i = 0; i < numc_array_size(a); i++) {
+      size_t j = layout == 1 ? i / 2 : i;
+      uint64_t v = values[j % n_values];
+      store_int(numc_array_data(a), i, bits, i % step == step - 1 ? v : ~v);
+    }
+    uint8_t *raw = (uint8_t *)numc_array_data(out);
+    NumcArray *in = a, *res = out;
+    if (layout == 1)
+      in = NUMC_SLICE(a, .axis = 0, .start = 1, .step = 2);
+    if (layout == 2)
+      res = NUMC_SLICE(out, .axis = 0, .start = 1, .step = 2);
+
+    for (size_t k = 0; k < sizeof(scalars) / sizeof(scalars[0]); k++) {
+      for (int op = 0; op < 5; op++) {
+        memset(raw, 0x77, numc_array_capacity(out));
+        ASSERT_MSG_CTX(scalar_ops[op](in, scalars[k], res) == 0,
+                       "scalar comparison should succeed", ctx);
+        for (size_t i = 0; i < CMP_N; i++) {
+          uint8_t want =
+              expected_cmp(op, values[i % n_values], is_signed, scalars[k]);
+          uint8_t got = raw[layout == 2 ? 2 * i + 1 : i];
+          if (got != want || (layout == 2 && raw[2 * i] != 0x77)) {
+            fprintf(stderr, "dtype %d op %d scalar %a element %zu: got %d\n",
+                    (int)int_types[t].dtype, op, scalars[k], i, got);
+            ASSERT_MSG_CTX(false, "integer scalar comparison is wrong", ctx);
+          }
+        }
+      }
+    }
+    numc_ctx_free(ctx);
+  }
+  return 0;
+}
+
+static int test_int_scalar_compare_contiguous(void) {
+  return check_int_scalar_compare(0);
+}
+
+static int test_int_scalar_compare_input_view(void) {
+  return check_int_scalar_compare(1);
+}
+
+static int test_int_scalar_compare_output_view(void) {
+  return check_int_scalar_compare(2);
+}
+
+/* -- Result positions of the contiguous 32-bit kernels ----------------- */
+
+static int test_contiguous_32bit_result_order(void) {
+  int (*const ops[])(const NumcArray *, const NumcArray *, NumcArray *) = {
+      numc_eq, numc_gt, numc_lt, numc_ge, numc_le};
+  const NumcDType dtypes[] = {NUMC_DTYPE_INT32, NUMC_DTYPE_UINT32,
+                              NUMC_DTYPE_FLOAT32};
+
+  for (int t = 0; t < 3; t++) {
+    NumcCtx *ctx = numc_ctx_create();
+    size_t shape[] = {CMP_N};
+    NumcArray *a = numc_array_create(ctx, shape, 1, dtypes[t], nullptr);
+    NumcArray *b = numc_array_create(ctx, shape, 1, dtypes[t], nullptr);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 1, NUMC_DTYPE_UINT8, nullptr);
+    for (int i = 0; i < CMP_N; i++) {
+      int x = i % 7 - 3, y = i % 5 - 2;
+      if (dtypes[t] == NUMC_DTYPE_FLOAT32) {
+        ((float *)numc_array_data(a))[i] = (float)x;
+        ((float *)numc_array_data(b))[i] = (float)y;
+      } else {
+        /* The offset puts every uint32 value above INT32_MAX. */
+        uint32_t off = dtypes[t] == NUMC_DTYPE_UINT32 ? 0x80000003u : 0;
+        ((uint32_t *)numc_array_data(a))[i] = off + (uint32_t)x;
+        ((uint32_t *)numc_array_data(b))[i] = off + (uint32_t)y;
+      }
+    }
+
+    /* The float32 array is also compared with the scalar 0. */
+    int n_forms = dtypes[t] == NUMC_DTYPE_FLOAT32 ? 2 : 1;
+    for (int form = 0; form < n_forms; form++) {
+      for (int op = 0; op < 5; op++) {
+        int err = form ? scalar_ops[op](a, 0.0, out) : ops[op](a, b, out);
+        ASSERT_MSG_CTX(err == 0, "comparison should succeed", ctx);
+        for (int i = 0; i < CMP_N; i++) {
+          int x = i % 7 - 3, y = form ? 0 : i % 5 - 2;
+          const bool want[] = {x == y, x > y, x < y, x >= y, x <= y};
+          ASSERT_MSG_CTX(((uint8_t *)numc_array_data(out))[i] == want[op],
+                         "result is at the wrong position", ctx);
+        }
+      }
+    }
+    numc_ctx_free(ctx);
+  }
+  return 0;
+}
+
 /* -- main -------------------------------------------------------------- */
 
 int main(void) {
@@ -553,6 +774,12 @@ int main(void) {
   printf("\nMulti-dimensional:\n");
   RUN_TEST(test_comparison_2d);
   RUN_TEST(test_comparison_strided);
+
+  printf("\nInteger arrays against any double:\n");
+  RUN_TEST(test_int_scalar_compare_contiguous);
+  RUN_TEST(test_int_scalar_compare_input_view);
+  RUN_TEST(test_int_scalar_compare_output_view);
+  RUN_TEST(test_contiguous_32bit_result_order);
 
   printf("\nError cases:\n");
   RUN_TEST(test_comparison_null);

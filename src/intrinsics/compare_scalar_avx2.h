@@ -25,8 +25,6 @@ static inline __m256i _pack32_sc_avx2(__m256i c0, __m256i c1, __m256i c2,
   __m256i p = _mm256_packs_epi16(p01, p23);
   p = _mm256_permute4x64_epi64(p, 0xD8);
   p = _mm256_shuffle_epi32(p, 0xD8);
-  p = _mm256_shufflehi_epi16(p, 0xD8);
-  p = _mm256_shufflelo_epi16(p, 0xD8);
   return _mm256_and_si256(p, one);
 }
 

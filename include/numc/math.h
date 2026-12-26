@@ -62,7 +62,9 @@ NUMC_API int numc_maximum(const NumcArray *a, const NumcArray *b,
 NUMC_API int numc_minimum(const NumcArray *a, const NumcArray *b,
                           NumcArray *out);
 
-/* Comparisons. out must be uint8 and gets 1 where true, 0 elsewhere. */
+/* Comparisons. out must be uint8 and gets 1 where true, 0 elsewhere. The
+ * _scalar forms compare an integer array with the exact value of the scalar,
+ * and round the scalar to float32 for a float32 array. */
 
 /** a == b. */
 NUMC_API int numc_eq(const NumcArray *a, const NumcArray *b, NumcArray *out);

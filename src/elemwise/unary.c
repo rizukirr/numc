@@ -39,6 +39,10 @@ GENERATE_NUMC_TYPES(STAMP_NEG)
 GENERATE_SIGNED_INT8_INT16_INT32_NUMC_TYPES(STAMP_ABS)
 GENERATE_SIGNED_64BIT_NUMC_TYPES(STAMP_ABS)
 #undef STAMP_ABS
+/* Unsigned types: identity, for views */
+#define STAMP_ABS(TE, CT) DEFINE_UNARY_KERNEL(abs, TE, CT, in1)
+GENERATE_UNSIGNED_INT_NUMC_TYPES(STAMP_ABS)
+#undef STAMP_ABS
 /* Float types: branchless conditional */
 DEFINE_UNARY_KERNEL(abs, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32,
                     (NUMC_FLOAT32)(in1 < 0.0f ? -in1 : in1))
@@ -594,8 +598,9 @@ static const NumcUnaryKernel neg_table[] = {
 static const NumcUnaryKernel abs_table[] = {
     E(abs, NUMC_DTYPE_INT8),    E(abs, NUMC_DTYPE_INT16),
     E(abs, NUMC_DTYPE_INT32),   E(abs, NUMC_DTYPE_INT64),
+    E(abs, NUMC_DTYPE_UINT8),   E(abs, NUMC_DTYPE_UINT16),
+    E(abs, NUMC_DTYPE_UINT32),  E(abs, NUMC_DTYPE_UINT64),
     E(abs, NUMC_DTYPE_FLOAT32), E(abs, NUMC_DTYPE_FLOAT64),
-    /* unsigned types: NULL — never reached; numc_abs/_inplace guards them */
 };
 
 /* -- SIMD fast-path dispatch for unary ops ----------------------- */
@@ -656,7 +661,8 @@ static const NumcUnaryKernel sqrt_table[] = {
     return _unary_op_inplace(a, TABLE);           \
   }
 
-/* abs: unsigned types are always non-negative — just copy (or no-op). */
+/* abs: unsigned types are their own absolute value. Contiguous arrays are
+ * copied and in-place is a no-op. */
 static inline bool _dtype_is_unsigned(NumcDType dt) {
   return dt == NUMC_DTYPE_UINT8 || dt == NUMC_DTYPE_UINT16 ||
          dt == NUMC_DTYPE_UINT32 || dt == NUMC_DTYPE_UINT64;
@@ -671,7 +677,7 @@ int numc_abs(NumcArray *a, NumcArray *out) {
   int err = _check_unary(a, out);
   if (err)
     return err;
-  if (_dtype_is_unsigned(a->dtype)) {
+  if (_dtype_is_unsigned(a->dtype) && a->is_contiguous && out->is_contiguous) {
     memcpy(out->data, a->data, a->capacity);
     return 0;
   }
@@ -744,7 +750,7 @@ int numc_abs(NumcArray *a, NumcArray *out) {
   int err = _check_unary(a, out);
   if (err)
     return err;
-  if (_dtype_is_unsigned(a->dtype)) {
+  if (_dtype_is_unsigned(a->dtype) && a->is_contiguous && out->is_contiguous) {
     memcpy(out->data, a->data, a->capacity);
     return 0;
   }
