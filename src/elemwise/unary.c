@@ -47,30 +47,35 @@ DEFINE_UNARY_KERNEL(abs, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64,
 
 /* -- Stamp out log loop kernels (stride-aware, wrapping scalar bit-manip) -- */
 
+/* Integers have no -inf or NaN: log of 0 or less gives 0. */
+
 /* < 32-bit integers: cast through float */
-#define STAMP_LOG_SMALL(TE, CT) \
-  DEFINE_UNARY_KERNEL_NOSIMD(log, TE, CT, (CT)_log_f32((float)in1))
+#define STAMP_LOG_SMALL(TE, CT)           \
+  DEFINE_UNARY_KERNEL_NOSIMD(log, TE, CT, \
+                             in1 > 0 ? (CT)_log_f32((float)in1) : 0)
 GENERATE_INT8_INT16_NUMC_TYPES(STAMP_LOG_SMALL)
 #undef STAMP_LOG_SMALL
 
 /* 32-bit integers: cast through double */
-#define STAMP_LOG_I32(TE, CT) \
-  DEFINE_UNARY_KERNEL_NOSIMD(log, TE, CT, (CT)_log_f64((double)in1))
+#define STAMP_LOG_I32(TE, CT)             \
+  DEFINE_UNARY_KERNEL_NOSIMD(log, TE, CT, \
+                             in1 > 0 ? (CT)_log_f64((double)in1) : 0)
 GENERATE_INT32_NUMC_TYPES(STAMP_LOG_I32)
 #undef STAMP_LOG_I32
 
 /* 64-bit integers: cast through double */
-#define STAMP_LOG_I64(TE, CT) \
-  DEFINE_UNARY_KERNEL_NOSIMD(log, TE, CT, (CT)_log_f64((double)in1))
+#define STAMP_LOG_I64(TE, CT)             \
+  DEFINE_UNARY_KERNEL_NOSIMD(log, TE, CT, \
+                             in1 > 0 ? (CT)_log_f64((double)in1) : 0)
 GENERATE_SIGNED_64BIT_NUMC_TYPES(STAMP_LOG_I64)
 #undef STAMP_LOG_I64
 DEFINE_UNARY_KERNEL_NOSIMD(log, NUMC_DTYPE_UINT64, NUMC_UINT64,
-                           (NUMC_UINT64)_log_f64((double)in1))
+                           in1 > 0 ? (NUMC_UINT64)_log_f64((double)in1) : 0)
 
 /* float types: SIMD fast path on AVX2, scalar fallback otherwise */
 #if NUMC_HAVE_AVX512
-static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f32(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && so == es) {
     const float *pa = (const float *)a;
@@ -88,8 +93,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
   }
 }
 
-static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f64(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && so == es) {
     const double *pa = (const double *)a;
@@ -107,8 +112,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
   }
 }
 #elif NUMC_HAVE_AVX2
-static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f32(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && so == es) {
     const float *pa = (const float *)a;
@@ -128,8 +133,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
   }
 }
 
-static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f64(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && so == es) {
     const double *pa = (const double *)a;
@@ -149,8 +154,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
   }
 }
 #elif NUMC_HAVE_SVE
-static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f32(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && so == es) {
     const float *pa = (const float *)a;
@@ -169,8 +174,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
   }
 }
 
-static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f64(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && so == es) {
     const double *pa = (const double *)a;
@@ -189,8 +194,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
   }
 }
 #elif NUMC_HAVE_NEON
-static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f32(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && so == es) {
     const float *pa = (const float *)a;
@@ -210,8 +215,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
   }
 }
 
-static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f64(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && so == es) {
     const double *pa = (const double *)a;
@@ -231,8 +236,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
   }
 }
 #elif NUMC_HAVE_RVV
-static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f32(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && so == es) {
     const float *pa = (const float *)a;
@@ -251,8 +256,8 @@ static void _kern_log_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n,
   }
 }
 
-static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
-                                         intptr_t sa, intptr_t so) {
+static void _simd_log_f64(const char *a, char *out, size_t n, intptr_t sa,
+                          intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && so == es) {
     const double *pa = (const double *)a;
@@ -273,6 +278,37 @@ static void _kern_log_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n,
 #else
 DEFINE_UNARY_KERNEL_NOSIMD(log, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32, _log_f32(in1))
 DEFINE_UNARY_KERNEL_NOSIMD(log, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, _log_f64(in1))
+#endif
+
+#if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
+    NUMC_HAVE_RVV
+#define DEFINE_LOG_KERNEL(TE, CT, SFX)                                        \
+  static void _kern_log_##TE(const char *a, char *out, size_t n, intptr_t sa, \
+                             intptr_t so) {                                   \
+    const intptr_t es = (intptr_t)sizeof(CT);                                 \
+    if (sa != es || so != es) {                                               \
+      _simd_log_##SFX(a, out, n, sa, so);                                     \
+      return;                                                                 \
+    }                                                                         \
+    const CT *pa = (const CT *)a;                                             \
+    CT *po = (CT *)out;                                                       \
+    for (size_t i = 0; i < n; i += NUMC_MATH_BLOCK) {                         \
+      size_t m = n - i < NUMC_MATH_BLOCK ? n - i : NUMC_MATH_BLOCK;           \
+      if (_all_normal_##SFX(pa + i, m)) {                                     \
+        _simd_log_##SFX((const char *)(pa + i), (char *)(po + i), m, es, es); \
+      } else {                                                                \
+        CT tmp[NUMC_MATH_BLOCK];                                              \
+        _simd_log_##SFX((const char *)(pa + i), (char *)tmp, m, es, es);      \
+        for (size_t j = 0; j < m; j++)                                        \
+          if (!_all_normal_##SFX(pa + i + j, 1))                              \
+            tmp[j] = _log_##SFX(pa[i + j]);                                   \
+        memcpy(po + i, tmp, m * sizeof(CT));                                  \
+      }                                                                       \
+    }                                                                         \
+  }
+DEFINE_LOG_KERNEL(NUMC_DTYPE_FLOAT32, NUMC_FLOAT32, f32)
+DEFINE_LOG_KERNEL(NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, f64)
+#undef DEFINE_LOG_KERNEL
 #endif
 
 /* -- Stamp out exp loop kernels --------------------------------------- */
