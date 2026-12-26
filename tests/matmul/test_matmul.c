@@ -956,6 +956,17 @@ static int test_matmul_8bit_wraps(void) {
   return 0;
 }
 
+/* Every integer type at short inner sizes. 13 x 37 has full 6-row tiles, a
+ * leftover row, full-width tiles and leftover columns at 128-bit vectors. */
+static int test_matmul_int_short_inner(void) {
+  for (int t = NUMC_DTYPE_INT8; t <= NUMC_DTYPE_UINT64; t++)
+    for (size_t k = 1; k <= 17; k++)
+      if (_check_against_loop(numc_matmul, (NumcDType)t, 13, k, 37, 11, false,
+                              false, false))
+        return 1;
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== matmul/test_matmul (unified API) ===\n\n");
@@ -976,6 +987,9 @@ int main(void) {
   printf("\nPacked GEMM 256x256 cross-validation:\n");
   RUN_TEST(test_matmul_packed_256_f32);
   RUN_TEST(test_matmul_packed_256_f64);
+
+  printf("\nAll integer types:\n");
+  RUN_TEST(test_matmul_int_short_inner);
 
   printf("\nInt32:\n");
   RUN_TEST(test_matmul_i32_identity);

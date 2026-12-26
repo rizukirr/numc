@@ -53,29 +53,37 @@ constexpr int GEMM_RVV_MAX_VL_F64 = 32;
 
 /* -- Runtime NR query helpers -------------------------------------------- */
 
+/* Hides from GCC that a length is VLMAX. For a length it knows is VLMAX, GCC
+ * (seen with 16.2) may write `vsetvli rd, zero` and pick an rd that still holds
+ * a live pointer. */
+static inline size_t _gemm_hide_vlmax(size_t vl) {
+  __asm__("" : "+r"(vl));
+  return vl;
+}
+
 static inline size_t gemm_nr_f32_rvv(void) {
-  return __riscv_vsetvlmax_e32m2();
+  return _gemm_hide_vlmax(__riscv_vsetvlmax_e32m2());
 }
 
 static inline size_t gemm_nr_f64_rvv(void) {
-  return __riscv_vsetvlmax_e64m2();
+  return _gemm_hide_vlmax(__riscv_vsetvlmax_e64m2());
 }
 
 static inline size_t gemm_nr_i32_rvv(void) {
-  return __riscv_vsetvlmax_e32m2();
+  return _gemm_hide_vlmax(__riscv_vsetvlmax_e32m2());
 }
 
 static inline size_t gemm_nr_i16_rvv(void) {
-  return __riscv_vsetvlmax_e16m2();
+  return _gemm_hide_vlmax(__riscv_vsetvlmax_e16m2());
 }
 
 static inline size_t gemm_nr_i64_rvv(void) {
-  return __riscv_vsetvlmax_e64m2();
+  return _gemm_hide_vlmax(__riscv_vsetvlmax_e64m2());
 }
 
 static inline size_t gemm_nr_i8_rvv(void) {
   /* i8 uses i32 accumulators, so NR matches i32 VL */
-  return __riscv_vsetvlmax_e32m2();
+  return _gemm_hide_vlmax(__riscv_vsetvlmax_e32m2());
 }
 
 /* -- Float32 packing routines -------------------------------------------- */
