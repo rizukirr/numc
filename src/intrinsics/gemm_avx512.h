@@ -467,16 +467,16 @@ static inline void gemm_edge_f32_avx512(const float *a, const float *b,
   }
 }
 
-static inline void gemm_f32_avx512(const float *a, const float *b, float *out,
-                                   size_t m_dim, size_t k_dim, size_t n_dim,
-                                   intptr_t rsa, intptr_t csa, intptr_t rsb,
-                                   intptr_t rso) {
+static inline int gemm_f32_avx512(const float *a, const float *b, float *out,
+                                  size_t m_dim, size_t k_dim, size_t n_dim,
+                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
+                                  intptr_t rso) {
   /* B packing buffer -- shared across threads, fits L3 */
   size_t nc_max = GEMM_MIN(GEMM_AVX512_F32_NC, n_dim);
   float *packed_b = (float *)numc_malloc(
       64, GEMM_AVX512_F32_KC * (nc_max + GEMM_AVX512_F32_NR) * sizeof(float));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX512_F32_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX512_F32_NC, n_dim - jc);
@@ -598,6 +598,7 @@ static inline void gemm_f32_avx512(const float *a, const float *b, float *out,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- f64 14x16 kernel -------------------------------------------------- */
@@ -770,15 +771,15 @@ static inline void gemm_edge_f64_avx512(const double *a, const double *b,
   }
 }
 
-static inline void gemm_f64_avx512(const double *a, const double *b,
-                                   double *out, size_t m_dim, size_t k_dim,
-                                   size_t n_dim, intptr_t rsa, intptr_t csa,
-                                   intptr_t rsb, intptr_t rso) {
+static inline int gemm_f64_avx512(const double *a, const double *b, double *out,
+                                  size_t m_dim, size_t k_dim, size_t n_dim,
+                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
+                                  intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX512_F64_NC, n_dim);
   double *packed_b = (double *)numc_malloc(
       64, GEMM_AVX512_F64_KC * (nc_max + GEMM_AVX512_F64_NR) * sizeof(double));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX512_F64_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX512_F64_NC, n_dim - jc);
@@ -900,6 +901,7 @@ static inline void gemm_f64_avx512(const double *a, const double *b,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- i32 and u32 12x32 kernel --------------------------------------------

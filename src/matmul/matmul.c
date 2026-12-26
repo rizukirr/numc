@@ -75,26 +75,38 @@ void _numc_runtime_init(void) {
 
 /* -- SIMD gemm wrappers -------------------------------------------- */
 
-typedef void (*GemmSimdKernel)(const void *a, const void *b, void *out,
-                               size_t M, size_t K, size_t N, intptr_t rsa,
-                               intptr_t csa, intptr_t rsb, intptr_t rso);
+/* Returns 0, or NUMC_ERR_MALLOC with out untouched. */
+typedef int (*GemmSimdKernel)(const void *a, const void *b, void *out, size_t M,
+                              size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                              intptr_t rsb, intptr_t rso);
 
-#define GEMM_WRAP(name, CT, fn)                                               \
-  static void name(const void *a, const void *b, void *out, size_t M,         \
-                   size_t K, size_t N, intptr_t rsa, intptr_t csa,            \
-                   intptr_t rsb, intptr_t rso) {                              \
-    fn((const CT *)a, (const CT *)b, (CT *)out, M, K, N, rsa, csa, rsb, rso); \
+/* For drivers that return a code */
+#define GEMM_WRAP(name, CT, fn)                                                \
+  static int name(const void *a, const void *b, void *out, size_t M, size_t K, \
+                  size_t N, intptr_t rsa, intptr_t csa, intptr_t rsb,          \
+                  intptr_t rso) {                                              \
+    return fn((const CT *)a, (const CT *)b, (CT *)out, M, K, N, rsa, csa, rsb, \
+              rso);                                                            \
+  }
+
+/* For drivers that allocate nothing */
+#define GEMM_WRAP_VOID(name, CT, fn)                                           \
+  static int name(const void *a, const void *b, void *out, size_t M, size_t K, \
+                  size_t N, intptr_t rsa, intptr_t csa, intptr_t rsb,          \
+                  intptr_t rso) {                                              \
+    fn((const CT *)a, (const CT *)b, (CT *)out, M, K, N, rsa, csa, rsb, rso);  \
+    return 0;                                                                  \
   }
 
 #if NUMC_HAVE_AVX2
 GEMM_WRAP(_gemm_i8_avx2, int8_t, gemm_i8_avx2)
 GEMM_WRAP(_gemm_i16_avx2, int16_t, gemm_i16_avx2)
 GEMM_WRAP(_gemm_i32_avx2, int32_t, gemm_i32_avx2)
-GEMM_WRAP(_gemm_i64_avx2, int64_t, gemm_i64_avx2)
+GEMM_WRAP_VOID(_gemm_i64_avx2, int64_t, gemm_i64_avx2)
 GEMM_WRAP(_gemm_u8_avx2, uint8_t, gemm_u8_avx2)
 GEMM_WRAP(_gemm_u16_avx2, uint16_t, gemm_u16_avx2)
 GEMM_WRAP(_gemm_u32_avx2, uint32_t, gemm_u32_avx2)
-GEMM_WRAP(_gemm_u64_avx2, uint64_t, gemm_u64_avx2)
+GEMM_WRAP_VOID(_gemm_u64_avx2, uint64_t, gemm_u64_avx2)
 GEMM_WRAP(_gemm_f32_avx2, float, gemm_f32_avx2)
 GEMM_WRAP(_gemm_f64_avx2, double, gemm_f64_avx2)
 #endif
@@ -102,56 +114,57 @@ GEMM_WRAP(_gemm_f64_avx2, double, gemm_f64_avx2)
 #if NUMC_HAVE_AVX512
 GEMM_WRAP(_gemm_f32_avx512, float, gemm_f32_avx512)
 GEMM_WRAP(_gemm_f64_avx512, double, gemm_f64_avx512)
-GEMM_WRAP(_gemm_i32_avx512, int32_t, gemm_i32_avx512)
-GEMM_WRAP(_gemm_u32_avx512, uint32_t, gemm_u32_avx512)
-GEMM_WRAP(_gemm_i16_avx512, int16_t, gemm_i16_avx512)
-GEMM_WRAP(_gemm_u16_avx512, uint16_t, gemm_u16_avx512)
-GEMM_WRAP(_gemm_i64_avx512, int64_t, gemm_i64_avx512)
-GEMM_WRAP(_gemm_u64_avx512, uint64_t, gemm_u64_avx512)
-GEMM_WRAP(_gemm_i8_avx512, int8_t, gemm_i8_avx512)
-GEMM_WRAP(_gemm_u8_avx512, uint8_t, gemm_u8_avx512)
+GEMM_WRAP_VOID(_gemm_i32_avx512, int32_t, gemm_i32_avx512)
+GEMM_WRAP_VOID(_gemm_u32_avx512, uint32_t, gemm_u32_avx512)
+GEMM_WRAP_VOID(_gemm_i16_avx512, int16_t, gemm_i16_avx512)
+GEMM_WRAP_VOID(_gemm_u16_avx512, uint16_t, gemm_u16_avx512)
+GEMM_WRAP_VOID(_gemm_i64_avx512, int64_t, gemm_i64_avx512)
+GEMM_WRAP_VOID(_gemm_u64_avx512, uint64_t, gemm_u64_avx512)
+GEMM_WRAP_VOID(_gemm_i8_avx512, int8_t, gemm_i8_avx512)
+GEMM_WRAP_VOID(_gemm_u8_avx512, uint8_t, gemm_u8_avx512)
 #endif
 
 #if NUMC_HAVE_NEON
-GEMM_WRAP(_gemm_i8_neon, int8_t, gemm_i8_neon)
-GEMM_WRAP(_gemm_i16_neon, int16_t, gemm_i16_neon)
-GEMM_WRAP(_gemm_i32_neon, int32_t, gemm_i32_neon)
-GEMM_WRAP(_gemm_i64_neon, int64_t, gemm_i64_neon)
-GEMM_WRAP(_gemm_u8_neon, uint8_t, gemm_u8_neon)
-GEMM_WRAP(_gemm_u16_neon, uint16_t, gemm_u16_neon)
-GEMM_WRAP(_gemm_u32_neon, uint32_t, gemm_u32_neon)
-GEMM_WRAP(_gemm_u64_neon, uint64_t, gemm_u64_neon)
+GEMM_WRAP_VOID(_gemm_i8_neon, int8_t, gemm_i8_neon)
+GEMM_WRAP_VOID(_gemm_i16_neon, int16_t, gemm_i16_neon)
+GEMM_WRAP_VOID(_gemm_i32_neon, int32_t, gemm_i32_neon)
+GEMM_WRAP_VOID(_gemm_i64_neon, int64_t, gemm_i64_neon)
+GEMM_WRAP_VOID(_gemm_u8_neon, uint8_t, gemm_u8_neon)
+GEMM_WRAP_VOID(_gemm_u16_neon, uint16_t, gemm_u16_neon)
+GEMM_WRAP_VOID(_gemm_u32_neon, uint32_t, gemm_u32_neon)
+GEMM_WRAP_VOID(_gemm_u64_neon, uint64_t, gemm_u64_neon)
 GEMM_WRAP(_gemm_f32_neon, float, gemm_f32_neon)
 GEMM_WRAP(_gemm_f64_neon, double, gemm_f64_neon)
 #endif
 
 #if NUMC_HAVE_SVE
-GEMM_WRAP(_gemm_i8_sve, int8_t, gemm_i8_sve)
-GEMM_WRAP(_gemm_i16_sve, int16_t, gemm_i16_sve)
-GEMM_WRAP(_gemm_i32_sve, int32_t, gemm_i32_sve)
-GEMM_WRAP(_gemm_i64_sve, int64_t, gemm_i64_sve)
-GEMM_WRAP(_gemm_u8_sve, uint8_t, gemm_u8_sve)
-GEMM_WRAP(_gemm_u16_sve, uint16_t, gemm_u16_sve)
-GEMM_WRAP(_gemm_u32_sve, uint32_t, gemm_u32_sve)
-GEMM_WRAP(_gemm_u64_sve, uint64_t, gemm_u64_sve)
+GEMM_WRAP_VOID(_gemm_i8_sve, int8_t, gemm_i8_sve)
+GEMM_WRAP_VOID(_gemm_i16_sve, int16_t, gemm_i16_sve)
+GEMM_WRAP_VOID(_gemm_i32_sve, int32_t, gemm_i32_sve)
+GEMM_WRAP_VOID(_gemm_i64_sve, int64_t, gemm_i64_sve)
+GEMM_WRAP_VOID(_gemm_u8_sve, uint8_t, gemm_u8_sve)
+GEMM_WRAP_VOID(_gemm_u16_sve, uint16_t, gemm_u16_sve)
+GEMM_WRAP_VOID(_gemm_u32_sve, uint32_t, gemm_u32_sve)
+GEMM_WRAP_VOID(_gemm_u64_sve, uint64_t, gemm_u64_sve)
 GEMM_WRAP(_gemm_f32_sve, float, gemm_f32_sve)
 GEMM_WRAP(_gemm_f64_sve, double, gemm_f64_sve)
 #endif
 
 #if NUMC_HAVE_RVV
-GEMM_WRAP(_gemm_i8_rvv, int8_t, gemm_i8_rvv)
-GEMM_WRAP(_gemm_i16_rvv, int16_t, gemm_i16_rvv)
-GEMM_WRAP(_gemm_i32_rvv, int32_t, gemm_i32_rvv)
-GEMM_WRAP(_gemm_i64_rvv, int64_t, gemm_i64_rvv)
-GEMM_WRAP(_gemm_u8_rvv, uint8_t, gemm_u8_rvv)
-GEMM_WRAP(_gemm_u16_rvv, uint16_t, gemm_u16_rvv)
-GEMM_WRAP(_gemm_u32_rvv, uint32_t, gemm_u32_rvv)
-GEMM_WRAP(_gemm_u64_rvv, uint64_t, gemm_u64_rvv)
+GEMM_WRAP_VOID(_gemm_i8_rvv, int8_t, gemm_i8_rvv)
+GEMM_WRAP_VOID(_gemm_i16_rvv, int16_t, gemm_i16_rvv)
+GEMM_WRAP_VOID(_gemm_i32_rvv, int32_t, gemm_i32_rvv)
+GEMM_WRAP_VOID(_gemm_i64_rvv, int64_t, gemm_i64_rvv)
+GEMM_WRAP_VOID(_gemm_u8_rvv, uint8_t, gemm_u8_rvv)
+GEMM_WRAP_VOID(_gemm_u16_rvv, uint16_t, gemm_u16_rvv)
+GEMM_WRAP_VOID(_gemm_u32_rvv, uint32_t, gemm_u32_rvv)
+GEMM_WRAP_VOID(_gemm_u64_rvv, uint64_t, gemm_u64_rvv)
 GEMM_WRAP(_gemm_f32_rvv, float, gemm_f32_rvv)
 GEMM_WRAP(_gemm_f64_rvv, double, gemm_f64_rvv)
 #endif
 
 #undef GEMM_WRAP
+#undef GEMM_WRAP_VOID
 
 /* -- SIMD gemmsup wrappers --------------------------------------- */
 
@@ -439,8 +452,10 @@ int numc_matmul(const NumcArray *a, const NumcArray *b, NumcArray *out) {
       intptr_t csa = (intptr_t)(a->strides[1] / elem);
       intptr_t rsb = (intptr_t)(b->strides[0] / elem);
       intptr_t rso = (intptr_t)(out->strides[0] / elem);
-      simd_kern(a->data, b->data, out->data, m, k, n, rsa, csa, rsb, rso);
-      return 0;
+      err = simd_kern(a->data, b->data, out->data, m, k, n, rsa, csa, rsb, rso);
+      if (err)
+        NUMC_SET_ERROR(err, "matmul: failed to allocate packing buffer");
+      return err;
     }
   }
 

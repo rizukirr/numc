@@ -824,15 +824,15 @@ static inline void gemm_edge_f32(const float *a, const float *b, float *c,
   }
 }
 
-static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
-                                 size_t m_dim, size_t k_dim, size_t n_dim,
-                                 intptr_t rsa, intptr_t csa, intptr_t rsb,
-                                 intptr_t rso) {
+static inline int gemm_f32_avx2(const float *a, const float *b, float *out,
+                                size_t m_dim, size_t k_dim, size_t n_dim,
+                                intptr_t rsa, intptr_t csa, intptr_t rsb,
+                                intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX2_F32_NC, n_dim);
   float *packed_b = (float *)numc_malloc(
       32, GEMM_AVX2_F32_KC * (nc_max + GEMM_AVX2_F32_NR) * sizeof(float));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_F32_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX2_F32_NC, n_dim - jc);
@@ -1013,6 +1013,7 @@ static inline void gemm_f32_avx2(const float *a, const float *b, float *out,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- f64 6x8 kernel ---------------------------------------------------- */
@@ -1342,15 +1343,15 @@ static inline void gemm_edge_f64(const double *a, const double *b, double *c,
   }
 }
 
-static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
-                                 size_t m_dim, size_t k_dim, size_t n_dim,
-                                 intptr_t rsa, intptr_t csa, intptr_t rsb,
-                                 intptr_t rso) {
+static inline int gemm_f64_avx2(const double *a, const double *b, double *out,
+                                size_t m_dim, size_t k_dim, size_t n_dim,
+                                intptr_t rsa, intptr_t csa, intptr_t rsb,
+                                intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX2_F64_NC, n_dim);
   double *packed_b = (double *)numc_malloc(
       32, GEMM_AVX2_F64_KC * (nc_max + GEMM_AVX2_F64_NR) * sizeof(double));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_F64_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX2_F64_NC, n_dim - jc);
@@ -1531,6 +1532,7 @@ static inline void gemm_f64_avx2(const double *a, const double *b, double *out,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- Int32 packing routines --------------------------------------------- */
@@ -1804,15 +1806,15 @@ static inline void gemm_edge_i32(const int32_t *a, const int32_t *b, int32_t *c,
   }
 }
 
-static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
-                                 int32_t *out, size_t m_dim, size_t k_dim,
-                                 size_t n_dim, intptr_t rsa, intptr_t csa,
-                                 intptr_t rsb, intptr_t rso) {
+static inline int gemm_i32_avx2(const int32_t *a, const int32_t *b,
+                                int32_t *out, size_t m_dim, size_t k_dim,
+                                size_t n_dim, intptr_t rsa, intptr_t csa,
+                                intptr_t rsb, intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX2_I32_NC, n_dim);
   int32_t *packed_b = (int32_t *)numc_malloc(
       32, GEMM_AVX2_I32_KC * (nc_max + GEMM_AVX2_I32_NR) * sizeof(int32_t));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I32_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX2_I32_NC, n_dim - jc);
@@ -1947,16 +1949,17 @@ static inline void gemm_i32_avx2(const int32_t *a, const int32_t *b,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* Uint32: packed GEMM with dedicated ASM micro-kernel (vpmulld is
  * sign-agnostic) */
-static inline void gemm_u32_avx2(const uint32_t *a, const uint32_t *b,
-                                 uint32_t *out, size_t m_dim, size_t k_dim,
-                                 size_t n_dim, intptr_t rsa, intptr_t csa,
-                                 intptr_t rsb, intptr_t rso) {
-  gemm_i32_avx2((const int32_t *)a, (const int32_t *)b, (int32_t *)out, m_dim,
-                k_dim, n_dim, rsa, csa, rsb, rso);
+static inline int gemm_u32_avx2(const uint32_t *a, const uint32_t *b,
+                                uint32_t *out, size_t m_dim, size_t k_dim,
+                                size_t n_dim, intptr_t rsa, intptr_t csa,
+                                intptr_t rsb, intptr_t rso) {
+  return gemm_i32_avx2((const int32_t *)a, (const int32_t *)b, (int32_t *)out,
+                       m_dim, k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
 /* -- i16 and u16 6x32 kernel -------------------------------------------- */
@@ -2128,15 +2131,15 @@ static inline void gemm_pack_a_i16(const int16_t *a, int16_t *packed, size_t mc,
   }
 }
 
-static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
-                                 int16_t *out, size_t m_dim, size_t k_dim,
-                                 size_t n_dim, intptr_t rsa, intptr_t csa,
-                                 intptr_t rsb, intptr_t rso) {
+static inline int gemm_i16_avx2(const int16_t *a, const int16_t *b,
+                                int16_t *out, size_t m_dim, size_t k_dim,
+                                size_t n_dim, intptr_t rsa, intptr_t csa,
+                                intptr_t rsb, intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX2_I16_NC, n_dim);
   int16_t *packed_b = (int16_t *)numc_malloc(
       32, GEMM_AVX2_I16_KC * (nc_max + GEMM_AVX2_I16_NR) * sizeof(int16_t));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I16_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX2_I16_NC, n_dim - jc);
@@ -2274,14 +2277,15 @@ static inline void gemm_i16_avx2(const int16_t *a, const int16_t *b,
 #endif
   }
   numc_free(packed_b);
+  return 0;
 }
 
-static inline void gemm_u16_avx2(const uint16_t *a, const uint16_t *b,
-                                 uint16_t *out, size_t m_dim, size_t k_dim,
-                                 size_t n_dim, intptr_t rsa, intptr_t csa,
-                                 intptr_t rsb, intptr_t rso) {
-  gemm_i16_avx2((const int16_t *)a, (const int16_t *)b, (int16_t *)out, m_dim,
-                k_dim, n_dim, rsa, csa, rsb, rso);
+static inline int gemm_u16_avx2(const uint16_t *a, const uint16_t *b,
+                                uint16_t *out, size_t m_dim, size_t k_dim,
+                                size_t n_dim, intptr_t rsa, intptr_t csa,
+                                intptr_t rsb, intptr_t rso) {
+  return gemm_i16_avx2((const int16_t *)a, (const int16_t *)b, (int16_t *)out,
+                       m_dim, k_dim, n_dim, rsa, csa, rsb, rso);
 }
 
 /* -- i64 and u64 6x8 kernel ----------------------------------------------
@@ -2559,15 +2563,15 @@ static inline void gemm_ukernel_i8_6x16(const int8_t *a, const int8_t *b,
   gemm_store_low8_avx2(c40, c41, c50, c51, c + 4 * rso, c + 5 * rso);
 }
 
-static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
-                                size_t m_dim, size_t k_dim, size_t n_dim,
-                                intptr_t rsa, intptr_t csa, intptr_t rsb,
-                                intptr_t rso) {
+static inline int gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
+                               size_t m_dim, size_t k_dim, size_t n_dim,
+                               intptr_t rsa, intptr_t csa, intptr_t rsb,
+                               intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim);
   int8_t *packed_b = (int8_t *)numc_malloc(
       32, GEMM_AVX2_I8_KC * (nc_max + GEMM_AVX2_I8_NR) * sizeof(int8_t));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I8_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim - jc);
@@ -2700,6 +2704,7 @@ static inline void gemm_i8_avx2(const int8_t *a, const int8_t *b, int8_t *out,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- u8 packing routines (reuse i8 pack for B and A — byte-level identical) --
@@ -2784,15 +2789,15 @@ static inline void gemm_ukernel_u8_6x16(const uint8_t *a, const uint8_t *b,
   gemm_store_low8_avx2(c40, c41, c50, c51, c + 4 * rso, c + 5 * rso);
 }
 
-static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,
-                                uint8_t *out, size_t m_dim, size_t k_dim,
-                                size_t n_dim, intptr_t rsa, intptr_t csa,
-                                intptr_t rsb, intptr_t rso) {
+static inline int gemm_u8_avx2(const uint8_t *a, const uint8_t *b, uint8_t *out,
+                               size_t m_dim, size_t k_dim, size_t n_dim,
+                               intptr_t rsa, intptr_t csa, intptr_t rsb,
+                               intptr_t rso) {
   size_t nc_max = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim);
   uint8_t *packed_b = (uint8_t *)numc_malloc(
       32, GEMM_AVX2_I8_KC * (nc_max + GEMM_AVX2_I8_NR) * sizeof(uint8_t));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_AVX2_I8_NC) {
     size_t nc = GEMM_MIN(GEMM_AVX2_I8_NC, n_dim - jc);
@@ -2925,6 +2930,7 @@ static inline void gemm_u8_avx2(const uint8_t *a, const uint8_t *b,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 #undef GEMM_MIN

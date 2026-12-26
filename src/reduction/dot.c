@@ -119,9 +119,10 @@ static double _to_double(const void *ptr, NumcDType dt) {
 
 typedef void (*DotSimdKernel)(const void *a, const void *b, size_t n,
                               void *out);
-typedef void (*GemmSimdKernel)(const void *a, const void *b, void *out,
-                               size_t M, size_t K, size_t N, intptr_t rsa,
-                               intptr_t csa, intptr_t rsb, intptr_t rso);
+/* Returns 0, or NUMC_ERR_MALLOC with out untouched. */
+typedef int (*GemmSimdKernel)(const void *a, const void *b, void *out, size_t M,
+                              size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                              intptr_t rsb, intptr_t rso);
 
 #if NUMC_HAVE_AVX2
 static void _dot_i8_avx2(const void *a, const void *b, size_t n, void *out) {
@@ -154,65 +155,67 @@ static void _dot_f32_avx2(const void *a, const void *b, size_t n, void *out) {
 static void _dot_f64_avx2(const void *a, const void *b, size_t n, void *out) {
   dot_f64u_avx2((const double *)a, (const double *)b, n, (double *)out);
 }
-static void _gemm_f32_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
-  gemm_f32_avx2((const float *)a, (const float *)b, (float *)out, M, K, N, rsa,
-                csa, rsb, rso);
+static int _gemm_f32_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
+  return gemm_f32_avx2((const float *)a, (const float *)b, (float *)out, M, K,
+                       N, rsa, csa, rsb, rso);
 }
-static void _gemm_f64_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
-  gemm_f64_avx2((const double *)a, (const double *)b, (double *)out, M, K, N,
-                rsa, csa, rsb, rso);
+static int _gemm_f64_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
+  return gemm_f64_avx2((const double *)a, (const double *)b, (double *)out, M,
+                       K, N, rsa, csa, rsb, rso);
 }
-static void _gemm_i32_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
-  gemm_i32_avx2((const int32_t *)a, (const int32_t *)b, (int32_t *)out, M, K, N,
-                rsa, csa, rsb, rso);
+static int _gemm_i32_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
+  return gemm_i32_avx2((const int32_t *)a, (const int32_t *)b, (int32_t *)out,
+                       M, K, N, rsa, csa, rsb, rso);
 }
-static void _gemm_u32_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
-  gemm_u32_avx2((const uint32_t *)a, (const uint32_t *)b, (uint32_t *)out, M, K,
-                N, rsa, csa, rsb, rso);
+static int _gemm_u32_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
+  return gemm_u32_avx2((const uint32_t *)a, (const uint32_t *)b,
+                       (uint32_t *)out, M, K, N, rsa, csa, rsb, rso);
 }
-static void _gemm_i16_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
-  gemm_i16_avx2((const int16_t *)a, (const int16_t *)b, (int16_t *)out, M, K, N,
-                rsa, csa, rsb, rso);
+static int _gemm_i16_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
+  return gemm_i16_avx2((const int16_t *)a, (const int16_t *)b, (int16_t *)out,
+                       M, K, N, rsa, csa, rsb, rso);
 }
-static void _gemm_u16_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
-  gemm_u16_avx2((const uint16_t *)a, (const uint16_t *)b, (uint16_t *)out, M, K,
-                N, rsa, csa, rsb, rso);
+static int _gemm_u16_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
+  return gemm_u16_avx2((const uint16_t *)a, (const uint16_t *)b,
+                       (uint16_t *)out, M, K, N, rsa, csa, rsb, rso);
 }
-static void _gemm_i64_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
+static int _gemm_i64_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
   gemm_i64_avx2((const int64_t *)a, (const int64_t *)b, (int64_t *)out, M, K, N,
                 rsa, csa, rsb, rso);
+  return 0;
 }
-static void _gemm_u64_avx2_w(const void *a, const void *b, void *out, size_t M,
-                             size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                             intptr_t rsb, intptr_t rso) {
+static int _gemm_u64_avx2_w(const void *a, const void *b, void *out, size_t M,
+                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                            intptr_t rsb, intptr_t rso) {
   gemm_u64_avx2((const uint64_t *)a, (const uint64_t *)b, (uint64_t *)out, M, K,
                 N, rsa, csa, rsb, rso);
+  return 0;
 }
-static void _gemm_i8_avx2_w(const void *a, const void *b, void *out, size_t M,
-                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                            intptr_t rsb, intptr_t rso) {
-  gemm_i8_avx2((const int8_t *)a, (const int8_t *)b, (int8_t *)out, M, K, N,
-               rsa, csa, rsb, rso);
+static int _gemm_i8_avx2_w(const void *a, const void *b, void *out, size_t M,
+                           size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                           intptr_t rsb, intptr_t rso) {
+  return gemm_i8_avx2((const int8_t *)a, (const int8_t *)b, (int8_t *)out, M, K,
+                      N, rsa, csa, rsb, rso);
 }
-static void _gemm_u8_avx2_w(const void *a, const void *b, void *out, size_t M,
-                            size_t K, size_t N, intptr_t rsa, intptr_t csa,
-                            intptr_t rsb, intptr_t rso) {
-  gemm_u8_avx2((const uint8_t *)a, (const uint8_t *)b, (uint8_t *)out, M, K, N,
-               rsa, csa, rsb, rso);
+static int _gemm_u8_avx2_w(const void *a, const void *b, void *out, size_t M,
+                           size_t K, size_t N, intptr_t rsa, intptr_t csa,
+                           intptr_t rsb, intptr_t rso) {
+  return gemm_u8_avx2((const uint8_t *)a, (const uint8_t *)b, (uint8_t *)out, M,
+                      K, N, rsa, csa, rsb, rso);
 }
 #endif
 
@@ -412,7 +415,7 @@ static inline size_t _dot_seek(size_t idx, const size_t *shape,
 /* out has the axes of a without the last, then the axes of b without the
  * second-to-last. The work is split into M x K by K x N blocks. It is kept out
  * of line so that 1-D calls do not pay for its stack use. */
-__attribute__((noinline)) static void
+__attribute__((noinline)) static int
 _dot_nd_case(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   NumcDType dt = a->dtype;
 
@@ -455,9 +458,11 @@ _dot_nd_case(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   if (outer == 1 && p_dim == 1 && csb == 1 && cso == 1) {
     GemmSimdKernel kern = gemm_simd_table[dt];
     if (kern) {
-      kern(a->data, b->data, out->data, m_dim, k_dim, n_dim, rsa, csa, rsb,
-           rso);
-      return;
+      int err = kern(a->data, b->data, out->data, m_dim, k_dim, n_dim, rsa, csa,
+                     rsb, rso);
+      if (err)
+        NUMC_SET_ERROR(err, "dot: failed to allocate packing buffer");
+      return err;
     }
   }
 
@@ -486,22 +491,23 @@ _dot_nd_case(const NumcArray *a, const NumcArray *b, NumcArray *out) {
             rsb, csb, rso, cso);
     }
   }
+  return 0;
 }
 
 /* -- Core dot dispatch --------------------------------------------- */
 
-static inline void _reduce_dot_op(const NumcArray *a, const NumcArray *b,
-                                  NumcArray *out,
-                                  const NumcBinaryReductionKernel *table) {
+static inline int _reduce_dot_op(const NumcArray *a, const NumcArray *b,
+                                 NumcArray *out,
+                                 const NumcBinaryReductionKernel *table) {
   if (a->dim == 0 || b->dim == 0) {
     _dot_scalar_case(a, b, out);
-    return;
+    return 0;
   }
   if (a->dim == 1 && b->dim == 1) {
     _dot_1d_case(a, b, out, table);
-    return;
+    return 0;
   }
-  _dot_nd_case(a, b, out);
+  return _dot_nd_case(a, b, out);
 }
 
 /* -- Public API ---------------------------------------------------- */
@@ -510,6 +516,5 @@ int numc_dot(const NumcArray *a, const NumcArray *b, NumcArray *out) {
   int err = _check_dot(a, b, out);
   if (err)
     return err;
-  _reduce_dot_op(a, b, out, dot_table);
-  return 0;
+  return _reduce_dot_op(a, b, out, dot_table);
 }

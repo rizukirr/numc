@@ -453,7 +453,7 @@ static inline void gemm_edge_f32_rvv(const float *a, const float *b, float *c,
   }
 }
 
-static inline void gemm_f32_rvv(const float *a, const float *b, float *out,
+static inline int gemm_f32_rvv(const float *a, const float *b, float *out,
                                  size_t m_dim, size_t k_dim, size_t n_dim,
                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
                                  intptr_t rso) {
@@ -462,7 +462,7 @@ static inline void gemm_f32_rvv(const float *a, const float *b, float *out,
   float *packed_b = (float *)numc_malloc(
       16, GEMM_RVV_F32_KC * (nc_max + nr) * sizeof(float));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_RVV_F32_NC) {
     size_t nc = GEMM_MIN(GEMM_RVV_F32_NC, n_dim - jc);
@@ -582,6 +582,7 @@ static inline void gemm_f32_rvv(const float *a, const float *b, float *out,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- Float64: 6xVL micro-kernel (vfmacc_vf, scalar-vector FMA) --------
@@ -701,7 +702,7 @@ static inline void gemm_edge_f64_rvv(const double *a, const double *b,
   }
 }
 
-static inline void gemm_f64_rvv(const double *a, const double *b, double *out,
+static inline int gemm_f64_rvv(const double *a, const double *b, double *out,
                                  size_t m_dim, size_t k_dim, size_t n_dim,
                                  intptr_t rsa, intptr_t csa, intptr_t rsb,
                                  intptr_t rso) {
@@ -710,7 +711,7 @@ static inline void gemm_f64_rvv(const double *a, const double *b, double *out,
   double *packed_b = (double *)numc_malloc(
       16, GEMM_RVV_F64_KC * (nc_max + nr) * sizeof(double));
   if (!packed_b)
-    return;
+    return NUMC_ERR_MALLOC;
 
   for (size_t jc = 0; jc < n_dim; jc += GEMM_RVV_F64_NC) {
     size_t nc = GEMM_MIN(GEMM_RVV_F64_NC, n_dim - jc);
@@ -830,6 +831,7 @@ static inline void gemm_f64_rvv(const double *a, const double *b, double *out,
   }
 
   numc_free(packed_b);
+  return 0;
 }
 
 /* -- Int32/Uint32: 6xVL unpacked micro-kernel (vmacc_vx_i32m2) --------

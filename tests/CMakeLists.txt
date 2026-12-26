@@ -66,6 +66,10 @@ numc_test(test_matmul           matmul/test_matmul.c)
 if(NOT WIN32)
     target_link_libraries(test_matmul PRIVATE m)
 endif()
+# Replaces aligned_alloc, which Windows and a shared numc on macOS do not allow.
+if(NOT WIN32 AND NOT (APPLE AND BUILD_SHARED_LIBS))
+    numc_test(test_matmul_oom   matmul/test_matmul_oom.c)
+endif()
 
 # -- random ----------------------------------------------------------------
 numc_test(test_rand             random/test_rand.c)
