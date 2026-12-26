@@ -57,7 +57,8 @@ numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
 /** Copy an array into the same context. */
 NUMC_NODISCARD NUMC_API NumcArray *numc_array_copy(const NumcArray *arr);
 
-/** Copy numc_array_capacity() bytes from `data` into the array. */
+/** Copy numc_array_capacity() bytes from `data`, in row-major order, into the
+ * array. A view only changes its own elements. */
 NUMC_API void numc_array_write(NumcArray *arr, const void *data);
 
 /* --- Shape manipulation --- */
