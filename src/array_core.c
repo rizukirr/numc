@@ -61,6 +61,9 @@ NumcCtx *numc_ctx_create(void) {
     return nullptr;
   }
 
+  ctx->last = (ArenaCheckpoint){};
+  ctx->kept = nullptr;
+
   _numc_runtime_init();
 
   return ctx;
@@ -150,6 +153,28 @@ NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
   return arr;
 }
 
+/* New data, or new shape and strides, for an existing array. The memory lives
+ * as long as the array does. */
+static void *_alloc_for(NumcArray *arr, size_t size, size_t alignment) {
+  NumcCtx *ctx = arr->ctx;
+  if (arena_is_after(ctx->last, arr))
+    return arena_alloc(ctx->arena, size, alignment);
+
+  size_t total = 0;
+  if (ckd_add(&total, sizeof(struct NumcKept), size))
+    return nullptr;
+  struct NumcKept *kept = numc_malloc(alignof(struct NumcKept), total);
+  if (!kept)
+    return nullptr;
+
+  ArenaCheckpoint now = arena_checkpoint(ctx->arena);
+  kept->owner = arr;
+  kept->position = now.block->data + now.index;
+  kept->next = ctx->kept;
+  ctx->kept = kept;
+  return kept->data;
+}
+
 bool numc_array_is_contiguous(NumcArray *arr) {
   size_t expected = arr->elem_size;
   for (size_t i = arr->dim; i-- > 0;) {
@@ -187,8 +212,7 @@ int numc_array_contiguous(NumcArray *arr) {
     }
   }
 
-  // Allocate new contiguous buffer from arena
-  void *new_data = arena_alloc(arr->ctx->arena, arr->capacity, NUMC_SIMD_ALIGN);
+  void *new_data = _alloc_for(arr, arr->capacity, NUMC_SIMD_ALIGN);
   if (!new_data) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC,
                    "array_contiguous: failed to allocate %zu bytes",
@@ -197,7 +221,9 @@ int numc_array_contiguous(NumcArray *arr) {
   }
 
   char *dst = (char *)new_data;
-  size_t coord[NUMC_MAX_DIMENSIONS] = {};
+  size_t coord[cdim];
+  for (size_t d = 0; d < cdim; d++)
+    coord[d] = 0;
 
   if (c_strides[cdim - 1] == arr->elem_size) {
     // Inner dim is contiguous -> memcpy whole chunks
@@ -377,14 +403,16 @@ static int _join_strided(NumcArray **arr, size_t n, size_t axis,
     if (!_overlaps(arr[i], out))
       continue;
 
-    NumcCheckpoint cp = numc_ctx_checkpoint(out->ctx);
+    /* Not numc_ctx_checkpoint, which would make every array older than the
+     * last checkpoint. */
+    ArenaCheckpoint cp = arena_checkpoint(out->ctx->arena);
     NumcArray *tmp =
         _numc_array_alloc(out->ctx, out->shape, out->dim, out->dtype);
     int ret = tmp ? _join_strided(arr, n, axis, tmp) : -1;
     if (ret == 0)
       _copy_strided(out->data, out->strides, tmp->data, tmp->strides,
                     out->shape, out->dim, out->elem_size);
-    numc_ctx_restore(out->ctx, cp);
+    arena_restore(out->ctx->arena, cp);
     return ret;
   }
 
@@ -671,8 +699,7 @@ int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
    * entries. Nothing in `arr` changes until every allocation has worked. */
   size_t *shape = arr->shape, *strides = arr->strides;
   if (new_dim > NUMC_MAX_INLINE_DIMS && new_dim > arr->dim) {
-    shape = arena_alloc(arr->ctx->arena, 2 * new_dim * sizeof(size_t),
-                        alignof(size_t));
+    shape = _alloc_for(arr, 2 * new_dim * sizeof(size_t), alignof(size_t));
     if (!shape) {
       NUMC_SET_ERROR(NUMC_ERR_MALLOC,
                      "reshape: failed to allocate strides/shape");
@@ -872,6 +899,11 @@ void numc_ctx_free(NumcCtx *ctx) {
   if (!ctx)
     return;
 
+  while (ctx->kept) {
+    struct NumcKept *next = ctx->kept->next;
+    numc_free(ctx->kept);
+    ctx->kept = next;
+  }
   arena_free(ctx->arena);
   numc_free(ctx);
 }
@@ -879,14 +911,45 @@ void numc_ctx_free(NumcCtx *ctx) {
 NumcCheckpoint numc_ctx_checkpoint(NumcCtx *ctx) {
   assert(ctx != nullptr);
   ArenaCheckpoint cp = arena_checkpoint(ctx->arena);
+  ctx->last = cp;
   return (NumcCheckpoint){._block = cp.block, ._index = cp.index};
+}
+
+/* Free the kept buffers that no array older than the checkpoint can use. Runs
+ * before arena_restore, which frees the blocks that positions point into. */
+__attribute__((noinline)) static void _release_kept(NumcCtx *ctx,
+                                                    ArenaCheckpoint cp) {
+  const void *position = cp.block ? cp.block->data + cp.index : nullptr;
+  struct NumcKept **link = &ctx->kept;
+  while (*link) {
+    struct NumcKept *kept = *link;
+    const NumcArray *owner = kept->owner;
+    bool later = arena_is_after(cp, kept->position);
+
+    /* An owner after the checkpoint is freed with it, whatever it points at. */
+    if (arena_is_after(cp, owner) ||
+        (later && owner->data != (void *)kept->data &&
+         owner->shape != (void *)kept->data)) {
+      *link = kept->next;
+      numc_free(kept);
+      continue;
+    }
+
+    /* The next view of this buffer can sit right at the checkpoint. */
+    if (later)
+      kept->position = position;
+    link = &kept->next;
+  }
 }
 
 void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint) {
   assert(ctx != nullptr);
   ArenaCheckpoint cp = {.block = (struct ArenaBlock *)checkpoint._block,
                         .index = checkpoint._index};
+  if (ctx->kept)
+    _release_kept(ctx, cp);
   arena_restore(ctx->arena, cp);
+  ctx->last = cp;
 }
 
 /* -- One-hot encoding ----------------------------------------------- */

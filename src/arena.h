@@ -108,6 +108,10 @@ ArenaCheckpoint arena_checkpoint(Arena *arena);
  * and arena_reset() or arena_free() makes it invalid. */
 void arena_restore(Arena *arena, ArenaCheckpoint checkpoint);
 
+/* Is ptr, a position in the arena, at or after the checkpoint? Everything is
+ * after an empty checkpoint. */
+bool arena_is_after(ArenaCheckpoint checkpoint, const void *ptr);
+
 #ifdef ARENA_IMPLEMENTATION
 
 /* index is the number of bytes of data already used. */
@@ -346,6 +350,23 @@ void arena_restore(Arena *arena, ArenaCheckpoint checkpoint) {
   ARENA_POISON(checkpoint.block->data + checkpoint.index,
                checkpoint.block->capacity - checkpoint.index);
   arena->current = checkpoint.block;
+}
+
+bool arena_is_after(ArenaCheckpoint checkpoint, const void *ptr) {
+  if (!checkpoint.block)
+    return true;
+
+  uintptr_t address = (uintptr_t)ptr;
+  size_t index = checkpoint.index;
+  for (const struct ArenaBlock *block = checkpoint.block; block;
+       block = block->next) {
+    uintptr_t begin = (uintptr_t)block->data;
+    // The end counts too: it is the position of a full block.
+    if (address >= begin + index && address <= begin + block->capacity)
+      return true;
+    index = 0;
+  }
+  return false;
 }
 
 #endif // ARENA_IMPLEMENTATION

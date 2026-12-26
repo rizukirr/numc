@@ -43,7 +43,9 @@ NUMC_API void numc_ctx_free(NumcCtx *ctx);
 /** Save the current allocation point. */
 NUMC_API NumcCheckpoint numc_ctx_checkpoint(NumcCtx *ctx);
 
-/** Free every array created after the checkpoint. Older arrays stay valid. */
+/** Free every array created after the checkpoint. Older arrays stay valid with
+ * their current shape and data, even if they were repacked or reshaped after
+ * the checkpoint. */
 NUMC_API void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint);
 
 /* --- Array creation --- */

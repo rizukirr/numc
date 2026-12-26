@@ -30,8 +30,20 @@ constexpr int NUMC_SIMD_ALIGN = 32;
 
 /* --- Opaque struct definitions (private) --- */
 
+/* Heap memory for an array that is older than the last checkpoint. Arena memory
+ * would be freed by the restore while the array lives on. */
+struct NumcKept {
+  struct NumcKept *next;
+  struct NumcArray *owner;
+  /* No view of `data` sits before this arena position. */
+  const void *position;
+  alignas(NUMC_SIMD_ALIGN) unsigned char data[];
+};
+
 struct NumcCtx {
   Arena *arena;
+  ArenaCheckpoint last; /* last checkpoint taken or restored */
+  struct NumcKept *kept;
 };
 
 struct NumcArray {

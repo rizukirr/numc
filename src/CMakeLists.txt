@@ -79,6 +79,8 @@ else()
         $<$<CONFIG:Release>:-O3 ${MARCH_FLAG} -fno-math-errno -fno-signed-zeros -fno-trapping-math -funroll-loops>
         $<$<CONFIG:RelWithDebInfo>:-O2 -g ${MARCH_FLAG}>
     )
+    # Array creation takes a few ns, so where the linker puts it shows in its speed
+    set_source_files_properties(array_core.c PROPERTIES COMPILE_OPTIONS "-falign-functions=64")
 endif()
 
 # Visibility and PIC

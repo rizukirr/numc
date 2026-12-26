@@ -81,6 +81,35 @@ static int test_impossible_size_leaves_arena_usable(void) {
   return 0;
 }
 
+static int test_is_after_compares_positions(void) {
+  Arena *arena = arena_create(4096);
+  ASSERT_MSG(arena, "arena_create failed");
+  ArenaCheckpoint empty = arena_checkpoint(arena);
+
+  uint8_t *first = arena_alloc(arena, 64, 8);
+  ArenaCheckpoint cp = arena_checkpoint(arena);
+  uint8_t *second = arena_alloc(arena, 64, 8);
+  uint8_t *later = arena_alloc(arena, 8192, 8); /* needs a second block */
+  ArenaCheckpoint in_later = arena_checkpoint(arena);
+  ASSERT_MSG(first && second && later, "arena_alloc failed");
+
+  ASSERT_MSG(arena_is_after(empty, first), "nothing is before an empty one");
+  ASSERT_MSG(!arena_is_after(cp, first), "older pointer counts as after");
+  ASSERT_MSG(arena_is_after(cp, cp.block->data + cp.index),
+             "the checkpoint itself counts as before");
+  ASSERT_MSG(arena_is_after(cp, second), "newer pointer counts as before");
+  ASSERT_MSG(arena_is_after(cp, cp.block->data + cp.block->capacity),
+             "the end of the block counts as before");
+  ASSERT_MSG(arena_is_after(cp, later), "later block counts as before");
+  ASSERT_MSG(!arena_is_after(in_later, second),
+             "earlier block counts as after");
+  ASSERT_MSG(!arena_is_after(in_later, later),
+             "older pointer in the second block counts as after");
+
+  arena_free(arena);
+  return 0;
+}
+
 #ifdef TEST_ASAN
 static bool all_poisoned(const uint8_t *p, size_t n) {
   for (size_t i = 0; i < n; i++)
@@ -176,6 +205,7 @@ int main(void) {
   RUN_TEST(test_first_block_falls_back);
   RUN_TEST(test_later_block_falls_back);
   RUN_TEST(test_impossible_size_leaves_arena_usable);
+  RUN_TEST(test_is_after_compares_positions);
 #ifdef TEST_ASAN
   RUN_TEST(test_gap_after_allocation_is_poisoned);
   RUN_TEST(test_rest_of_block_is_poisoned);
