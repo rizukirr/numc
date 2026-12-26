@@ -60,7 +60,7 @@ target_include_directories(numc
 set(MARCH_FLAG "-march=native")
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64" OR CMAKE_C_COMPILER_TARGET MATCHES "aarch64")
     set(MARCH_FLAG "-march=armv8-a")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "riscv64")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "riscv64" OR NOT NUMC_OPTIMIZE_NATIVE)
     set(MARCH_FLAG "")
 endif()
 
@@ -69,8 +69,8 @@ if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     target_compile_options(numc PRIVATE
         /W4 -Wno-pass-failed -Wno-overlength-strings
         $<$<BOOL:${NUMC_WERROR}>:/WX>
-        $<$<CONFIG:Release>:/clang:-O3 /clang:${MARCH_FLAG} /clang:-fno-math-errno /clang:-fno-signed-zeros /clang:-fno-trapping-math /clang:-funroll-loops>
-        $<$<CONFIG:RelWithDebInfo>:/clang:${MARCH_FLAG}>
+        $<$<CONFIG:Release>:/clang:-O3 $<$<BOOL:${MARCH_FLAG}>:/clang:${MARCH_FLAG}> /clang:-fno-math-errno /clang:-fno-signed-zeros /clang:-fno-trapping-math /clang:-funroll-loops>
+        $<$<AND:$<CONFIG:RelWithDebInfo>,$<BOOL:${MARCH_FLAG}>>:/clang:${MARCH_FLAG}>
     )
 else()
     target_compile_options(numc PRIVATE
