@@ -64,7 +64,7 @@ Other targets need a cross-compiler and QEMU:
 
 ## Links
 
-- [Wiki](https://github.com/rizukirr/numc/wiki): API reference and architecture
+- [Documentation](https://rizukirr.github.io/numc-web/): guides, recipes and API reference
 - [numc-example](https://github.com/rizukirr/numc-example): demo programs, including MNIST
 
 ## Contributing

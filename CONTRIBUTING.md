@@ -24,7 +24,7 @@ We welcome ideas for performance optimizations and new tensor operations. Please
 ### Pull Requests
 1. Fork the repo and create your branch from `main`.
 2. If you've added code that should be tested, add tests in `tests/`.
-3. If you've changed APIs, update the documentation in `include/numc/` and the Wiki.
+3. If you've changed APIs, update the comments in `include/numc/` and the [documentation site](https://github.com/rizukirr/numc-web).
 4. Ensure the test suite passes.
 5. Make sure your code follows the project's style (see below).
 
