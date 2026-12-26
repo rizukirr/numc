@@ -2,7 +2,10 @@
 #ifndef NUMC_MATH_HELPERS_H
 #define NUMC_MATH_HELPERS_H
 
+#include <float.h>
 #include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -11,7 +14,8 @@
  * Split x = 2^k * m with m in [sqrt(2)/2, sqrt(2)), then with f = m - 1 and
  * s = f / (2 + f): log(x) = k*ln2 + f - f*f/2 + s*(f*f/2 + R(s*s)).
  * lg1.. are the fdlibm coefficients of R. Error: below 0.5 ULP for float with
- * 4 of them, below 1 ULP for double with 7. Returns 0 for x <= 0. */
+ * 4 of them, below 1 ULP for double with 7. Gives -inf for 0
+ * and NaN below 0. Written without branches so that loops vectorize. */
 
 static inline float _log_f32(float x) {
   static const float ln2 = 6.9314718056e-01f,
@@ -20,13 +24,14 @@ static inline float _log_f32(float x) {
       lg3 = 2.8571429849e-01f,                /* 0x3E924925 */
       lg4 = 2.2222198009e-01f;                /* 0x3E638E29 */
 
-  if (x <= 0.0f)
-    return 0.0f;
+  /* Scale subnormal numbers up to normal ones. */
+  const bool tiny = x < FLT_MIN;
+  const float y = tiny ? x * 0x1p23f : x;
 
   /* Argument reduction: x = 2^k * m, m in [sqrt(2)/2, sqrt(2)) */
   uint32_t ix;
-  memcpy(&ix, &x, sizeof ix);
-  int k = (int)((ix >> 23) & 0xffu) - 127;
+  memcpy(&ix, &y, sizeof ix);
+  int k = (int)((ix >> 23) & 0xffu) - 127 - (tiny ? 23 : 0);
   ix = (ix & 0x007fffffu) | 0x3f800000u; /* set biased exponent to 0 */
   float m;
   memcpy(&m, &ix, sizeof m);
@@ -43,7 +48,9 @@ static inline float _log_f32(float x) {
   float t2 = z * (lg1 + w * lg3);
   float r = t1 + t2;
   float hfsq = 0.5f * f * f;
-  return (float)k * ln2 + f - hfsq + s * (hfsq + r);
+  const float res = (float)k * ln2 + f - hfsq + s * (hfsq + r);
+  const float special = x == 0.0f ? -INFINITY : (x < 0.0f ? NAN : x);
+  return x > 0.0f && x <= FLT_MAX ? res : special;
 }
 
 static inline double _log_f64(double x) {
@@ -56,13 +63,14 @@ static inline double _log_f64(double x) {
       lg6 = 1.5313837699209373320e-01,                 /* 0x3FC39A09D078C69F */
       lg7 = 1.4798198605116585910e-01;                 /* 0x3FC2F112DF3E5244 */
 
-  if (x <= 0.0)
-    return 0.0;
+  /* Scale subnormal numbers up to normal ones. */
+  const bool tiny = x < DBL_MIN;
+  const double y = tiny ? x * 0x1p52 : x;
 
   /* Argument reduction: x = 2^k * m, m in [sqrt(2)/2, sqrt(2)) */
   uint64_t ix;
-  memcpy(&ix, &x, sizeof ix);
-  int k = (int)((ix >> 52) & 0x7ffULL) - 1023;
+  memcpy(&ix, &y, sizeof ix);
+  int k = (int)((ix >> 52) & 0x7ffULL) - 1023 - (tiny ? 52 : 0);
   ix = (ix & 0x000fffffffffffffULL) | 0x3ff0000000000000ULL;
   double m;
   memcpy(&m, &ix, sizeof m);
@@ -79,7 +87,9 @@ static inline double _log_f64(double x) {
   double t2 = z * (lg1 + w * (lg3 + w * (lg5 + w * lg7)));
   double r = t1 + t2;
   double hfsq = 0.5 * f * f;
-  return (double)k * ln2 + f - hfsq + s * (hfsq + r);
+  const double res = (double)k * ln2 + f - hfsq + s * (hfsq + r);
+  const double special = x == 0.0 ? -INFINITY : (x < 0.0 ? NAN : x);
+  return x > 0.0 && x <= DBL_MAX ? res : special;
 }
 
 /* -- exp (Cephes) ------------------------------------------------------
@@ -439,5 +449,36 @@ static inline uint64_t _powi_unsigned(uint64_t base, uint64_t exp) {
   }
   return result;
 }
+
+/* -- pow ---------------------------------------------------------------
+ *
+ * The vector log and exp are only right for ordinary numbers, so the kernels
+ * check their input in blocks and redo the other elements one by one. */
+
+constexpr size_t NUMC_MATH_BLOCK = 64;
+
+#define DEFINE_POW_HELPERS(SFX, CT, MIN, MAX, POW, FABS)        \
+  static inline CT _pow_##SFX(CT x, CT y) {                     \
+    if (x >= (MIN) && x <= (MAX) && FABS(y) <= (MAX))           \
+      return _exp_##SFX(y * _log_##SFX(x));                     \
+    return POW(x, y);                                           \
+  }                                                             \
+  /* True if every x is positive, normal and finite. */         \
+  static inline bool _all_normal_##SFX(const CT *x, size_t n) { \
+    int ok = 1;                                                 \
+    for (size_t i = 0; i < n; i++)                              \
+      ok &= (x[i] >= (MIN)) & (x[i] <= (MAX));                  \
+    return ok;                                                  \
+  }                                                             \
+  static inline bool _all_finite_##SFX(const CT *x, size_t n) { \
+    int ok = 1;                                                 \
+    for (size_t i = 0; i < n; i++)                              \
+      ok &= (x[i] >= -(MAX)) & (x[i] <= (MAX));                 \
+    return ok;                                                  \
+  }
+
+DEFINE_POW_HELPERS(f32, float, FLT_MIN, FLT_MAX, powf, fabsf)
+DEFINE_POW_HELPERS(f64, double, DBL_MIN, DBL_MAX, pow, fabs)
+#undef DEFINE_POW_HELPERS
 
 #endif

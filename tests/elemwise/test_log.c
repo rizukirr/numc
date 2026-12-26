@@ -1,4 +1,6 @@
 #include "../helpers.h"
+#include <float.h>
+#include <math.h>
 
 /* LN2 constants matching the kernel's bit-manipulation coefficients */
 #define LN2F 0.69314718f
@@ -237,6 +239,129 @@ static int test_log_inplace_null(void) {
   return 0;
 }
 
+/* Special values must match the C library in the vector path, the tail and
+ * the strided path. 67 = one block of 64 and a tail. */
+#define EDGE_N 67
+
+static int same(double got, double want, double eps) {
+  if (isnan(want))
+    return isnan(got);
+  if (isinf(want) || want == 0.0)
+    return got == want;
+  return fabs(got - want) <= eps * fabs(want);
+}
+
+static int test_log_special_f32(void) {
+  const float vals[] = {0,           -1,      -INFINITY, INFINITY, NAN, FLT_MIN,
+                        FLT_MIN / 8, FLT_MAX, 1,         0.5,      2,   10};
+  const size_t nv = sizeof(vals) / sizeof(vals[0]);
+  /* Every value at every position, with ordinary numbers around it. */
+  for (size_t v = 0; v < nv; v++) {
+    for (size_t pos = 0; pos < EDGE_N; pos++) {
+      NumcCtx *ctx = numc_ctx_create();
+      size_t shape[] = {2, EDGE_N};
+      float data[2 * EDGE_N];
+      for (size_t i = 0; i < 2 * EDGE_N; i++)
+        data[i] = (float)(i % 7 + 1);
+      data[pos] = data[EDGE_N + pos] = vals[v];
+      NumcArray *a =
+          numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+      NumcArray *out =
+          numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+      numc_array_write(a, data);
+      ASSERT_MSG_CTX(numc_log(a, out) == 0, "log should succeed", ctx);
+      const float *r = (const float *)numc_array_data(out);
+      for (size_t i = 0; i < 2 * EDGE_N; i++)
+        ASSERT_MSG_CTX(same(r[i], logf(data[i]), 1e-6), "packed", ctx);
+
+      NumcArray *flat = numc_array_create(ctx, (size_t[]){EDGE_N, 2}, 2,
+                                          NUMC_DTYPE_FLOAT32, nullptr);
+      ASSERT_MSG_CTX(numc_array_transpose(a, (size_t[]){1, 0}) == 0,
+                     "transpose", ctx);
+      ASSERT_MSG_CTX(numc_log(a, flat) == 0, "log should succeed", ctx);
+      const float *t = (const float *)numc_array_data(flat);
+      for (size_t i = 0; i < EDGE_N; i++)
+        ASSERT_MSG_CTX(same(t[2 * i], logf(data[i]), 1e-6), "strided", ctx);
+
+      ASSERT_MSG_CTX(numc_array_transpose(a, (size_t[]){1, 0}) == 0,
+                     "transpose", ctx);
+      ASSERT_MSG_CTX(numc_log_inplace(a) == 0, "log should succeed", ctx);
+      const float *q = (const float *)numc_array_data(a);
+      for (size_t i = 0; i < 2 * EDGE_N; i++)
+        ASSERT_MSG_CTX(same(q[i], logf(data[i]), 1e-6), "in place", ctx);
+      numc_ctx_free(ctx);
+    }
+  }
+  return 0;
+}
+
+static int test_log_special_f64(void) {
+  const double vals[] = {0,   -1,      -INFINITY,   INFINITY,
+                         NAN, DBL_MIN, DBL_MIN / 8, DBL_MAX,
+                         1,   0.5,     2,           10};
+  const size_t nv = sizeof(vals) / sizeof(vals[0]);
+  /* Every value at every position, with ordinary numbers around it. */
+  for (size_t v = 0; v < nv; v++) {
+    for (size_t pos = 0; pos < EDGE_N; pos++) {
+      NumcCtx *ctx = numc_ctx_create();
+      size_t shape[] = {2, EDGE_N};
+      double data[2 * EDGE_N];
+      for (size_t i = 0; i < 2 * EDGE_N; i++)
+        data[i] = (double)(i % 7 + 1);
+      data[pos] = data[EDGE_N + pos] = vals[v];
+      NumcArray *a =
+          numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+      NumcArray *out =
+          numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+      numc_array_write(a, data);
+      ASSERT_MSG_CTX(numc_log(a, out) == 0, "log should succeed", ctx);
+      const double *r = (const double *)numc_array_data(out);
+      for (size_t i = 0; i < 2 * EDGE_N; i++)
+        ASSERT_MSG_CTX(same(r[i], log(data[i]), 1e-13), "packed", ctx);
+
+      NumcArray *flat = numc_array_create(ctx, (size_t[]){EDGE_N, 2}, 2,
+                                          NUMC_DTYPE_FLOAT64, nullptr);
+      ASSERT_MSG_CTX(numc_array_transpose(a, (size_t[]){1, 0}) == 0,
+                     "transpose", ctx);
+      ASSERT_MSG_CTX(numc_log(a, flat) == 0, "log should succeed", ctx);
+      const double *t = (const double *)numc_array_data(flat);
+      for (size_t i = 0; i < EDGE_N; i++)
+        ASSERT_MSG_CTX(same(t[2 * i], log(data[i]), 1e-13), "strided", ctx);
+
+      ASSERT_MSG_CTX(numc_array_transpose(a, (size_t[]){1, 0}) == 0,
+                     "transpose", ctx);
+      ASSERT_MSG_CTX(numc_log_inplace(a) == 0, "log should succeed", ctx);
+      const double *q = (const double *)numc_array_data(a);
+      for (size_t i = 0; i < 2 * EDGE_N; i++)
+        ASSERT_MSG_CTX(same(q[i], log(data[i]), 1e-13), "in place", ctx);
+      numc_ctx_free(ctx);
+    }
+  }
+  return 0;
+}
+
+/* Integers cannot hold -inf or NaN. */
+static int test_log_int_not_positive(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  const NumcDType types[] = {NUMC_DTYPE_INT8, NUMC_DTYPE_INT16,
+                             NUMC_DTYPE_INT32, NUMC_DTYPE_INT64};
+  for (size_t t = 0; t < 4; t++) {
+    size_t n = 20;
+    NumcArray *a = numc_array_create(ctx, &n, 1, types[t], nullptr);
+    for (int k = 0; k < 2; k++) {
+      NumcArray *out = numc_array_create(ctx, &n, 1, types[t], nullptr);
+      ASSERT_MSG_CTX(numc_log(a, out) == 0, "log should succeed", ctx);
+      const char zero[8 * 20] = {};
+      ASSERT_MSG_CTX(
+          memcmp(numc_array_data(out), zero, numc_array_capacity(out)) == 0,
+          "log of 0 and -5 should be 0", ctx);
+      ASSERT_MSG_CTX(numc_sub_scalar_inplace(a, 5) == 0, "subtract", ctx);
+    }
+  }
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== elemwise/test_log ===\n\n");
@@ -256,6 +381,9 @@ int main(void) {
   RUN_TEST(test_log_inplace_float32);
   RUN_TEST(test_log_inplace_float64);
   RUN_TEST(test_log_inplace_null);
+  RUN_TEST(test_log_special_f32);
+  RUN_TEST(test_log_special_f64);
+  RUN_TEST(test_log_int_not_positive);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

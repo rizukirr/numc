@@ -43,9 +43,8 @@ DEFINE_BINARY_KERNEL_NOSIMD(pow, NUMC_DTYPE_UINT64, NUMC_UINT64,
 
 /* float32/float64: SIMD exp(in2 * log(in1)) on AVX2, scalar fallback */
 #if NUMC_HAVE_AVX512
-static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f32(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && sb == es && so == es) {
     const float *pa = (const float *)a;
@@ -59,19 +58,18 @@ static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
                        _mm512_exp_ps(_mm512_mul_ps(vb, _mm512_log_ps(va))));
     }
     for (; i < n; i++)
-      po[i] = powf(pa[i], pb[i]);
+      po[i] = _pow_f32(pa[i], pb[i]);
   } else {
     for (size_t i = 0; i < n; i++) {
       float in1 = *(const float *)(a + i * sa);
       float in2 = *(const float *)(b + i * sb);
-      *(float *)(out + i * so) = powf(in1, in2);
+      *(float *)(out + i * so) = _pow_f32(in1, in2);
     }
   }
 }
 
-static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f64(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && sb == es && so == es) {
     const double *pa = (const double *)a;
@@ -85,19 +83,18 @@ static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
                        _mm512_exp_pd(_mm512_mul_pd(vb, _mm512_log_pd(va))));
     }
     for (; i < n; i++)
-      po[i] = pow(pa[i], pb[i]);
+      po[i] = _pow_f64(pa[i], pb[i]);
   } else {
     for (size_t i = 0; i < n; i++) {
       double in1 = *(const double *)(a + i * sa);
       double in2 = *(const double *)(b + i * sb);
-      *(double *)(out + i * so) = pow(in1, in2);
+      *(double *)(out + i * so) = _pow_f64(in1, in2);
     }
   }
 }
 #elif NUMC_HAVE_AVX2
-static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f32(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && sb == es && so == es) {
     const float *pa = (const float *)a;
@@ -111,19 +108,18 @@ static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
                        _mm256_exp_ps(_mm256_mul_ps(vb, _mm256_log_ps(va))));
     }
     for (; i < n; i++)
-      po[i] = _exp_f32(pb[i] * _log_f32(pa[i]));
+      po[i] = _pow_f32(pa[i], pb[i]);
   } else {
     for (size_t i = 0; i < n; i++) {
       float in1 = *(const float *)(a + i * sa);
       float in2 = *(const float *)(b + i * sb);
-      *(float *)(out + i * so) = _exp_f32(in2 * _log_f32(in1));
+      *(float *)(out + i * so) = _pow_f32(in1, in2);
     }
   }
 }
 
-static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f64(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && sb == es && so == es) {
     const double *pa = (const double *)a;
@@ -137,19 +133,18 @@ static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
                        _mm256_exp_pd(_mm256_mul_pd(vb, _mm256_log_pd(va))));
     }
     for (; i < n; i++)
-      po[i] = _exp_f64(pb[i] * _log_f64(pa[i]));
+      po[i] = _pow_f64(pa[i], pb[i]);
   } else {
     for (size_t i = 0; i < n; i++) {
       double in1 = *(const double *)(a + i * sa);
       double in2 = *(const double *)(b + i * sb);
-      *(double *)(out + i * so) = _exp_f64(in2 * _log_f64(in1));
+      *(double *)(out + i * so) = _pow_f64(in1, in2);
     }
   }
 }
 #elif NUMC_HAVE_SVE
-static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f32(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && sb == es && so == es) {
     const float *pa = (const float *)a;
@@ -167,14 +162,13 @@ static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
     for (size_t i = 0; i < n; i++) {
       float in1 = *(const float *)(a + i * sa);
       float in2 = *(const float *)(b + i * sb);
-      *(float *)(out + i * so) = _exp_f32(in2 * _log_f32(in1));
+      *(float *)(out + i * so) = _pow_f32(in1, in2);
     }
   }
 }
 
-static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f64(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && sb == es && so == es) {
     const double *pa = (const double *)a;
@@ -192,14 +186,13 @@ static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
     for (size_t i = 0; i < n; i++) {
       double in1 = *(const double *)(a + i * sa);
       double in2 = *(const double *)(b + i * sb);
-      *(double *)(out + i * so) = _exp_f64(in2 * _log_f64(in1));
+      *(double *)(out + i * so) = _pow_f64(in1, in2);
     }
   }
 }
 #elif NUMC_HAVE_NEON
-static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f32(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && sb == es && so == es) {
     const float *pa = (const float *)a;
@@ -212,19 +205,18 @@ static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
       vst1q_f32(po + i, _neon_exp_f32(vmulq_f32(vb, _neon_log_f32(va))));
     }
     for (; i < n; i++)
-      po[i] = _exp_f32(pb[i] * _log_f32(pa[i]));
+      po[i] = _pow_f32(pa[i], pb[i]);
   } else {
     for (size_t i = 0; i < n; i++) {
       float in1 = *(const float *)(a + i * sa);
       float in2 = *(const float *)(b + i * sb);
-      *(float *)(out + i * so) = _exp_f32(in2 * _log_f32(in1));
+      *(float *)(out + i * so) = _pow_f32(in1, in2);
     }
   }
 }
 
-static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f64(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && sb == es && so == es) {
     const double *pa = (const double *)a;
@@ -237,19 +229,18 @@ static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
       vst1q_f64(po + i, _neon_exp_f64(vmulq_f64(vb, _neon_log_f64(va))));
     }
     for (; i < n; i++)
-      po[i] = _exp_f64(pb[i] * _log_f64(pa[i]));
+      po[i] = _pow_f64(pa[i], pb[i]);
   } else {
     for (size_t i = 0; i < n; i++) {
       double in1 = *(const double *)(a + i * sa);
       double in2 = *(const double *)(b + i * sb);
-      *(double *)(out + i * so) = _exp_f64(in2 * _log_f64(in1));
+      *(double *)(out + i * so) = _pow_f64(in1, in2);
     }
   }
 }
 #elif NUMC_HAVE_RVV
-static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f32(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(float);
   if (sa == es && sb == es && so == es) {
     const float *pa = (const float *)a;
@@ -270,14 +261,13 @@ static void _kern_pow_NUMC_DTYPE_FLOAT32(const char *a, const char *b,
     for (size_t i = 0; i < n; i++) {
       float in1 = *(const float *)(a + i * sa);
       float in2 = *(const float *)(b + i * sb);
-      *(float *)(out + i * so) = _exp_f32(in2 * _log_f32(in1));
+      *(float *)(out + i * so) = _pow_f32(in1, in2);
     }
   }
 }
 
-static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
-                                         char *out, size_t n, intptr_t sa,
-                                         intptr_t sb, intptr_t so) {
+static void _simd_pow_f64(const char *a, const char *b, char *out, size_t n,
+                          intptr_t sa, intptr_t sb, intptr_t so) {
   const intptr_t es = (intptr_t)sizeof(double);
   if (sa == es && sb == es && so == es) {
     const double *pa = (const double *)a;
@@ -298,15 +288,51 @@ static void _kern_pow_NUMC_DTYPE_FLOAT64(const char *a, const char *b,
     for (size_t i = 0; i < n; i++) {
       double in1 = *(const double *)(a + i * sa);
       double in2 = *(const double *)(b + i * sb);
-      *(double *)(out + i * so) = _exp_f64(in2 * _log_f64(in1));
+      *(double *)(out + i * so) = _pow_f64(in1, in2);
     }
   }
 }
 #else
 DEFINE_BINARY_KERNEL_NOSIMD(pow, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32,
-                            _exp_f32(in2 *_log_f32(in1)))
+                            _pow_f32(in1, in2))
 DEFINE_BINARY_KERNEL_NOSIMD(pow, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64,
-                            _exp_f64(in2 *_log_f64(in1)))
+                            _pow_f64(in1, in2))
+#endif
+
+#if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
+    NUMC_HAVE_RVV
+#define DEFINE_POW_KERNEL(TE, CT, SFX)                                    \
+  static void _kern_pow_##TE(const char *a, const char *b, char *out,     \
+                             size_t n, intptr_t sa, intptr_t sb,          \
+                             intptr_t so) {                               \
+    const intptr_t es = (intptr_t)sizeof(CT);                             \
+    if (sa != es || sb != es || so != es) {                               \
+      _simd_pow_##SFX(a, b, out, n, sa, sb, so);                          \
+      return;                                                             \
+    }                                                                     \
+    const CT *pa = (const CT *)a;                                         \
+    const CT *pb = (const CT *)b;                                         \
+    CT *po = (CT *)out;                                                   \
+    for (size_t i = 0; i < n; i += NUMC_MATH_BLOCK) {                     \
+      size_t m = n - i < NUMC_MATH_BLOCK ? n - i : NUMC_MATH_BLOCK;       \
+      if (_all_normal_##SFX(pa + i, m) && _all_finite_##SFX(pb + i, m)) { \
+        _simd_pow_##SFX((const char *)(pa + i), (const char *)(pb + i),   \
+                        (char *)(po + i), m, es, es, es);                 \
+      } else {                                                            \
+        CT tmp[NUMC_MATH_BLOCK];                                          \
+        _simd_pow_##SFX((const char *)(pa + i), (const char *)(pb + i),   \
+                        (char *)tmp, m, es, es, es);                      \
+        for (size_t j = 0; j < m; j++)                                    \
+          if (!_all_normal_##SFX(pa + i + j, 1) ||                        \
+              !_all_finite_##SFX(pb + i + j, 1))                          \
+            tmp[j] = _pow_##SFX(pa[i + j], pb[i + j]);                    \
+        memcpy(po + i, tmp, m * sizeof(CT));                              \
+      }                                                                   \
+    }                                                                     \
+  }
+DEFINE_POW_KERNEL(NUMC_DTYPE_FLOAT32, NUMC_FLOAT32, f32)
+DEFINE_POW_KERNEL(NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, f64)
+#undef DEFINE_POW_KERNEL
 #endif
 
 /* -- Dispatch table ------------------------------------------------ */

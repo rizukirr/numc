@@ -1,4 +1,6 @@
 #include "../helpers.h"
+#include <float.h>
+#include <math.h>
 
 #define FABSF_T(x) ((x) >= 0.0f ? (x) : -(x))
 #define FABS_T(x)  ((x) >= 0.0 ? (x) : -(x))
@@ -307,6 +309,108 @@ static int test_pow_shape_mismatch(void) {
   return 0;
 }
 
+/* Special values must match the C library in the vector path, the tail and
+ * the strided path. 67 = one block of 64 and a tail. */
+#define EDGE_N 67
+
+static int same(double got, double want, double eps) {
+  if (isnan(want))
+    return isnan(got);
+  if (isinf(want) || want == 0.0)
+    return got == want;
+  return fabs(got - want) <= eps * fabs(want);
+}
+
+static int test_pow_special_f32(void) {
+  const float vals[] = {0,   -1,   1,   -2,       2,         -3,  3,
+                        0.5, -0.5, 2.5, INFINITY, -INFINITY, NAN, FLT_MIN / 8};
+  const size_t nv = sizeof(vals) / sizeof(vals[0]);
+  /* Every pair at the start, middle and tail of ordinary numbers. */
+  for (size_t p = 0; p < nv * nv; p++) {
+    NumcCtx *ctx = numc_ctx_create();
+    size_t shape[] = {2, EDGE_N};
+    float da[2 * EDGE_N], db[2 * EDGE_N];
+    for (size_t i = 0; i < 2 * EDGE_N; i++) {
+      da[i] = (float)(i % 7 + 1);
+      db[i] = (float)(i % 4) - 1;
+    }
+    const size_t at[] = {0, 37, EDGE_N - 1, 2 * EDGE_N - 1};
+    for (size_t i = 0; i < 4; i++) {
+      da[at[i]] = vals[p / nv];
+      db[at[i]] = vals[p % nv];
+    }
+    NumcArray *a =
+        numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+    NumcArray *b =
+        numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT32, nullptr);
+    numc_array_write(a, da);
+    numc_array_write(b, db);
+    ASSERT_MSG_CTX(numc_pow(a, b, out) == 0, "pow should succeed", ctx);
+    const float *r = (const float *)numc_array_data(out);
+    for (size_t i = 0; i < 2 * EDGE_N; i++)
+      ASSERT_MSG_CTX(same(r[i], powf(da[i], db[i]), 1e-4), "packed", ctx);
+
+    NumcArray *flat = numc_array_create(ctx, (size_t[]){EDGE_N, 2}, 2,
+                                        NUMC_DTYPE_FLOAT32, nullptr);
+    ASSERT_MSG_CTX(numc_array_transpose(a, (size_t[]){1, 0}) == 0 &&
+                       numc_array_transpose(b, (size_t[]){1, 0}) == 0,
+                   "transpose", ctx);
+    ASSERT_MSG_CTX(numc_pow(a, b, flat) == 0, "pow should succeed", ctx);
+    const float *t = (const float *)numc_array_data(flat);
+    for (size_t i = 0; i < EDGE_N; i++)
+      ASSERT_MSG_CTX(same(t[2 * i], powf(da[i], db[i]), 1e-4), "strided", ctx);
+    numc_ctx_free(ctx);
+  }
+  return 0;
+}
+
+static int test_pow_special_f64(void) {
+  const double vals[] = {0,   -1,   1,   -2,       2,         -3,  3,
+                         0.5, -0.5, 2.5, INFINITY, -INFINITY, NAN, DBL_MIN / 8};
+  const size_t nv = sizeof(vals) / sizeof(vals[0]);
+  /* Every pair at the start, middle and tail of ordinary numbers. */
+  for (size_t p = 0; p < nv * nv; p++) {
+    NumcCtx *ctx = numc_ctx_create();
+    size_t shape[] = {2, EDGE_N};
+    double da[2 * EDGE_N], db[2 * EDGE_N];
+    for (size_t i = 0; i < 2 * EDGE_N; i++) {
+      da[i] = (double)(i % 7 + 1);
+      db[i] = (double)(i % 4) - 1;
+    }
+    const size_t at[] = {0, 37, EDGE_N - 1, 2 * EDGE_N - 1};
+    for (size_t i = 0; i < 4; i++) {
+      da[at[i]] = vals[p / nv];
+      db[at[i]] = vals[p % nv];
+    }
+    NumcArray *a =
+        numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+    NumcArray *b =
+        numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+    NumcArray *out =
+        numc_array_create(ctx, shape, 2, NUMC_DTYPE_FLOAT64, nullptr);
+    numc_array_write(a, da);
+    numc_array_write(b, db);
+    ASSERT_MSG_CTX(numc_pow(a, b, out) == 0, "pow should succeed", ctx);
+    const double *r = (const double *)numc_array_data(out);
+    for (size_t i = 0; i < 2 * EDGE_N; i++)
+      ASSERT_MSG_CTX(same(r[i], pow(da[i], db[i]), 1e-12), "packed", ctx);
+
+    NumcArray *flat = numc_array_create(ctx, (size_t[]){EDGE_N, 2}, 2,
+                                        NUMC_DTYPE_FLOAT64, nullptr);
+    ASSERT_MSG_CTX(numc_array_transpose(a, (size_t[]){1, 0}) == 0 &&
+                       numc_array_transpose(b, (size_t[]){1, 0}) == 0,
+                   "transpose", ctx);
+    ASSERT_MSG_CTX(numc_pow(a, b, flat) == 0, "pow should succeed", ctx);
+    const double *t = (const double *)numc_array_data(flat);
+    for (size_t i = 0; i < EDGE_N; i++)
+      ASSERT_MSG_CTX(same(t[2 * i], pow(da[i], db[i]), 1e-12), "strided", ctx);
+    numc_ctx_free(ctx);
+  }
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== elemwise/test_pow ===\n\n");
@@ -325,6 +429,8 @@ int main(void) {
   RUN_TEST(test_pow_null);
   RUN_TEST(test_pow_type_mismatch);
   RUN_TEST(test_pow_shape_mismatch);
+  RUN_TEST(test_pow_special_f32);
+  RUN_TEST(test_pow_special_f64);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;
