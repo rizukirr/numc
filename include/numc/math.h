@@ -97,6 +97,8 @@ NUMC_API int numc_where(const NumcArray *cond, const NumcArray *a,
 NUMC_API int numc_sum(const NumcArray *a, NumcArray *out);
 NUMC_API int numc_sum_axis(const NumcArray *a, int axis, int keepdim,
                            NumcArray *out);
+/* The mean of an integer type is exact and truncated toward zero, and the sum
+ * cannot overflow. */
 NUMC_API int numc_mean(const NumcArray *a, NumcArray *out);
 NUMC_API int numc_mean_axis(const NumcArray *a, int axis, int keepdim,
                             NumcArray *out);
