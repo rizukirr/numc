@@ -52,6 +52,33 @@ static int test_log_float64(void) {
   return 0;
 }
 
+/* 20 values, so that the vector path and the tail are both checked. */
+static int test_log_float64_accuracy(void) {
+  static const double x[] = {3, 6, 10, 0.1, 1.3};
+  static const double want[] = {1.0986122886681098, 1.791759469228055,
+                                2.302585092994046, -2.3025850929940455,
+                                0.26236426446749106};
+  NumcCtx *ctx = numc_ctx_create();
+  size_t n = 20;
+  NumcArray *a = numc_array_create(ctx, &n, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out = numc_array_create(ctx, &n, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  double data[20];
+  for (size_t v = 0; v < 5; v++) {
+    for (size_t i = 0; i < n; i++)
+      data[i] = x[v];
+    numc_array_write(a, data);
+    ASSERT_MSG_CTX(numc_log(a, out) == 0, "log should succeed", ctx);
+    const double *r = (const double *)numc_array_data(out);
+    for (size_t i = 0; i < n; i++) {
+      double err = (r[i] - want[v]) / want[v];
+      ASSERT_MSG_CTX(err < 1e-15 && err > -1e-15,
+                     "log should be right to 15 digits", ctx);
+    }
+  }
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 static int test_log_int8(void) {
   /* int8 casts through float32 log; result is truncated to int8.
    * log(1)=0.0->0, log(2)=0.69->0, log(4)=1.38->1, log(8)=2.07->2 */
@@ -369,6 +396,7 @@ int main(void) {
   printf("numc_log:\n");
   RUN_TEST(test_log_float32);
   RUN_TEST(test_log_float64);
+  RUN_TEST(test_log_float64_accuracy);
   RUN_TEST(test_log_int8);
   RUN_TEST(test_log_int32);
   RUN_TEST(test_log_2d);

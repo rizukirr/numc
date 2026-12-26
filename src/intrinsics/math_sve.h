@@ -124,6 +124,8 @@ static inline svfloat32_t _sve_exp_f32(svfloat32_t x) {
   svbool_t overflow = svcmpgt_f32(ptrue, x_orig, exp_hi);
   result = svsel_f32(underflow, svdup_f32(0.0f), result);
   result = svsel_f32(overflow, svdup_f32(1.0f / 0.0f), result);
+  /* NaN in, NaN out */
+  result = svsel_f32(svcmpuo_f32(ptrue, x_orig, x_orig), x_orig, result);
 
   return result;
 }
@@ -134,10 +136,10 @@ static inline svfloat64_t _sve_log_f64(svfloat64_t x) {
   svbool_t ptrue = svptrue_b64();
 
   const svfloat64_t ln2 = svdup_f64(6.9314718055994530942e-01);
-  const svfloat64_t lg1 = svdup_f64(6.6666666666666735130e-01);
-  const svfloat64_t lg2 = svdup_f64(3.9999999999940941908e-01);
+  const svfloat64_t lg1 = svdup_f64(6.666666666666735130e-01);
+  const svfloat64_t lg2 = svdup_f64(3.999999999940941908e-01);
   const svfloat64_t lg3 = svdup_f64(2.8571428743662391490e-01);
-  const svfloat64_t lg4 = svdup_f64(2.2221984321497839600e-01);
+  const svfloat64_t lg4 = svdup_f64(2.222219843214978396e-01);
   const svfloat64_t lg5 = svdup_f64(1.8183572161618050120e-01);
   const svfloat64_t lg6 = svdup_f64(1.5313837699209373320e-01);
   const svfloat64_t lg7 = svdup_f64(1.4798198605116585910e-01);
@@ -261,6 +263,8 @@ static inline svfloat64_t _sve_exp_f64(svfloat64_t x) {
   svbool_t overflow = svcmpgt_f64(ptrue, x_orig, exp_hi);
   result = svsel_f64(underflow, svdup_f64(0.0), result);
   result = svsel_f64(overflow, svdup_f64(1.0 / 0.0), result);
+  /* NaN in, NaN out */
+  result = svsel_f64(svcmpuo_f64(ptrue, x_orig, x_orig), x_orig, result);
 
   return result;
 }

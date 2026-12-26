@@ -88,7 +88,10 @@ static inline __m512 _mm512_exp_ps(__m512 x) {
   __mmask16 underflow = _mm512_cmp_ps_mask(x_orig, exp_lo, _CMP_LE_OS);
   __mmask16 overflow = _mm512_cmp_ps_mask(x_orig, exp_hi, _CMP_GT_OS);
   result = _mm512_mask_mov_ps(result, underflow, _mm512_setzero_ps());
-  return _mm512_mask_mov_ps(result, overflow, _mm512_set1_ps(1.0f / 0.0f));
+  result = _mm512_mask_mov_ps(result, overflow, _mm512_set1_ps(1.0f / 0.0f));
+  /* NaN in, NaN out */
+  __mmask16 nan = _mm512_cmp_ps_mask(x_orig, x_orig, _CMP_UNORD_Q);
+  return _mm512_mask_mov_ps(result, nan, x_orig);
 }
 
 static inline __m512d _mm512_log_pd(__m512d x) {

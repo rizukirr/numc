@@ -119,6 +119,8 @@ static inline float32x4_t _neon_exp_f32(float32x4_t x) {
   uint32x4_t overflow = vcgtq_f32(x_orig, exp_hi);
   result = vbslq_f32(underflow, vdupq_n_f32(0.0f), result);
   result = vbslq_f32(overflow, vdupq_n_f32(1.0f / 0.0f), result);
+  /* NaN in, NaN out */
+  result = vbslq_f32(vceqq_f32(x_orig, x_orig), result, x_orig);
 
   return result;
 }
@@ -127,10 +129,10 @@ static inline float32x4_t _neon_exp_f32(float32x4_t x) {
 
 static inline float64x2_t _neon_log_f64(float64x2_t x) {
   const float64x2_t ln2 = vdupq_n_f64(6.9314718055994530942e-01);
-  const float64x2_t lg1 = vdupq_n_f64(6.6666666666666735130e-01);
-  const float64x2_t lg2 = vdupq_n_f64(3.9999999999940941908e-01);
+  const float64x2_t lg1 = vdupq_n_f64(6.666666666666735130e-01);
+  const float64x2_t lg2 = vdupq_n_f64(3.999999999940941908e-01);
   const float64x2_t lg3 = vdupq_n_f64(2.8571428743662391490e-01);
-  const float64x2_t lg4 = vdupq_n_f64(2.2221984321497839600e-01);
+  const float64x2_t lg4 = vdupq_n_f64(2.222219843214978396e-01);
   const float64x2_t lg5 = vdupq_n_f64(1.8183572161618050120e-01);
   const float64x2_t lg6 = vdupq_n_f64(1.5313837699209373320e-01);
   const float64x2_t lg7 = vdupq_n_f64(1.4798198605116585910e-01);
@@ -259,6 +261,8 @@ static inline float64x2_t _neon_exp_f64(float64x2_t x) {
   uint64x2_t overflow = vcgtq_f64(x_orig, exp_hi);
   result = vbslq_f64(underflow, vdupq_n_f64(0.0), result);
   result = vbslq_f64(overflow, vdupq_n_f64(1.0 / 0.0), result);
+  /* NaN in, NaN out */
+  result = vbslq_f64(vceqq_f64(x_orig, x_orig), result, x_orig);
 
   return result;
 }

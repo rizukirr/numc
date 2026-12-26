@@ -129,6 +129,9 @@ static inline __m256 _mm256_exp_ps(__m256 x) {
   __m256 overflow = _mm256_cmp_ps(x_orig, exp_hi, _CMP_GT_OS);
   result = _mm256_blendv_ps(result, _mm256_setzero_ps(), underflow);
   result = _mm256_blendv_ps(result, _mm256_set1_ps(1.0f / 0.0f), overflow);
+  /* NaN in, NaN out */
+  result = _mm256_blendv_ps(result, x_orig,
+                            _mm256_cmp_ps(x_orig, x_orig, _CMP_UNORD_Q));
 
   return result;
 }
@@ -137,10 +140,10 @@ static inline __m256 _mm256_exp_ps(__m256 x) {
 
 static inline __m256d _mm256_log_pd(__m256d x) {
   const __m256d ln2 = _mm256_set1_pd(6.9314718055994530942e-01);
-  const __m256d lg1 = _mm256_set1_pd(6.6666666666666735130e-01);
-  const __m256d lg2 = _mm256_set1_pd(3.9999999999940941908e-01);
+  const __m256d lg1 = _mm256_set1_pd(6.666666666666735130e-01);
+  const __m256d lg2 = _mm256_set1_pd(3.999999999940941908e-01);
   const __m256d lg3 = _mm256_set1_pd(2.8571428743662391490e-01);
-  const __m256d lg4 = _mm256_set1_pd(2.2221984321497839600e-01);
+  const __m256d lg4 = _mm256_set1_pd(2.222219843214978396e-01);
   const __m256d lg5 = _mm256_set1_pd(1.8183572161618050120e-01);
   const __m256d lg6 = _mm256_set1_pd(1.5313837699209373320e-01);
   const __m256d lg7 = _mm256_set1_pd(1.4798198605116585910e-01);
@@ -285,6 +288,9 @@ static inline __m256d _mm256_exp_pd(__m256d x) {
   __m256d overflow = _mm256_cmp_pd(x_orig, exp_hi, _CMP_GT_OS);
   result = _mm256_blendv_pd(result, _mm256_setzero_pd(), underflow);
   result = _mm256_blendv_pd(result, _mm256_set1_pd(1.0 / 0.0), overflow);
+  /* NaN in, NaN out */
+  result = _mm256_blendv_pd(result, x_orig,
+                            _mm256_cmp_pd(x_orig, x_orig, _CMP_UNORD_Q));
 
   return result;
 }
