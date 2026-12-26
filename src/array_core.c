@@ -245,7 +245,25 @@ void numc_array_write(NumcArray *arr, const void *data) {
   if (!arr || !data)
     return;
 
-  memcpy(arr->data, data, arr->capacity);
+  if (numc_array_is_contiguous(arr)) {
+    memcpy(arr->data, data, arr->capacity);
+    return;
+  }
+
+  const char *src = (const char *)data;
+  size_t coord[NUMC_MAX_DIMENSIONS] = {};
+  for (size_t i = 0; i < arr->size; i++) {
+    char *dst = (char *)arr->data;
+    for (size_t d = 0; d < arr->dim; d++)
+      dst += coord[d] * arr->strides[d];
+    memcpy(dst, src, arr->elem_size);
+    src += arr->elem_size;
+    for (size_t d = arr->dim; d-- > 0;) {
+      if (++coord[d] < arr->shape[d])
+        break;
+      coord[d] = 0;
+    }
+  }
 }
 
 NumcArray *numc_array_copy(const NumcArray *arr) {
@@ -650,7 +668,6 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
   view->dim = arr->dim;
   view->elem_size = arr->elem_size;
   view->dtype = arr->dtype;
-  view->is_contiguous = false;
   if (_init_dims(view, arr->ctx, arr->dim))
     return nullptr;
   memcpy(view->shape, arr->shape, arr->dim * sizeof(size_t));
@@ -666,6 +683,7 @@ NumcArray *numc_array_slice(const NumcArray *arr, NumcSlice *slice) {
     size *= view->shape[d];
   view->size = size;
   view->capacity = size * view->elem_size;
+  view->is_contiguous = numc_array_is_contiguous(view);
 
   return view;
 }

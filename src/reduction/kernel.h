@@ -50,10 +50,8 @@ typedef void (*NumcBinaryReductionKernel)(const char *a, const char *b,
     C_TYPE acc = (INIT);                                                       \
     const intptr_t es = (intptr_t)sizeof(C_TYPE);                              \
     if (sa == es && sb == es) {                                                \
-      const C_TYPE *restrict pa =                                              \
-          (const C_TYPE *)__builtin_assume_aligned(a, 32);                     \
-      const C_TYPE *restrict pb =                                              \
-          (const C_TYPE *)__builtin_assume_aligned(b, 32);                     \
+      const C_TYPE *restrict pa = (const C_TYPE *)a;                           \
+      const C_TYPE *restrict pb = (const C_TYPE *)b;                           \
       NUMC_OMP_REDUCE_FOR2(                                                    \
           n, sizeof(C_TYPE), OMP_OP, acc, for (size_t i = 0; i < n; i++) {     \
             C_TYPE val_a = pa[i];                                              \
