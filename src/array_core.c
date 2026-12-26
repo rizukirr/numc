@@ -29,6 +29,11 @@ static inline int _init_dims(struct NumcArray *arr, struct NumcCtx *ctx,
     arr->shape = arr->_shape_buf;
     arr->strides = arr->_strides_buf;
   } else {
+    if (dim > NUMC_MAX_DIMENSIONS) {
+      NUMC_SET_ERROR(NUMC_ERR_SHAPE, "array_create: rank %zu is above %d", dim,
+                     NUMC_MAX_DIMENSIONS);
+      return -1;
+    }
     arr->shape = arena_alloc(ctx->arena, dim * sizeof(size_t), alignof(size_t));
     arr->strides =
         arena_alloc(ctx->arena, dim * sizeof(size_t), alignof(size_t));
@@ -617,6 +622,19 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
   return 0;
 }
 
+/* Are the elements packed in row-major order? A dimension of size 1 is never
+ * stepped, so its stride does not matter here, unlike in
+ * numc_array_is_contiguous. */
+static bool _is_packed(const NumcArray *arr) {
+  size_t expected = arr->elem_size;
+  for (size_t i = arr->dim; i-- > 0;) {
+    if (arr->shape[i] != 1 && arr->strides[i] != expected)
+      return false;
+    expected *= arr->shape[i];
+  }
+  return true;
+}
+
 int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
                        size_t new_dim) {
   if (!arr || !new_shape || new_dim == 0) {
@@ -624,6 +642,12 @@ int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
                    "reshape: NULL or invalid args (arr=%p new_shape=%p "
                    "new_dim=%zu)",
                    (void *)arr, (const void *)new_shape, new_dim);
+    return -1;
+  }
+
+  if (new_dim > NUMC_MAX_DIMENSIONS) {
+    NUMC_SET_ERROR(NUMC_ERR_SHAPE, "reshape: rank %zu is above %d", new_dim,
+                   NUMC_MAX_DIMENSIONS);
     return -1;
   }
 
@@ -643,20 +667,31 @@ int numc_array_reshape(NumcArray *arr, const size_t *new_shape,
     return -1;
   }
 
-  /* Re-initialize shape/strides buffers if dim changed beyond inline limit */
-  if (new_dim > NUMC_MAX_INLINE_DIMS && arr->dim <= NUMC_MAX_INLINE_DIMS) {
-    if (_init_dims(arr, arr->ctx, new_dim))
+  /* The current buffers hold at least max(arr->dim, NUMC_MAX_INLINE_DIMS)
+   * entries. Nothing in `arr` changes until every allocation has worked. */
+  size_t *shape = arr->shape, *strides = arr->strides;
+  if (new_dim > NUMC_MAX_INLINE_DIMS && new_dim > arr->dim) {
+    shape = arena_alloc(arr->ctx->arena, 2 * new_dim * sizeof(size_t),
+                        alignof(size_t));
+    if (!shape) {
+      NUMC_SET_ERROR(NUMC_ERR_MALLOC,
+                     "reshape: failed to allocate strides/shape");
       return -1;
+    }
+    strides = shape + new_dim;
   }
 
-  arr->dim = new_dim;
-  memcpy(arr->shape, new_shape, new_dim * sizeof(size_t));
-
-  if (!_calculate_strides(arr->strides, new_shape, new_dim, arr->elem_size)) {
-    NUMC_SET_ERROR(NUMC_ERR_SHAPE, "reshape: stride computation overflow");
+  /* A view that is not packed gets its own copy in row-major order. */
+  if (!arr->is_contiguous && !_is_packed(arr) && numc_array_contiguous(arr))
     return -1;
-  }
-  arr->is_contiguous = numc_array_is_contiguous(arr);
+
+  arr->shape = shape;
+  arr->strides = strides;
+  arr->dim = new_dim;
+  memcpy(shape, new_shape, new_dim * sizeof(size_t));
+  /* Cannot overflow: the byte size of the array fits in size_t. */
+  _calculate_strides(strides, new_shape, new_dim, arr->elem_size);
+  arr->is_contiguous = true;
   return 0;
 }
 

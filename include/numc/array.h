@@ -49,7 +49,7 @@ NUMC_API void numc_ctx_restore(NumcCtx *ctx, NumcCheckpoint checkpoint);
 /* --- Array creation --- */
 
 /** Create an array filled with `value`, a pointer to one element of `dtype`.
- * nullptr fills with zeros. */
+ * nullptr fills with zeros. An array has at most 64 dimensions. */
 NUMC_NODISCARD NUMC_API NumcArray *
 numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
                   NumcDType dtype, const void *value);
@@ -72,7 +72,10 @@ NUMC_NODISCARD NUMC_API int numc_array_concat(NumcArray **arr, size_t n,
 NUMC_NODISCARD NUMC_API int numc_array_stack(NumcArray **arr, size_t n,
                                              size_t axis, NumcArray *out);
 
-/** Change the shape in place. The element count must stay the same. */
+/** Change the shape in place. The element count must stay the same and the new
+ * rank is at most 64. Elements keep their row-major order. A view whose
+ * elements are not packed in memory in that order gets its own packed copy, so
+ * later writes to it do not reach the parent. Any other view stays attached. */
 NUMC_NODISCARD NUMC_API int
 numc_array_reshape(NumcArray *arr, const size_t *new_shape, size_t new_dim);
 

@@ -116,6 +116,37 @@ static int test_array_create_overflow(void) {
   return 0;
 }
 
+static int test_array_create_rank_limit(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  size_t shape[200];
+  for (size_t d = 0; d < 200; d++)
+    shape[d] = 1;
+
+  size_t too_high[] = {65, 200};
+  for (size_t i = 0; i < 2; i++) {
+    ASSERT_MSG_CTX(numc_array_create(ctx, shape, too_high[i], NUMC_DTYPE_INT32,
+                                     nullptr) == nullptr,
+                   "create should reject the rank", ctx);
+    ASSERT_MSG_CTX(numc_get_error().code == NUMC_ERR_SHAPE,
+                   "create should set NUMC_ERR_SHAPE", ctx);
+    ASSERT_MSG_CTX(
+        numc_array_rand(ctx, shape, too_high[i], NUMC_DTYPE_FLOAT32) == nullptr,
+        "rand should reject the rank", ctx);
+    ASSERT_MSG_CTX(numc_get_error().code == NUMC_ERR_SHAPE,
+                   "rand should set NUMC_ERR_SHAPE", ctx);
+  }
+
+  NumcArray *arr = numc_array_create(ctx, shape, 64, NUMC_DTYPE_INT32, nullptr);
+  ASSERT_MSG_CTX(arr != nullptr && numc_array_ndim(arr) == 64,
+                 "create should accept rank 64", ctx);
+  arr = numc_array_rand(ctx, shape, 64, NUMC_DTYPE_FLOAT32);
+  ASSERT_MSG_CTX(arr != nullptr && numc_array_ndim(arr) == 64,
+                 "rand should accept rank 64", ctx);
+
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== core/test_create ===\n\n");
@@ -130,6 +161,7 @@ int main(void) {
   RUN_TEST(test_array_create_all_dtypes);
   RUN_TEST(test_array_create_shape_macro);
   RUN_TEST(test_array_create_overflow);
+  RUN_TEST(test_array_create_rank_limit);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;
