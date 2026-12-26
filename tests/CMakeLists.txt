@@ -11,6 +11,7 @@ macro(numc_test name src)
 endmacro()
 
 # -- core --------------------------------------------------------------------
+numc_test(test_arena            core/test_arena.c)
 numc_test(test_ctx              core/test_ctx.c)
 numc_test(test_checkpoint       core/test_checkpoint.c)
 numc_test(test_create           core/test_create.c)

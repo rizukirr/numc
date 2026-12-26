@@ -134,14 +134,18 @@ static bool arena_min_needed(size_t size, size_t alignment, size_t *out) {
   return !arena_add_overflow(size, alignment - 1, out);
 }
 
-static struct ArenaBlock *arena_block_create(size_t capacity) {
+/* capacity is the preferred size. If it cannot be allocated, the block gets
+ * min_needed bytes instead. */
+static struct ArenaBlock *arena_block_create(size_t capacity,
+                                             size_t min_needed) {
   size_t total_size = 0;
   if (arena_add_overflow(sizeof(struct ArenaBlock), capacity, &total_size))
     return nullptr;
 
   struct ArenaBlock *block = (struct ArenaBlock *)MALLOC(total_size);
   if (!block)
-    return nullptr;
+    return min_needed < capacity ? arena_block_create(min_needed, min_needed)
+                                 : nullptr;
 
   block->next = nullptr;
   block->capacity = capacity;
@@ -178,7 +182,7 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
     size_t block_size = (min_needed > arena->default_block_size)
                             ? min_needed
                             : arena->default_block_size;
-    struct ArenaBlock *block = arena_block_create(block_size);
+    struct ArenaBlock *block = arena_block_create(block_size, min_needed);
     if (!block)
       return nullptr;
     arena->head = arena->current = block;
@@ -218,7 +222,8 @@ void *arena_alloc(Arena *arena, size_t size, size_t alignment) {
     if (next_capacity < min_needed)
       next_capacity = min_needed;
 
-    struct ArenaBlock *new_block = arena_block_create(next_capacity);
+    struct ArenaBlock *new_block =
+        arena_block_create(next_capacity, min_needed);
     if (!new_block)
       return nullptr;
 
