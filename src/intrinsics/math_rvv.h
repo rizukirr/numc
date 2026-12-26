@@ -126,6 +126,9 @@ static inline vfloat32m4_t _rvv_exp_f32(vfloat32m4_t x, size_t vl) {
   vbool8_t overflow = __riscv_vmfgt_vf_f32m4_b8(x_orig, 88.3762626647949f, vl);
   result = __riscv_vmerge_vvm_f32m4(result, zero, underflow, vl);
   result = __riscv_vmerge_vvm_f32m4(result, inf, overflow, vl);
+  /* NaN in, NaN out */
+  vbool8_t nan = __riscv_vmfne_vv_f32m4_b8(x_orig, x_orig, vl);
+  result = __riscv_vmerge_vvm_f32m4(result, x_orig, nan, vl);
 
   return result;
 }
@@ -134,10 +137,10 @@ static inline vfloat32m4_t _rvv_exp_f32(vfloat32m4_t x, size_t vl) {
 
 static inline vfloat64m4_t _rvv_log_f64(vfloat64m4_t x, size_t vl) {
   vfloat64m4_t ln2 = __riscv_vfmv_v_f_f64m4(6.9314718055994530942e-01, vl);
-  vfloat64m4_t lg1 = __riscv_vfmv_v_f_f64m4(6.6666666666666735130e-01, vl);
-  vfloat64m4_t lg2 = __riscv_vfmv_v_f_f64m4(3.9999999999940941908e-01, vl);
+  vfloat64m4_t lg1 = __riscv_vfmv_v_f_f64m4(6.666666666666735130e-01, vl);
+  vfloat64m4_t lg2 = __riscv_vfmv_v_f_f64m4(3.999999999940941908e-01, vl);
   vfloat64m4_t lg3 = __riscv_vfmv_v_f_f64m4(2.8571428743662391490e-01, vl);
-  vfloat64m4_t lg4 = __riscv_vfmv_v_f_f64m4(2.2221984321497839600e-01, vl);
+  vfloat64m4_t lg4 = __riscv_vfmv_v_f_f64m4(2.222219843214978396e-01, vl);
   vfloat64m4_t lg5 = __riscv_vfmv_v_f_f64m4(1.8183572161618050120e-01, vl);
   vfloat64m4_t lg6 = __riscv_vfmv_v_f_f64m4(1.5313837699209373320e-01, vl);
   vfloat64m4_t lg7 = __riscv_vfmv_v_f_f64m4(1.4798198605116585910e-01, vl);
@@ -263,6 +266,9 @@ static inline vfloat64m4_t _rvv_exp_f64(vfloat64m4_t x, size_t vl) {
       __riscv_vmfgt_vf_f64m4_b16(x_orig, 709.782712893383996843, vl);
   result = __riscv_vmerge_vvm_f64m4(result, zero, underflow, vl);
   result = __riscv_vmerge_vvm_f64m4(result, inf, overflow, vl);
+  /* NaN in, NaN out */
+  vbool16_t nan = __riscv_vmfne_vv_f64m4_b16(x_orig, x_orig, vl);
+  result = __riscv_vmerge_vvm_f64m4(result, x_orig, nan, vl);
 
   return result;
 }

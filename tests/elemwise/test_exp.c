@@ -1,4 +1,5 @@
 #include "../helpers.h"
+#include <math.h>
 
 /* Simple absolute-value helpers — avoid math.h dependency in the test file */
 #define FABSF_T(x) ((x) >= 0.0f ? (x) : -(x))
@@ -351,6 +352,45 @@ static int test_exp_inplace_null(void) {
   return 0;
 }
 
+/* tanh and sigmoid are built on exp. 67 = full vectors and a tail. */
+static int test_exp_tanh_sigmoid_nan(void) {
+  const size_t n = 67;
+  const float nan32 = NAN;
+  const double nan64 = NAN;
+  int (*ops[])(NumcArray *, NumcArray *) = {numc_exp, numc_tanh, numc_sigmoid};
+  int (*ops_inplace[])(NumcArray *) = {numc_exp_inplace, numc_tanh_inplace,
+                                       numc_sigmoid_inplace};
+  for (int is64 = 0; is64 < 2; is64++) {
+    NumcDType dt = is64 ? NUMC_DTYPE_FLOAT64 : NUMC_DTYPE_FLOAT32;
+    for (size_t op = 0; op < 3; op++) {
+      NumcCtx *ctx = numc_ctx_create();
+      /* NaN at every third element, 0 elsewhere. */
+      NumcArray *a = numc_array_create(ctx, &n, 1, dt, nullptr);
+      for (size_t i = 0; i < n; i += 3) {
+        if (is64)
+          ((double *)numc_array_data(a))[i] = nan64;
+        else
+          ((float *)numc_array_data(a))[i] = nan32;
+      }
+      NumcArray *out = numc_array_create(ctx, &n, 1, dt, nullptr);
+      ASSERT_MSG_CTX(ops[op](a, out) == 0, "op should succeed", ctx);
+      ASSERT_MSG_CTX(ops_inplace[op](a) == 0, "op should succeed", ctx);
+      NumcArray *results[] = {out, a};
+      for (size_t k = 0; k < 2; k++) {
+        const void *data = numc_array_data(results[k]);
+        for (size_t i = 0; i < n; i++) {
+          double v =
+              is64 ? ((const double *)data)[i] : ((const float *)data)[i];
+          ASSERT_MSG_CTX((isnan(v) != 0) == (i % 3 == 0),
+                         "NaN in should give NaN out, and only there", ctx);
+        }
+      }
+      numc_ctx_free(ctx);
+    }
+  }
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== elemwise/test_exp ===\n\n");
@@ -375,6 +415,7 @@ int main(void) {
   RUN_TEST(test_exp_inplace_uint8);
   RUN_TEST(test_exp_inplace_uint16);
   RUN_TEST(test_exp_inplace_null);
+  RUN_TEST(test_exp_tanh_sigmoid_nan);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

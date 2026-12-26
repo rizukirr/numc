@@ -48,13 +48,13 @@ static inline float _log_f32(float x) {
 
 static inline double _log_f64(double x) {
   static const double ln2 = 6.9314718055994530942e-01,
-                      lg1 = 6.6666666666666735130e-01, /* 0x3FE5555555555593 */
-      lg2 = 3.9999999999940941908e-01,                 /* 0x3FD999999997FA04 */
-      lg3 = 2.8571428743662391490e-01,                 /* 0x3FD2492494229359 */
-      lg4 = 2.2221984321497839600e-01,                 /* 0x3FCC71C51D8E78AF */
-      lg5 = 1.8183572161618050120e-01,                 /* 0x3FC7466496CB03DE */
-      lg6 = 1.5313837699209373320e-01,                 /* 0x3FC39A09D078C69F */
-      lg7 = 1.4798198605116585910e-01;                 /* 0x3FC2F112DF3E5244 */
+                      lg1 = 6.666666666666735130e-01, /* 0x3FE5555555555593 */
+      lg2 = 3.999999999940941908e-01,                 /* 0x3FD999999997FA04 */
+      lg3 = 2.8571428743662391490e-01,                /* 0x3FD2492494229359 */
+      lg4 = 2.222219843214978396e-01,                 /* 0x3FCC71C51D8E78AF */
+      lg5 = 1.8183572161618050120e-01,                /* 0x3FC7466496CB03DE */
+      lg6 = 1.5313837699209373320e-01,                /* 0x3FC39A09D078C69F */
+      lg7 = 1.4798198605116585910e-01;                /* 0x3FC2F112DF3E5244 */
 
   if (x <= 0.0)
     return 0.0;
@@ -98,6 +98,8 @@ static inline float _exp_f32(float x) {
                      p3 = 4.1665795894e-2f, p4 = 1.6666665459e-1f,
                      p5 = 5.0000001201e-1f;
 
+  if (isnan(x))
+    return x;
   /* 88.376 keeps n at 127 or less, the largest float exponent. -87.336 is the
    * log of the smallest normal float. */
   if (x > 88.3762626647949f)
@@ -148,6 +150,8 @@ static inline double _exp_f64(double x) {
                       c11 = 2.50521083854417187751e-08,
                       c12 = 2.08767569878680989792e-09;
 
+  if (isnan(x))
+    return x;
   /* Logs of the largest double and of the smallest normal one. */
   if (x > 709.782712893383996843)
     return 1.0 / 0.0; /* +inf */
