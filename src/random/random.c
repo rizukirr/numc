@@ -112,7 +112,7 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
   _prng_ensure_seeded();
   float *restrict po = (float *)out;
   const __m256 neg2 = _mm256_set1_ps(-2.0f);
-  const __m128 tiny128 = _mm_set1_ps(1e-20f);
+  const __m128 min_u1 = _mm_set1_ps(NUMC_RANDN_MIN_U1);
   const __m128 two_pi128 = _mm_set1_ps(6.2831853071795864f);
   size_t i = 0;
   for (; i + 8 <= n; i += 8) {
@@ -120,7 +120,7 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
     float u[8];
     for (int k = 0; k < 8; k++)
       u[k] = _prng_f32();
-    __m128 u1 = _mm_max_ps(_mm_loadu_ps(u), tiny128);
+    __m128 u1 = _mm_max_ps(_mm_loadu_ps(u), min_u1);
     __m128 u2 = _mm_loadu_ps(u + 4);
     /* mag = sqrt(-2 * log(u1)) — 4 magnitudes */
     __m256 u1_256 = _mm256_insertf128_ps(_mm256_castps128_ps256(u1), u1, 1);
@@ -154,7 +154,7 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
     for (size_t k = 0; k < cnt; k++)
       ubuf[k] = _prng_f32();
     svfloat32_t u1 = svld1_f32(ptrue, ubuf);
-    u1 = svmax_f32_x(ptrue, u1, svdup_f32(1e-20f));
+    u1 = svmax_f32_x(ptrue, u1, svdup_f32(NUMC_RANDN_MIN_U1));
     /* Generate u2 (independent randoms) */
     for (size_t k = 0; k < cnt; k++)
       ubuf[k] = _prng_f32();
@@ -182,9 +182,7 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
     for (int k = 0; k < 4; k++)
       u[k] = _prng_f32();
     /* u1 = u[0..1], u2 = u[2..3] */
-    float u1_0 = u[0] < 1e-20f ? 1e-20f : u[0];
-    float u1_1 = u[1] < 1e-20f ? 1e-20f : u[1];
-    float32x2_t u1 = vmax_f32(vld1_f32(u), vdup_n_f32(1e-20f));
+    float32x2_t u1 = vmax_f32(vld1_f32(u), vdup_n_f32(NUMC_RANDN_MIN_U1));
     float32x2_t u2 = vld1_f32(u + 2);
     /* mag = sqrt(-2 * log(u1)) */
     float32x4_t u1_4 = vcombine_f32(u1, u1);
@@ -204,8 +202,6 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
     float32x2_t sin2 = vget_low_f32(sin_v);
     vst1_f32(po + i, vmul_f32(mag, cos2));
     vst1_f32(po + i + 2, vmul_f32(mag, sin2));
-    (void)u1_0;
-    (void)u1_1;
   }
   for (; i < n; i++)
     po[i] = _prng_normal_f32();

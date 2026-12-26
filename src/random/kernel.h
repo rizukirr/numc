@@ -15,6 +15,11 @@
 
 constexpr int NUMC_PRNG_LANES = 4;
 
+/* What the float32 randn kernels use for a u1 of 0, where log is infinite. A
+ * draw of 0 stands for the range [0, 2^-23), and this is its middle. A much
+ * smaller value gives normal values that no other draw can come near. */
+constexpr float NUMC_RANDN_MIN_U1 = 0x1p-24f;
+
 static thread_local uint64_t prng_s[4][NUMC_PRNG_LANES];
 static thread_local bool prng_seeded = false;
 

@@ -85,6 +85,30 @@ static int test_randn_float64_stats(void) {
   return 0;
 }
 
+/* -- A uniform draw of exactly 0 ------------------------------------*/
+
+/* This seed makes the first raw draw less than 2^41, so the first float32 u1
+ * is 0. The cosine it is paired with is above 0.7 at every vector length, so
+ * a radius that is too large shows up in the output. 5.8 is just above the
+ * radius of the smallest nonzero u1, 2^-23, which is 5.65, and of the value
+ * that stands in for 0, 2^-24, which is 5.77. */
+static int test_randn_float32_zero_draw(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  numc_manual_seed(UINT64_C(0xca9cb67091bc2a6e));
+
+  const size_t n = 128;
+  NumcArray *a = numc_array_randn(ctx, (size_t[]){n}, 1, NUMC_DTYPE_FLOAT32);
+  ASSERT_MSG_CTX(a, "randn must not return NULL", ctx);
+
+  const float *p = numc_array_data(a);
+  for (size_t i = 0; i < n; i++)
+    ASSERT_MSG_CTX(isfinite(p[i]) && fabsf(p[i]) < 5.8f,
+                   "randn float32 value out of reach of a 23 bit draw", ctx);
+
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 /* -- reproducibility ------------------------------------------------*/
 
 static int test_randn_seed_reproducible(void) {
@@ -250,6 +274,7 @@ int main(void) {
   RUN_TEST(test_randn_consecutive_differ);
   RUN_TEST(test_randn_float32_stats);
   RUN_TEST(test_randn_float64_stats);
+  RUN_TEST(test_randn_float32_zero_draw);
   RUN_TEST(test_randn_seed_reproducible);
 
   printf("\nnumc_array_randn integer dtypes:\n");
