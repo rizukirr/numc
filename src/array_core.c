@@ -527,12 +527,9 @@ NumcArray *numc_array_reshape_copy(const NumcArray *arr,
     return nullptr;
   }
 
-  NumcArray *copy =
-      _numc_array_alloc(arr->ctx, arr->shape, arr->dim, arr->dtype);
+  NumcArray *copy = numc_array_copy(arr);
   if (!copy)
     return nullptr;
-
-  memcpy(copy->data, arr->data, arr->capacity);
 
   if (numc_array_reshape(copy, new_shape, new_dim) < 0) {
     return nullptr;
@@ -587,12 +584,9 @@ NumcArray *numc_array_transpose_copy(const NumcArray *arr, const size_t *axes) {
     return nullptr;
   }
 
-  NumcArray *copy =
-      _numc_array_alloc(arr->ctx, arr->shape, arr->dim, arr->dtype);
+  NumcArray *copy = numc_array_copy(arr);
   if (!copy)
     return nullptr;
-
-  memcpy(copy->data, arr->data, arr->capacity);
 
   if (numc_array_transpose(copy, axes) < 0) {
     return nullptr;
