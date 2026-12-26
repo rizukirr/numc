@@ -48,36 +48,6 @@ constexpr int GEMM_SVE_SVE_MAX_NR = 128;
 
 /* -- Float32 packing routines -------------------------------------------- */
 
-static inline void gemm_pack_b_f32_sve(const float *b, float *packed, size_t kc,
-                                       size_t nc, intptr_t rsb, size_t nr) {
-  size_t vl = svcntw();
-  svbool_t ptrue = svptrue_b32();
-  size_t jr = 0;
-  for (; jr + nr <= nc; jr += nr) {
-    float *dest = packed + jr * kc;
-    for (size_t p = 0; p < kc; p++) {
-      const float *src = b + p * rsb + jr;
-      __builtin_prefetch(src + 4 * rsb, 0, 3);
-      svst1_f32(ptrue, dest + p * nr, svld1_f32(ptrue, src));
-      svst1_f32(ptrue, dest + p * nr + vl, svld1_f32(ptrue, src + vl));
-    }
-  }
-  if (jr < nc) {
-    float *dest = packed + jr * kc;
-    size_t rem = nc - jr;
-    /* Predicated load of rem elements; zero-fill the rest */
-    svbool_t pg_rem = svwhilelt_b32((uint32_t)0, (uint32_t)rem);
-    svbool_t pg_rest = svwhilelt_b32((uint32_t)rem, (uint32_t)nr);
-    svfloat32_t vzero = svdup_f32(0.0f);
-    for (size_t p = 0; p < kc; p++) {
-      const float *src = b + p * rsb + jr;
-      svfloat32_t v = svld1_f32(pg_rem, src);
-      svst1_f32(pg_rem, dest + p * nr, v);
-      svst1_f32(pg_rest, dest + p * nr + rem, vzero);
-    }
-  }
-}
-
 static inline void _gemm_pack_b_strip_f32_sve(const float *b, float *dest,
                                               size_t kc, size_t nr_pack,
                                               intptr_t rsb, size_t nr) {
@@ -100,6 +70,13 @@ static inline void _gemm_pack_b_strip_f32_sve(const float *b, float *dest,
         dest[p * nr + j] = 0.0f;
     }
   }
+}
+
+static inline void gemm_pack_b_f32_sve(const float *b, float *packed, size_t kc,
+                                       size_t nc, intptr_t rsb, size_t nr) {
+  for (size_t jr = 0; jr < nc; jr += nr)
+    _gemm_pack_b_strip_f32_sve(b + jr, packed + jr * kc, kc,
+                               GEMM_MIN(nr, nc - jr), rsb, nr);
 }
 
 static inline void gemm_pack_a_f32_sve(const float *a, float *packed, size_t mc,
@@ -169,37 +146,6 @@ static inline void gemm_pack_a_f32_sve(const float *a, float *packed, size_t mc,
 
 /* -- Float64 packing routines -------------------------------------------- */
 
-static inline void gemm_pack_b_f64_sve(const double *b, double *packed,
-                                       size_t kc, size_t nc, intptr_t rsb,
-                                       size_t nr) {
-  size_t vl = svcntd();
-  svbool_t ptrue = svptrue_b64();
-  size_t jr = 0;
-  for (; jr + nr <= nc; jr += nr) {
-    double *dest = packed + jr * kc;
-    for (size_t p = 0; p < kc; p++) {
-      const double *src = b + p * rsb + jr;
-      __builtin_prefetch(src + 4 * rsb, 0, 3);
-      svst1_f64(ptrue, dest + p * nr, svld1_f64(ptrue, src));
-      svst1_f64(ptrue, dest + p * nr + vl, svld1_f64(ptrue, src + vl));
-    }
-  }
-  if (jr < nc) {
-    double *dest = packed + jr * kc;
-    size_t rem = nc - jr;
-    /* Predicated load of rem elements; zero-fill the rest */
-    svbool_t pg_rem = svwhilelt_b64((uint64_t)0, (uint64_t)rem);
-    svbool_t pg_rest = svwhilelt_b64((uint64_t)rem, (uint64_t)nr);
-    svfloat64_t vzero = svdup_f64(0.0);
-    for (size_t p = 0; p < kc; p++) {
-      const double *src = b + p * rsb + jr;
-      svfloat64_t v = svld1_f64(pg_rem, src);
-      svst1_f64(pg_rem, dest + p * nr, v);
-      svst1_f64(pg_rest, dest + p * nr + rem, vzero);
-    }
-  }
-}
-
 static inline void _gemm_pack_b_strip_f64_sve(const double *b, double *dest,
                                               size_t kc, size_t nr_pack,
                                               intptr_t rsb, size_t nr) {
@@ -222,6 +168,14 @@ static inline void _gemm_pack_b_strip_f64_sve(const double *b, double *dest,
         dest[p * nr + j] = 0.0;
     }
   }
+}
+
+static inline void gemm_pack_b_f64_sve(const double *b, double *packed,
+                                       size_t kc, size_t nc, intptr_t rsb,
+                                       size_t nr) {
+  for (size_t jr = 0; jr < nc; jr += nr)
+    _gemm_pack_b_strip_f64_sve(b + jr, packed + jr * kc, kc,
+                               GEMM_MIN(nr, nc - jr), rsb, nr);
 }
 
 static inline void gemm_pack_a_f64_sve(const double *a, double *packed,

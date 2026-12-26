@@ -58,9 +58,8 @@ target_include_directories(numc
 )
 
 set(MARCH_FLAG "-march=native")
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64" OR CMAKE_C_COMPILER_TARGET MATCHES "aarch64")
-    set(MARCH_FLAG "-march=armv8-a")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "riscv64" OR NOT NUMC_OPTIMIZE_NATIVE)
+# aarch64 and riscv64 take -march from the toolchain file or CFLAGS
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|riscv64" OR CMAKE_C_COMPILER_TARGET MATCHES "aarch64" OR NOT NUMC_OPTIMIZE_NATIVE)
     set(MARCH_FLAG "")
 endif()
 

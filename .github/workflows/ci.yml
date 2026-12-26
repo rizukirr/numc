@@ -206,3 +206,9 @@ jobs:
 
       - name: Run Tests via QEMU
         run: ctest --test-dir build --output-on-failure --parallel $(nproc)
+
+      - name: Run Tests with 128-bit SVE vectors
+        if: matrix.target == 'sve'
+        env:
+          QEMU_CPU: max,sve-default-vector-length=16
+        run: ctest --test-dir build --output-on-failure --parallel $(nproc)

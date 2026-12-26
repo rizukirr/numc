@@ -139,6 +139,38 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
   for (; i < n; i++)
     po[i] = _prng_normal_f32();
 }
+#elif NUMC_HAVE_SVE
+static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
+  _prng_ensure_seeded();
+  float *restrict po = (float *)out;
+  size_t vl = svcntw();
+  size_t i = 0;
+  /* SVE: generate vl normals per iteration */
+  for (; i + vl <= n; i += vl) {
+    float ubuf[64]; /* max VL for SVE2048 = 64 f32 */
+    size_t cnt = vl < 64 ? vl : 64;
+    svbool_t ptrue = svptrue_b32();
+    /* Generate u1 */
+    for (size_t k = 0; k < cnt; k++)
+      ubuf[k] = _prng_f32();
+    svfloat32_t u1 = svld1_f32(ptrue, ubuf);
+    u1 = svmax_f32_x(ptrue, u1, svdup_f32(1e-20f));
+    /* Generate u2 (independent randoms) */
+    for (size_t k = 0; k < cnt; k++)
+      ubuf[k] = _prng_f32();
+    svfloat32_t u2 = svld1_f32(ptrue, ubuf);
+    /* mag = sqrt(-2 * log(u1)), angle = 2*pi*u2 */
+    svfloat32_t mag = svsqrt_f32_x(
+        ptrue, svmul_f32_x(ptrue, svdup_f32(-2.0f), _sve_log_f32(u1)));
+    svfloat32_t angle = svmul_f32_x(ptrue, svdup_f32(6.2831853071795864f), u2);
+    svfloat32_t sin_v, cos_v;
+    _sve_sincos_f32(angle, &sin_v, &cos_v);
+    /* Store mag*cos */
+    svst1_f32(ptrue, po + i, svmul_f32_x(ptrue, mag, cos_v));
+  }
+  for (; i < n; i++)
+    po[i] = _prng_normal_f32();
+}
 #elif NUMC_HAVE_NEON
 static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
   _prng_ensure_seeded();
@@ -174,38 +206,6 @@ static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
     vst1_f32(po + i + 2, vmul_f32(mag, sin2));
     (void)u1_0;
     (void)u1_1;
-  }
-  for (; i < n; i++)
-    po[i] = _prng_normal_f32();
-}
-#elif NUMC_HAVE_SVE
-static void _kern_randn_NUMC_DTYPE_FLOAT32(char *out, size_t n) {
-  _prng_ensure_seeded();
-  float *restrict po = (float *)out;
-  size_t vl = svcntw();
-  size_t i = 0;
-  /* SVE: generate vl normals per iteration */
-  for (; i + vl <= n; i += vl) {
-    float ubuf[64]; /* max VL for SVE2048 = 64 f32 */
-    size_t cnt = vl < 64 ? vl : 64;
-    svbool_t ptrue = svptrue_b32();
-    /* Generate u1 */
-    for (size_t k = 0; k < cnt; k++)
-      ubuf[k] = _prng_f32();
-    svfloat32_t u1 = svld1_f32(ptrue, ubuf);
-    u1 = svmax_f32_x(ptrue, u1, svdup_f32(1e-20f));
-    /* Generate u2 (independent randoms) */
-    for (size_t k = 0; k < cnt; k++)
-      ubuf[k] = _prng_f32();
-    svfloat32_t u2 = svld1_f32(ptrue, ubuf);
-    /* mag = sqrt(-2 * log(u1)), angle = 2*pi*u2 */
-    svfloat32_t mag = svsqrt_f32_x(
-        ptrue, svmul_f32_x(ptrue, svdup_f32(-2.0f), _sve_log_f32(u1)));
-    svfloat32_t angle = svmul_f32_x(ptrue, svdup_f32(6.2831853071795864f), u2);
-    svfloat32_t sin_v, cos_v;
-    _sve_sincos_f32(angle, &sin_v, &cos_v);
-    /* Store mag*cos */
-    svst1_f32(ptrue, po + i, svmul_f32_x(ptrue, mag, cos_v));
   }
   for (; i < n; i++)
     po[i] = _prng_normal_f32();

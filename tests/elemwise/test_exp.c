@@ -391,6 +391,48 @@ static int test_exp_tanh_sigmoid_nan(void) {
   return 0;
 }
 
+/* Below the log of the smallest normal number exp gives 0. 131 elements are
+ * more than one vector of any width, and leave a tail. */
+static int test_exp_cutoff_float32(void) {
+  const size_t n = 131;
+  const float below[] = {-87.34f, -87.4f, -100.0f, -103.0f, -1000.0f};
+  NumcCtx *ctx = numc_ctx_create();
+  NumcArray *a = numc_array_create(ctx, &n, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  NumcArray *out = numc_array_create(ctx, &n, 1, NUMC_DTYPE_FLOAT32, nullptr);
+  float *in = (float *)numc_array_data(a);
+  for (size_t i = 0; i < n; i++)
+    in[i] = i % 2 ? below[i / 2 % 5] : -87.3f;
+
+  ASSERT_MSG_CTX(numc_exp(a, out) == 0, "exp should succeed", ctx);
+  const float *r = (const float *)numc_array_data(out);
+  for (size_t i = 0; i < n; i++)
+    ASSERT_MSG_CTX(i % 2 ? r[i] == 0.0f : r[i] > 1e-38f && r[i] < 2e-38f,
+                   "exp float32 cutoff is -87.33654475", ctx);
+
+  numc_ctx_free(ctx);
+  return 0;
+}
+
+static int test_exp_cutoff_float64(void) {
+  const size_t n = 131;
+  const double below[] = {-708.4, -709.0, -720.0, -745.0, -10000.0};
+  NumcCtx *ctx = numc_ctx_create();
+  NumcArray *a = numc_array_create(ctx, &n, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  NumcArray *out = numc_array_create(ctx, &n, 1, NUMC_DTYPE_FLOAT64, nullptr);
+  double *in = (double *)numc_array_data(a);
+  for (size_t i = 0; i < n; i++)
+    in[i] = i % 2 ? below[i / 2 % 5] : -708.3;
+
+  ASSERT_MSG_CTX(numc_exp(a, out) == 0, "exp should succeed", ctx);
+  const double *r = (const double *)numc_array_data(out);
+  for (size_t i = 0; i < n; i++)
+    ASSERT_MSG_CTX(i % 2 ? r[i] == 0.0 : r[i] > 2e-308 && r[i] < 4e-308,
+                   "exp float64 cutoff is -708.3964185322641", ctx);
+
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== elemwise/test_exp ===\n\n");
@@ -399,6 +441,8 @@ int main(void) {
   RUN_TEST(test_exp_float32);
   RUN_TEST(test_exp_float64);
   RUN_TEST(test_exp_overflow_underflow);
+  RUN_TEST(test_exp_cutoff_float32);
+  RUN_TEST(test_exp_cutoff_float64);
   RUN_TEST(test_exp_int8);
   RUN_TEST(test_exp_int32);
   RUN_TEST(test_exp_uint8);

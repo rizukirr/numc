@@ -73,3 +73,12 @@ numc_test(test_randn            random/test_randn.c)
 numc_test(test_random_init      random/test_random_init.c)
 numc_test(test_random_he        random/test_random_he.c)
 numc_test(test_random_xavier    random/test_random_xavier.c)
+
+# -- intrinsics ----------------------------------------------------------------
+# Only for toolchains that ask for SVE. numc's own options follow the toolchain
+# flags, so the test stops compiling if they turn SVE off.
+if(CMAKE_C_FLAGS MATCHES "\\+sve|armv9")
+    numc_test(test_sve          intrinsics/test_sve.c)
+    target_compile_options(test_sve PRIVATE
+        $<TARGET_PROPERTY:numc,COMPILE_OPTIONS>)
+endif()

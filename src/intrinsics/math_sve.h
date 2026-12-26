@@ -4,6 +4,8 @@
 #define NUMC_MATH_SVE_H
 
 #include <arm_sve.h>
+#include <math.h>
+#include "math_helpers.h"
 
 /* -- Vectorized log, float32 (VL-wide, fdlibm algorithm) -------------- */
 
@@ -87,7 +89,7 @@ static inline svfloat32_t _sve_exp_f32(svfloat32_t x) {
   const svfloat32_t one = svdup_f32(1.0f);
 
   /* Save original for underflow/overflow masking */
-  const svfloat32_t exp_lo = svdup_f32(-103.972076f);
+  const svfloat32_t exp_lo = svdup_f32(-87.33654475f);
   const svfloat32_t exp_hi = svdup_f32(88.3762626647949f);
   const svfloat32_t x_orig = x;
 
@@ -221,7 +223,7 @@ static inline svfloat64_t _sve_exp_f64(svfloat64_t x) {
   const svfloat64_t one = svdup_f64(1.0);
 
   /* Save original for underflow/overflow masking */
-  const svfloat64_t exp_lo = svdup_f64(-745.133219101941217);
+  const svfloat64_t exp_lo = svdup_f64(-708.3964185322641);
   const svfloat64_t exp_hi = svdup_f64(709.782712893383996843);
   const svfloat64_t x_orig = x;
 
@@ -520,28 +522,30 @@ static inline void _fast_tanh_f64_sve(const void *restrict ap,
   }
 }
 
-static inline svfloat32_t _sve_sigmoid_f32(svfloat32_t x, svbool_t pg) {
+static inline svfloat32_t _sve_sigmoid_f32(svfloat32_t x) {
+  const svbool_t pg = svptrue_b32();
   const svfloat32_t zero = svdup_f32(0.0f);
   const svfloat32_t one = svdup_f32(1.0f);
 
-  svbool pos = svcmpge_f32(pg, x, zero);
-  svfloat32_t z_pos = _sve_exp_f32(svneg_f32_m(pg, x), pg);
-  svfloat32_t y_pos = _svdiv_f32_m(pg, one, svadd_f32_m(pg, one, z_pos));
-  svfloat32_t z_neg = _sve_exp_f32(x, pg);
-  svfloat32_t y_neg = svdiv_f32_m(pg, z_neg, svadd_f32_m(pg, one, z_neg));
+  svbool_t pos = svcmpge_f32(pg, x, zero);
+  svfloat32_t z_pos = _sve_exp_f32(svneg_f32_x(pg, x));
+  svfloat32_t y_pos = svdiv_f32_x(pg, one, svadd_f32_x(pg, one, z_pos));
+  svfloat32_t z_neg = _sve_exp_f32(x);
+  svfloat32_t y_neg = svdiv_f32_x(pg, z_neg, svadd_f32_x(pg, one, z_neg));
 
   return svsel_f32(pos, y_pos, y_neg);
 }
 
-static inline svfloat64_t _sve_sigmoid_f64(svfloat64_t x, svbool_t pg) {
+static inline svfloat64_t _sve_sigmoid_f64(svfloat64_t x) {
+  const svbool_t pg = svptrue_b64();
   const svfloat64_t zero = svdup_f64(0.0);
   const svfloat64_t one = svdup_f64(1.0);
 
   svbool_t pos = svcmpge_f64(pg, x, zero);
-  svfloat64_t z_pos = _sve_exp_f64(svneg_f64(pg, x), pg);
-  svfloat64_t y_pos = svdiv_f64_m(pg, one, svadd_f64_m(pg, one, z_pos));
-  svfloat64_t z_neg = _sve_exp_f64(x, pg);
-  svfloat64_t y_neg = svdiv_f64_m(pg, z_neg, svadd_f64_m(pg, one, z_neg));
+  svfloat64_t z_pos = _sve_exp_f64(svneg_f64_x(pg, x));
+  svfloat64_t y_pos = svdiv_f64_x(pg, one, svadd_f64_x(pg, one, z_pos));
+  svfloat64_t z_neg = _sve_exp_f64(x);
+  svfloat64_t y_neg = svdiv_f64_x(pg, z_neg, svadd_f64_x(pg, one, z_neg));
 
   return svsel_f64(pos, y_pos, y_neg);
 }
@@ -577,7 +581,7 @@ static inline void _fast_sigmoid_f32_sve(const void *restrict ap,
   const size_t vl = svcntw();
   for (; i + vl <= n; i += vl) {
     svbool_t pg = svptrue_b32();
-    svst1_f32(pg, out + i, _sve_sigmoid_f32(svld1_f32(pg, a + i), pg));
+    svst1_f32(pg, out + i, _sve_sigmoid_f32(svld1_f32(pg, a + i)));
   }
 
   for (; i < n; ++i)
@@ -592,8 +596,8 @@ static inline void _fast_sigmoid_f64_sve(const void *restrict ap,
   size_t i = 0;
   const size_t vl = svcntd();
   for (; i + vl <= n; i += vl) {
-    svbool_t pg = svtrue_b64();
-    svst1_f64(pg, out + i, _sve_sigmoid_f64(svld1_f64(pg, a + i), pg)) :
+    svbool_t pg = svptrue_b64();
+    svst1_f64(pg, out + i, _sve_sigmoid_f64(svld1_f64(pg, a + i)));
   }
 
   for (; i < n; ++i)

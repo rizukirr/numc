@@ -70,8 +70,7 @@ STAMP_CMPSC_U8_SVE(le, svcmple_n_u8)
       svbool_t pg = svwhilelt_b##W((uint32_t)i, (uint32_t)n);          \
       svint##W##_t va = svld1_s##W(pg, a + i);                         \
       svbool_t p = CMP_N(pg, va, s);                                   \
-      svbool_t pg8 = svwhilelt_b8((uint32_t)i, (uint32_t)n);           \
-      svst1_u8(pg8, out + i, svsel_u8(p, svdup_u8(1), svdup_u8(0)));   \
+      svst1b_u##W(pg, out + i, svdup_n_u##W##_z(p, 1));                \
     }                                                                  \
   }
 
@@ -110,8 +109,7 @@ STAMP_CMPSC_SINT_WIDE_SVE(le_i64, int64_t, 64, svcntd, svcmple_n_s64)
       svbool_t pg = svwhilelt_b##W((uint32_t)i, (uint32_t)n);          \
       svuint##W##_t va = svld1_u##W(pg, a + i);                        \
       svbool_t p = CMP_N(pg, va, s);                                   \
-      svbool_t pg8 = svwhilelt_b8((uint32_t)i, (uint32_t)n);           \
-      svst1_u8(pg8, out + i, svsel_u8(p, svdup_u8(1), svdup_u8(0)));   \
+      svst1b_u##W(pg, out + i, svdup_n_u##W##_z(p, 1));                \
     }                                                                  \
   }
 
@@ -150,8 +148,7 @@ STAMP_CMPSC_UINT_WIDE_SVE(le_u64, uint64_t, 64, svcntd, svcmple_n_u64)
       svbool_t pg = svwhilelt_b##W((uint32_t)i, (uint32_t)n);          \
       svfloat##W##_t va = svld1_f##W(pg, a + i);                       \
       svbool_t p = CMP_N(pg, va, s);                                   \
-      svbool_t pg8 = svwhilelt_b8((uint32_t)i, (uint32_t)n);           \
-      svst1_u8(pg8, out + i, svsel_u8(p, svdup_u8(1), svdup_u8(0)));   \
+      svst1b_u##W(pg, out + i, svdup_n_u##W##_z(p, 1));                \
     }                                                                  \
   }
 

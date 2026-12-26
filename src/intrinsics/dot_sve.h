@@ -252,16 +252,16 @@ static inline void dot_i16_sve(const int16_t *a, const int16_t *b, size_t n,
     svint16_t vb = svld1_s16(pt, b+i);
     /* widen halves to i32, multiply-accumulate */
     acc0 = svmla_s32_x(svptrue_b32(), acc0,
-                        svmovlb_s32(va), svmovlb_s32(vb));
+                        svunpklo_s32(va), svunpklo_s32(vb));
     acc1 = svmla_s32_x(svptrue_b32(), acc1,
-                        svmovlt_s32(va), svmovlt_s32(vb));
+                        svunpkhi_s32(va), svunpkhi_s32(vb));
   }
   acc0 = svadd_s32_x(svptrue_b32(), acc0, acc1);
 
-  int result = (int)svaddv_s32(svptrue_b32(), acc0);
-  int tail = 0;
-  for (; i < n; i++) tail += a[i] * b[i];
-  *dest = (int16_t)(result + tail);
+  /* unsigned, so that the sum wraps */
+  uint32_t result = (uint32_t)svaddv_s32(svptrue_b32(), acc0);
+  for (; i < n; i++) result += (uint32_t)(a[i] * b[i]);
+  *dest = (int16_t)result;
 }
 
 static inline void dot_u16_sve(const uint16_t *a, const uint16_t *b, size_t n,
@@ -275,16 +275,15 @@ static inline void dot_u16_sve(const uint16_t *a, const uint16_t *b, size_t n,
     svuint16_t va = svld1_u16(pt, a+i);
     svuint16_t vb = svld1_u16(pt, b+i);
     acc0 = svmla_u32_x(svptrue_b32(), acc0,
-                        svmovlb_u32(va), svmovlb_u32(vb));
+                        svunpklo_u32(va), svunpklo_u32(vb));
     acc1 = svmla_u32_x(svptrue_b32(), acc1,
-                        svmovlt_u32(va), svmovlt_u32(vb));
+                        svunpkhi_u32(va), svunpkhi_u32(vb));
   }
   acc0 = svadd_u32_x(svptrue_b32(), acc0, acc1);
 
   uint32_t result = (uint32_t)svaddv_u32(svptrue_b32(), acc0);
-  uint16_t tail = 0;
-  for (; i < n; i++) tail += (uint16_t)(a[i] * b[i]);
-  *dest = (uint16_t)(result + tail);
+  for (; i < n; i++) result += (uint32_t)a[i] * b[i];
+  *dest = (uint16_t)result;
 }
 
 // clang-format on

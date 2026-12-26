@@ -24,8 +24,8 @@ static inline void gemmsup_ukernel_f32_6xVL2(const float *a, const float *b,
   svbool_t ptrue = svptrue_b32();
   size_t vl = svcntw();
 
-  /* Predication for second vector (nr may be < 2*vl) */
-  svbool_t pg0 = ptrue;
+  /* nr may be less than 2*vl, or than vl */
+  svbool_t pg0 = svwhilelt_b32((uint32_t)0, (uint32_t)nr);
   svbool_t pg1 = svwhilelt_b32((uint32_t)vl, (uint32_t)nr);
 
   svfloat32_t c00 = svdup_f32(0), c01 = svdup_f32(0);
@@ -154,7 +154,7 @@ static inline void gemmsup_ukernel_f64_6xVL2(const double *a, const double *b,
                                              intptr_t rsb, intptr_t rso) {
   svbool_t ptrue = svptrue_b64();
   size_t vl = svcntd();
-  svbool_t pg0 = ptrue;
+  svbool_t pg0 = svwhilelt_b64((uint32_t)0, (uint32_t)nr);
   svbool_t pg1 = svwhilelt_b64((uint32_t)vl, (uint32_t)nr);
 
   svfloat64_t c00 = svdup_f64(0), c01 = svdup_f64(0);
