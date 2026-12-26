@@ -130,6 +130,34 @@ constexpr int NUMC_OMP_REDUCE_BYTES_PER_THREAD = 1 << 18;
     }                                                                       \
   } while (0)
 
+/* Splits n elements into one range per thread and runs call for each range,
+ * with start and len naming it. Every range starts at a multiple of
+ * NUMC_MATH_BLOCK (math_helpers.h), so an element goes through the same vector
+ * block or scalar tail as in one pass over all n. Small arrays do not ask
+ * OpenMP for the thread count. */
+#define NUMC_OMP_RANGES(n, elem_size, start, len, call)                       \
+  do {                                                                        \
+    int _nthreads = (int)((n) * (elem_size) / NUMC_OMP_BYTES_PER_THREAD);     \
+    if (_nthreads >= 2)                                                       \
+      NUMC_OMP_CAP_THREADS(_nthreads);                                        \
+    if (_nthreads >= 2) {                                                     \
+      size_t _chunk = ((n) + (size_t)_nthreads - 1) / (size_t)_nthreads;      \
+      _chunk =                                                                \
+          (_chunk + NUMC_MATH_BLOCK - 1) / NUMC_MATH_BLOCK * NUMC_MATH_BLOCK; \
+      NUMC_PRAGMA(omp parallel for schedule(static) num_threads(_nthreads))   \
+      for (int _t = 0; _t < _nthreads; _t++) {                                \
+        size_t start = (size_t)_t * _chunk;                                   \
+        if (start < (n)) {                                                    \
+          size_t len = (n) - start < _chunk ? (n) - start : _chunk;           \
+          call;                                                               \
+        }                                                                     \
+      }                                                                       \
+    } else {                                                                  \
+      size_t start = 0, len = (n);                                            \
+      call;                                                                   \
+    }                                                                         \
+  } while (0)
+
 /* NUMC_OMP_FOR with a reduction clause and the reduction threshold. */
 #define NUMC_OMP_REDUCE_FOR2(n, elem_size, omp_op, acc, loop)               \
   do {                                                                      \

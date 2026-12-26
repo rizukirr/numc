@@ -301,10 +301,11 @@ DEFINE_BINARY_KERNEL_NOSIMD(pow, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64,
 
 #if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
     NUMC_HAVE_RVV
+/* noinline keeps this loop out of the threaded wrapper, see below. */
 #define DEFINE_POW_KERNEL(TE, CT, SFX)                                    \
-  static void _kern_pow_##TE(const char *a, const char *b, char *out,     \
-                             size_t n, intptr_t sa, intptr_t sb,          \
-                             intptr_t so) {                               \
+  __attribute__((noinline)) static void _kern_pow_##TE(                   \
+      const char *a, const char *b, char *out, size_t n, intptr_t sa,     \
+      intptr_t sb, intptr_t so) {                                         \
     const intptr_t es = (intptr_t)sizeof(CT);                             \
     if (sa != es || sb != es || so != es) {                               \
       _simd_pow_##SFX(a, b, out, n, sa, sb, so);                          \
@@ -335,14 +336,46 @@ DEFINE_POW_KERNEL(NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, f64)
 #undef DEFINE_POW_KERNEL
 #endif
 
+/* The NOSIMD kernels of the other builds thread by themselves. */
+#if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
+    NUMC_HAVE_RVV
+/* The parallel region has its own function: in the wrapper it would make small
+ * arrays pay for a stack frame and, with clang, an OpenMP runtime call. */
+#define DEFINE_THREADED_POW_KERNEL(TE, CT)                                   \
+  __attribute__((noinline)) static void _ranges_pow_##TE(                    \
+      const char *a, const char *b, char *out, size_t n) {                   \
+    const intptr_t es = (intptr_t)sizeof(CT);                                \
+    NUMC_OMP_RANGES(                                                         \
+        n, sizeof(CT), start, len,                                           \
+        _kern_pow_##TE(a + start * sizeof(CT), b + start * sizeof(CT),       \
+                       out + start * sizeof(CT), len, es, es, es));          \
+  }                                                                          \
+  static void _threaded_pow_##TE(const char *a, const char *b, char *out,    \
+                                 size_t n, intptr_t sa, intptr_t sb,         \
+                                 intptr_t so) {                              \
+    const intptr_t es = (intptr_t)sizeof(CT);                                \
+    if (n >= NUMC_OMP_BYTE_THRESHOLD / sizeof(CT) && sa == es && sb == es && \
+        so == es)                                                            \
+      _ranges_pow_##TE(a, b, out, n);                                        \
+    else                                                                     \
+      _kern_pow_##TE(a, b, out, n, sa, sb, so);                              \
+  }
+DEFINE_THREADED_POW_KERNEL(NUMC_DTYPE_FLOAT32, NUMC_FLOAT32)
+DEFINE_THREADED_POW_KERNEL(NUMC_DTYPE_FLOAT64, NUMC_FLOAT64)
+#undef DEFINE_THREADED_POW_KERNEL
+#define E_FLOAT(OP, TE) [TE] = _threaded_##OP##_##TE
+#else
+#define E_FLOAT(OP, TE) E(OP, TE)
+#endif
+
 /* -- Dispatch table ------------------------------------------------ */
 
 static const NumcBinaryKernel pow_table[] = {
-    E(pow, NUMC_DTYPE_INT8),    E(pow, NUMC_DTYPE_INT16),
-    E(pow, NUMC_DTYPE_INT32),   E(pow, NUMC_DTYPE_INT64),
-    E(pow, NUMC_DTYPE_UINT8),   E(pow, NUMC_DTYPE_UINT16),
-    E(pow, NUMC_DTYPE_UINT32),  E(pow, NUMC_DTYPE_UINT64),
-    E(pow, NUMC_DTYPE_FLOAT32), E(pow, NUMC_DTYPE_FLOAT64),
+    E(pow, NUMC_DTYPE_INT8),          E(pow, NUMC_DTYPE_INT16),
+    E(pow, NUMC_DTYPE_INT32),         E(pow, NUMC_DTYPE_INT64),
+    E(pow, NUMC_DTYPE_UINT8),         E(pow, NUMC_DTYPE_UINT16),
+    E(pow, NUMC_DTYPE_UINT32),        E(pow, NUMC_DTYPE_UINT64),
+    E_FLOAT(pow, NUMC_DTYPE_FLOAT32), E_FLOAT(pow, NUMC_DTYPE_FLOAT64),
 };
 
 /* -- Public API ---------------------------------------------------- */

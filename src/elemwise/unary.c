@@ -286,9 +286,10 @@ DEFINE_UNARY_KERNEL_NOSIMD(log, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, _log_f64(in1))
 
 #if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
     NUMC_HAVE_RVV
+/* noinline keeps this loop out of the threaded wrapper, see below. */
 #define DEFINE_LOG_KERNEL(TE, CT, SFX)                                        \
-  static void _kern_log_##TE(const char *a, char *out, size_t n, intptr_t sa, \
-                             intptr_t so) {                                   \
+  __attribute__((noinline)) static void _kern_log_##TE(                       \
+      const char *a, char *out, size_t n, intptr_t sa, intptr_t so) {         \
     const intptr_t es = (intptr_t)sizeof(CT);                                 \
     if (sa != es || so != es) {                                               \
       _simd_log_##SFX(a, out, n, sa, so);                                     \
@@ -338,6 +339,17 @@ GENERATE_SIGNED_64BIT_NUMC_TYPES(STAMP_EXP_I64)
 /* uint64: explicit — no X-macro covers just uint64 */
 DEFINE_UNARY_KERNEL_NOSIMD(exp, NUMC_DTYPE_UINT64, NUMC_UINT64,
                            (NUMC_UINT64)_exp_f64((double)in1))
+
+/* noinline keeps these loops out of the threaded wrapper, see below. */
+#if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
+    NUMC_HAVE_RVV
+__attribute__((noinline)) static void
+_kern_exp_NUMC_DTYPE_FLOAT32(const char *a, char *out, size_t n, intptr_t sa,
+                             intptr_t so);
+__attribute__((noinline)) static void
+_kern_exp_NUMC_DTYPE_FLOAT64(const char *a, char *out, size_t n, intptr_t sa,
+                             intptr_t so);
+#endif
 
 /* float32/float64: SIMD fast path on AVX2, scalar fallback */
 #if NUMC_HAVE_AVX512
@@ -547,6 +559,39 @@ DEFINE_UNARY_KERNEL_NOSIMD(exp, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32, _exp_f32(in1))
 DEFINE_UNARY_KERNEL_NOSIMD(exp, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64, _exp_f64(in1))
 #endif
 
+/* -- Threaded float exp and log ------------------------------------ */
+
+/* The NOSIMD kernels of the other builds thread by themselves. */
+#if NUMC_HAVE_AVX512 || NUMC_HAVE_AVX2 || NUMC_HAVE_SVE || NUMC_HAVE_NEON || \
+    NUMC_HAVE_RVV
+/* The parallel region has its own function: in the wrapper it would make small
+ * arrays pay for a stack frame and, with clang, an OpenMP runtime call. */
+#define DEFINE_THREADED_KERNEL(OP, TE, CT)                                     \
+  __attribute__((noinline)) static void _ranges_##OP##_##TE(                   \
+      const char *a, char *out, size_t n) {                                    \
+    const intptr_t es = (intptr_t)sizeof(CT);                                  \
+    NUMC_OMP_RANGES(n, sizeof(CT), start, len,                                 \
+                    _kern_##OP##_##TE(a + start * sizeof(CT),                  \
+                                      out + start * sizeof(CT), len, es, es)); \
+  }                                                                            \
+  static void _threaded_##OP##_##TE(const char *a, char *out, size_t n,        \
+                                    intptr_t sa, intptr_t so) {                \
+    const intptr_t es = (intptr_t)sizeof(CT);                                  \
+    if (n >= NUMC_OMP_BYTE_THRESHOLD / sizeof(CT) && sa == es && so == es)     \
+      _ranges_##OP##_##TE(a, out, n);                                          \
+    else                                                                       \
+      _kern_##OP##_##TE(a, out, n, sa, so);                                    \
+  }
+DEFINE_THREADED_KERNEL(log, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32)
+DEFINE_THREADED_KERNEL(log, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64)
+DEFINE_THREADED_KERNEL(exp, NUMC_DTYPE_FLOAT32, NUMC_FLOAT32)
+DEFINE_THREADED_KERNEL(exp, NUMC_DTYPE_FLOAT64, NUMC_FLOAT64)
+#undef DEFINE_THREADED_KERNEL
+#define E_FLOAT(OP, TE) [TE] = _threaded_##OP##_##TE
+#else
+#define E_FLOAT(OP, TE) E(OP, TE)
+#endif
+
 /* -- sqrt kernels ----------------------------------------------------
  * Negative integers become 0, because casting NaN to an integer is undefined.
  * Integers below 32 bits go through float, the rest through double. */
@@ -625,19 +670,19 @@ static const FastUnKern abs_fast_table[] = {
 #endif /* SIMD available */
 
 static const NumcUnaryKernel log_table[] = {
-    E(log, NUMC_DTYPE_INT8),    E(log, NUMC_DTYPE_INT16),
-    E(log, NUMC_DTYPE_INT32),   E(log, NUMC_DTYPE_INT64),
-    E(log, NUMC_DTYPE_UINT8),   E(log, NUMC_DTYPE_UINT16),
-    E(log, NUMC_DTYPE_UINT32),  E(log, NUMC_DTYPE_UINT64),
-    E(log, NUMC_DTYPE_FLOAT32), E(log, NUMC_DTYPE_FLOAT64),
+    E(log, NUMC_DTYPE_INT8),          E(log, NUMC_DTYPE_INT16),
+    E(log, NUMC_DTYPE_INT32),         E(log, NUMC_DTYPE_INT64),
+    E(log, NUMC_DTYPE_UINT8),         E(log, NUMC_DTYPE_UINT16),
+    E(log, NUMC_DTYPE_UINT32),        E(log, NUMC_DTYPE_UINT64),
+    E_FLOAT(log, NUMC_DTYPE_FLOAT32), E_FLOAT(log, NUMC_DTYPE_FLOAT64),
 };
 
 static const NumcUnaryKernel exp_table[] = {
-    E(exp, NUMC_DTYPE_INT8),    E(exp, NUMC_DTYPE_INT16),
-    E(exp, NUMC_DTYPE_INT32),   E(exp, NUMC_DTYPE_INT64),
-    E(exp, NUMC_DTYPE_UINT8),   E(exp, NUMC_DTYPE_UINT16),
-    E(exp, NUMC_DTYPE_UINT32),  E(exp, NUMC_DTYPE_UINT64),
-    E(exp, NUMC_DTYPE_FLOAT32), E(exp, NUMC_DTYPE_FLOAT64),
+    E(exp, NUMC_DTYPE_INT8),          E(exp, NUMC_DTYPE_INT16),
+    E(exp, NUMC_DTYPE_INT32),         E(exp, NUMC_DTYPE_INT64),
+    E(exp, NUMC_DTYPE_UINT8),         E(exp, NUMC_DTYPE_UINT16),
+    E(exp, NUMC_DTYPE_UINT32),        E(exp, NUMC_DTYPE_UINT64),
+    E_FLOAT(exp, NUMC_DTYPE_FLOAT32), E_FLOAT(exp, NUMC_DTYPE_FLOAT64),
 };
 
 static const NumcUnaryKernel sqrt_table[] = {
