@@ -306,6 +306,106 @@ NumcArray *numc_array_copy(const NumcArray *arr) {
   return copy;
 }
 
+/* Copy a `shape` block between two strided layouts, one dimension per level. */
+static void _copy_strided(char *dst, const size_t *dst_strides, const char *src,
+                          const size_t *src_strides, const size_t *shape,
+                          size_t dim, size_t elem_size) {
+  if (dim == 0) {
+    memcpy(dst, src, elem_size);
+    return;
+  }
+
+  if (dim == 1) {
+    size_t n = shape[0], ds = dst_strides[0], ss = src_strides[0];
+    if (ds == elem_size && ss == elem_size) {
+      memcpy(dst, src, n * elem_size);
+      return;
+    }
+
+    /* A constant size turns each memcpy into one load and one store. */
+    switch (elem_size) {
+#define COPY_CASE(size)                         \
+  case size:                                    \
+    for (size_t i = 0; i < n; i++)              \
+      memcpy(dst + i * ds, src + i * ss, size); \
+    return;
+      COPY_CASE(1)
+      COPY_CASE(2)
+      COPY_CASE(4)
+      COPY_CASE(8)
+    default:
+      break;
+#undef COPY_CASE
+    }
+  }
+
+  for (size_t i = 0; i < shape[0]; i++)
+    _copy_strided(dst + i * dst_strides[0], dst_strides + 1,
+                  src + i * src_strides[0], src_strides + 1, shape + 1, dim - 1,
+                  elem_size);
+}
+
+/* Do the byte ranges spanned by two arrays intersect? Interleaved views that
+ * share no element count as overlapping. */
+static bool _overlaps(const NumcArray *a, const NumcArray *b) {
+  if (a->size == 0 || b->size == 0)
+    return false;
+
+  uintptr_t a_begin = (uintptr_t)a->data, a_end = a_begin + a->elem_size;
+  for (size_t d = 0; d < a->dim; d++)
+    a_end += (a->shape[d] - 1) * a->strides[d];
+
+  uintptr_t b_begin = (uintptr_t)b->data, b_end = b_begin + b->elem_size;
+  for (size_t d = 0; d < b->dim; d++)
+    b_end += (b->shape[d] - 1) * b->strides[d];
+
+  return a_begin < b_end && b_begin < a_end;
+}
+
+/* Join arrays that are views or share memory. An input with the rank of `out`
+ * is concatenated along `axis`, one with a lower rank is stacked. Arguments are
+ * already validated. */
+static int _join_strided(NumcArray **arr, size_t n, size_t axis,
+                         NumcArray *out) {
+  /* Inputs that share memory with `out` must be read before it changes. */
+  for (size_t i = 0; i < n; i++) {
+    if (!_overlaps(arr[i], out))
+      continue;
+
+    NumcCheckpoint cp = numc_ctx_checkpoint(out->ctx);
+    NumcArray *tmp =
+        _numc_array_alloc(out->ctx, out->shape, out->dim, out->dtype);
+    int ret = tmp ? _join_strided(arr, n, axis, tmp) : -1;
+    if (ret == 0)
+      _copy_strided(out->data, out->strides, tmp->data, tmp->strides,
+                    out->shape, out->dim, out->elem_size);
+    numc_ctx_restore(out->ctx, cp);
+    return ret;
+  }
+
+  /* Strides of `out` for one input, which lacks the new axis of a stack. */
+  size_t ndim = arr[0]->dim, strides[out->dim];
+  bool stack = ndim < out->dim;
+  for (size_t d = 0; d < ndim; d++)
+    strides[d] = out->strides[d + (stack && d >= axis)];
+
+  char *dst = out->data;
+  for (size_t i = 0; i < n; i++) {
+    _copy_strided(dst, strides, arr[i]->data, arr[i]->strides, arr[i]->shape,
+                  ndim, out->elem_size);
+    dst += (stack ? 1 : arr[i]->shape[axis]) * out->strides[axis];
+  }
+  return 0;
+}
+
+/* Is `a` a view, or may it share memory with a contiguous `out`? The plain copy
+ * loops handle neither. */
+static inline bool _needs_strided(const NumcArray *a, const NumcArray *out) {
+  uintptr_t a_begin = (uintptr_t)a->data, begin = (uintptr_t)out->data;
+  return !a->is_contiguous ||
+         (a_begin < begin + out->capacity && begin < a_begin + a->capacity);
+}
+
 int numc_array_concat(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
   if (!arr || !out || n == 0) {
     NUMC_SET_ERROR(NUMC_ERR_NULL,
@@ -314,10 +414,19 @@ int numc_array_concat(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
     return -1;
   }
 
+  if (!arr[0]) {
+    NUMC_SET_ERROR(NUMC_ERR_NULL, "concat: arr[0] is NULL");
+    return -1;
+  }
 
   size_t ndim = arr[0]->dim;
-  if (axis >= ndim || axis >= out->dim) {
-    NUMC_SET_ERROR(NUMC_ERR_BOUNDS, "axis must be < %zu", arr[0]->dim);
+  if (axis >= ndim) {
+    NUMC_SET_ERROR(NUMC_ERR_BOUNDS, "axis must be < %zu", ndim);
+    return -1;
+  }
+
+  if (out->dim != ndim) {
+    NUMC_SET_ERROR(NUMC_ERR_SHAPE, "concat: out->dim must be %zu", ndim);
     return -1;
   }
 
@@ -326,28 +435,23 @@ int numc_array_concat(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
     return -1;
   }
 
-  size_t sum_axis = arr[0]->shape[axis];
+  size_t sum_axis = 0;
+  bool strided = !out->is_contiguous;
 
-  for (size_t i = 0; i < n - 1; i++) {
-    if (arr[i]->dim != arr[i + 1]->dim) {
+  for (size_t i = 0; i < n; i++) {
+    if (!arr[i]) {
+      NUMC_SET_ERROR(NUMC_ERR_NULL, "concat: arr[%zu] is NULL", i);
+      return -1;
+    }
+
+    if (arr[i]->dim != ndim) {
       NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                      "arrays must have same number of dimensions");
       return -1;
     }
 
-    if (arr[i]->dtype != arr[i + 1]->dtype) {
+    if (arr[i]->dtype != out->dtype) {
       NUMC_SET_ERROR(NUMC_ERR_TYPE, "arrays must have same dtype");
-      return -1;
-    }
-
-    if (!arr[i]->is_contiguous && numc_array_contiguous(arr[i]) != 0) {
-      NUMC_SET_ERROR(NUMC_ERR_NULL, "arrays must be contiguous");
-      return -1;
-    }
-
-
-    if (!arr[i + 1]->is_contiguous && numc_array_contiguous(arr[i + 1]) != 0) {
-      NUMC_SET_ERROR(NUMC_ERR_NULL, "arrays must be contiguous");
       return -1;
     }
 
@@ -355,14 +459,15 @@ int numc_array_concat(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
       if (d == axis)
         continue;
 
-      if (arr[i]->shape[d] != arr[i + 1]->shape[d]) {
+      if (arr[i]->shape[d] != arr[0]->shape[d]) {
         NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                        "arrays must have same shape along non-concat axis");
         return -1;
       }
     }
 
-    sum_axis += arr[i + 1]->shape[axis];
+    sum_axis += arr[i]->shape[axis];
+    strided |= _needs_strided(arr[i], out);
   }
 
   for (size_t d = 0; d < ndim; d++) {
@@ -372,6 +477,9 @@ int numc_array_concat(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
       return -1;
     }
   }
+
+  if (strided)
+    return _join_strided(arr, n, axis, out);
 
   if (axis == 0) {
     // fast path: concat along axis=0
@@ -413,6 +521,11 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
     return -1;
   }
 
+  if (!arr[0]) {
+    NUMC_SET_ERROR(NUMC_ERR_NULL, "stack: arr[0] is NULL");
+    return -1;
+  }
+
   size_t ndim = arr[0]->dim;
 
   if (axis > ndim) {
@@ -420,8 +533,20 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
     return -1;
   }
 
-  /* Every input must share rank, dtype, shape, and be contiguous. */
+  if (out->dim != ndim + 1) {
+    NUMC_SET_ERROR(NUMC_ERR_SHAPE, "stack: out->dim must be %zu", ndim + 1);
+    return -1;
+  }
+
+  bool strided = !out->is_contiguous;
+
+  /* Every input must share rank, dtype and shape. */
   for (size_t i = 0; i < n; i++) {
+    if (!arr[i]) {
+      NUMC_SET_ERROR(NUMC_ERR_NULL, "stack: arr[%zu] is NULL", i);
+      return -1;
+    }
+
     if (arr[i]->dim != ndim) {
       NUMC_SET_ERROR(NUMC_ERR_SHAPE,
                      "stack: arrays must have same number of dimensions");
@@ -433,11 +558,6 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
       return -1;
     }
 
-    if (!arr[i]->is_contiguous && numc_array_contiguous(arr[i]) != 0) {
-      NUMC_SET_ERROR(NUMC_ERR_NULL, "stack: arrays must be contiguous");
-      return -1;
-    }
-
     for (size_t d = 0; d < ndim; d++) {
       if (arr[i]->shape[d] != arr[0]->shape[d]) {
         NUMC_SET_ERROR(NUMC_ERR_SHAPE,
@@ -445,6 +565,8 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
         return -1;
       }
     }
+
+    strided |= _needs_strided(arr[i], out);
   }
 
   /* out shape == inputs' dims with the new axis (size n) spliced in at `axis`.
@@ -464,13 +586,8 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
     }
   }
 
-  size_t outer = 1;
-  for (size_t d = 0; d < axis; d++)
-    outer *= arr[0]->shape[d];
-
-  size_t inner = out->elem_size;
-  for (size_t d = axis; d < ndim; d++)
-    inner *= arr[0]->shape[d];
+  if (strided)
+    return _join_strided(arr, n, axis, out);
 
   if (axis == 0) {
     unsigned char *dst = (unsigned char *)out->data;
@@ -479,6 +596,14 @@ int numc_array_stack(NumcArray **arr, size_t n, size_t axis, NumcArray *out) {
       dst += arr[i]->capacity;
     }
   } else {
+    size_t outer = 1;
+    for (size_t d = 0; d < axis; d++)
+      outer *= arr[0]->shape[d];
+
+    size_t inner = out->elem_size;
+    for (size_t d = axis; d < ndim; d++)
+      inner *= arr[0]->shape[d];
+
     size_t out_block = n * inner;
     NUMC_OMP_FOR(
         outer, out_block, for (size_t o = 0; o < outer; o++) {

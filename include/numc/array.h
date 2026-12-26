@@ -64,11 +64,11 @@ NUMC_API void numc_array_write(NumcArray *arr, const void *data);
 /* --- Shape manipulation --- */
 
 /** Join `n` arrays along an existing axis. Dtypes and all other dimensions must
- * match. */
+ * match. Inputs and `out` may be views and may share memory. */
 NUMC_NODISCARD NUMC_API int numc_array_concat(NumcArray **arr, size_t n,
                                               size_t axis, NumcArray *out);
 /** Join `n` arrays of the same shape along a new axis, where 0 <= axis <= rank.
- */
+ * Inputs and `out` may be views and may share memory. */
 NUMC_NODISCARD NUMC_API int numc_array_stack(NumcArray **arr, size_t n,
                                              size_t axis, NumcArray *out);
 
