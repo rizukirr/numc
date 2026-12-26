@@ -4,6 +4,7 @@
 
 #include "internal.h"
 #include <numc/dtype.h>
+#include <math.h>
 
 /* -- Kernel function pointer typedefs -------------------------------- */
 
@@ -208,7 +209,124 @@ static inline int _log2_u64(uint64_t n) {
   return 63 - __builtin_clzll(n);
 }
 
-/* -- Integer division macro (with power-of-two optimization) --------- */
+/* -- Integer division helpers ---------------------------------------- */
+
+/* A scalar divisor becomes a multiply and a shift. The multiplier is rounded
+ * away from zero, by less than the gap that would change a quotient. */
+
+#ifdef __SIZEOF_INT128__
+__extension__ typedef unsigned __int128 NumcU128;
+/* The 64-bit multiplier costs about 100 ns to compute, once per kernel call.
+ * Shorter rows divide directly. */
+constexpr size_t NUMC_DIV_MAGIC_MIN_ROW = 64;
+static inline uint64_t _mulhi_u64(uint64_t a, uint64_t b) {
+  return (uint64_t)((NumcU128)a * b >> 64);
+}
+#else
+/* No row is long enough, so _mulhi_u64 never runs. */
+constexpr size_t NUMC_DIV_MAGIC_MIN_ROW = SIZE_MAX;
+static inline uint64_t _mulhi_u64(uint64_t a, uint64_t b) {
+  (void)a;
+  (void)b;
+  __builtin_unreachable();
+}
+#endif
+
+/* A function, because x < 0 on an unsigned type warns. */
+static inline bool _is_neg(int64_t x) {
+  return x < 0;
+}
+
+/* floor(r * 2^64 / d) for r < d, without a 128-bit division. */
+static inline uint64_t _frac_u64(uint64_t r, uint64_t d) {
+  uint64_t q = 0;
+  for (int i = 0; i < 64; i++) {
+    bool carry = r >> 63;
+    r <<= 1;
+    q <<= 1;
+    if (carry || r >= d) {
+      r -= d;
+      q |= 1;
+    }
+  }
+  return q;
+}
+
+/* The three below take a divisor that is not a power of two, and
+ * sh = floor(log2(|d|)). */
+static inline uint32_t _div_magic_u32(uint32_t x, uint32_t m, int sh) {
+  uint32_t h = (uint32_t)(((uint64_t)x * m) >> 32);
+  return (h + ((x - h) >> 1)) >> sh;
+}
+
+static inline uint64_t _div_magic_u64(uint64_t x, uint64_t m, int sh) {
+  uint64_t h = _mulhi_u64(x, m);
+  return (h + ((x - h) >> 1)) >> sh;
+}
+
+/* Divides the magnitude, then applies the sign. neg is all ones for d < 0. */
+static inline uint64_t _div_magic_i64(int64_t x, uint64_t m, int sh,
+                                      uint64_t neg) {
+  uint64_t sign = x < 0 ? UINT64_MAX : 0;
+  uint64_t q = _mulhi_u64(((uint64_t)x ^ sign) - sign, m) >> sh;
+  sign ^= neg;
+  return (q ^ sign) - sign;
+}
+
+/* MIN / -1 does not fit and is undefined in C. Dividing by 1 gives MIN, so 2
+ * is added to the divisor. An addition vectorizes better than a select. */
+#define NUMC_DIV_SAFE(C_TYPE, IS_SIGNED, x, d)                                 \
+  ((C_TYPE)((d) + (C_TYPE)(2 * ((IS_SIGNED) & ((d) == (C_TYPE) - 1) &          \
+                                ((x) == (C_TYPE)(1ULL << (8 * sizeof(C_TYPE) - \
+                                                          1)))))))
+
+/* out[i] = EXPR of x = a[i]. out and a are the same array in-place.
+ * Each loop declares its own copies of what it reads. NUMC_OMP_FOR captures
+ * them by reference, and clang then assumes a 1-byte store can change a shared
+ * one and does not vectorize. */
+#define NUMC_DIV_SCALAR_LOOP(C_TYPE, EXPR)                  \
+  do {                                                      \
+    const C_TYPE *src = (const C_TYPE *)a;                  \
+    C_TYPE *dst = (C_TYPE *)out;                            \
+    NUMC_OMP_FOR(                                           \
+        n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) { \
+          C_TYPE x = src[i];                                \
+          dst[i] = (C_TYPE)(EXPR);                          \
+        });                                                 \
+  } while (0)
+
+/* The power of two loops, picked by IS_SIGNED so that unsigned types never
+ * compare x < 0. A negative divisor negates as unsigned, so MIN / -1 wraps to
+ * MIN. */
+#define NUMC_DIV_POW2_true(C_TYPE)                          \
+  if (neg) {                                                \
+    const C_TYPE *src = (const C_TYPE *)a;                  \
+    C_TYPE *dst = (C_TYPE *)out;                            \
+    const int s = sh;                                       \
+    const C_TYPE low = (C_TYPE)(abs_d - 1);                 \
+    NUMC_OMP_FOR(                                           \
+        n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) { \
+          C_TYPE x = src[i];                                \
+          C_TYPE bias = (x < 0) ? low : 0;                  \
+          C_TYPE q = (C_TYPE)((x + bias) >> s);             \
+          dst[i] = (C_TYPE)(0 - (uint64_t)q);               \
+        });                                                 \
+  } else {                                                  \
+    const C_TYPE *src = (const C_TYPE *)a;                  \
+    C_TYPE *dst = (C_TYPE *)out;                            \
+    const int s = sh;                                       \
+    const C_TYPE low = (C_TYPE)(abs_d - 1);                 \
+    NUMC_OMP_FOR(                                           \
+        n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) { \
+          C_TYPE x = src[i];                                \
+          C_TYPE bias = (x < 0) ? low : 0;                  \
+          dst[i] = (C_TYPE)((x + bias) >> s);               \
+        });                                                 \
+  }
+#define NUMC_DIV_POW2_false(C_TYPE) \
+  NUMC_DIV_SCALAR_LOOP(C_TYPE, (uint64_t)x >> sh)
+
+/* -- Integer division macro ------------------------------------------- */
 
 #define DEFINE_INT_DIV_KERNEL(TYPE_ENUM, C_TYPE, IS_SIGNED)                    \
   static void _kern_div_##TYPE_ENUM(const char *a, const char *b, char *out,   \
@@ -220,87 +338,74 @@ static inline int _log2_u64(uint64_t n) {
       const C_TYPE *restrict pb = (const C_TYPE *)b;                           \
       C_TYPE *restrict po = (C_TYPE *)out;                                     \
       if (sizeof(C_TYPE) <= 2) {                                               \
+        /* int32_t holds -MIN, which the narrow cast wraps to MIN. */          \
         NUMC_OMP_FOR(                                                          \
             n, 3 * sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
               C_TYPE divisor = pb[i];                                          \
               po[i] = (divisor == 0)                                           \
                           ? 0                                                  \
-                          : (C_TYPE)((float)pa[i] / (float)divisor);           \
+                          : (C_TYPE)(int32_t)((float)pa[i] / (float)divisor);  \
             });                                                                \
       } else if (sizeof(C_TYPE) == 4) {                                        \
         NUMC_OMP_FOR(                                                          \
             n, 3 * sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
-              C_TYPE divisor = pb[i];                                          \
-              po[i] = (divisor == 0)                                           \
-                          ? 0                                                  \
-                          : (C_TYPE)((double)pa[i] / (double)divisor);         \
+              C_TYPE x = pa[i];                                                \
+              C_TYPE divisor = NUMC_DIV_SAFE(C_TYPE, IS_SIGNED, x, pb[i]);     \
+              po[i] =                                                          \
+                  (divisor == 0) ? 0 : (C_TYPE)((double)x / (double)divisor);  \
             });                                                                \
       } else {                                                                 \
         NUMC_OMP_FOR(                                                          \
             n, 3 * sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
-              C_TYPE divisor = pb[i];                                          \
-              po[i] = (divisor == 0) ? 0 : pa[i] / divisor;                    \
+              C_TYPE x = pa[i];                                                \
+              C_TYPE divisor = NUMC_DIV_SAFE(C_TYPE, IS_SIGNED, x, pb[i]);     \
+              po[i] = (divisor == 0) ? 0 : x / divisor;                        \
             });                                                                \
       }                                                                        \
     } else if (sb == 0 && sa == es && so == es) {                              \
-      const C_TYPE in2 = *(const C_TYPE *)b;                                   \
-      if (in2 != 0) {                                                          \
-        uint64_t abs_d = (uint64_t)(in2 > 0 ? in2 : -in2);                     \
-        if (_is_pow2(abs_d)) {                                                 \
-          int shift = _log2_u64(abs_d);                                        \
-          C_TYPE *restrict po = (C_TYPE *)out;                                 \
-          const C_TYPE *restrict pa = (const C_TYPE *)a;                       \
-          if (IS_SIGNED) {                                                     \
-            NUMC_OMP_FOR(                                                      \
-                n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
-                  C_TYPE x = pa[i];                                            \
-                  C_TYPE bias = (x < 0) ? (C_TYPE)(abs_d - 1) : 0;             \
-                  po[i] = (C_TYPE)((x + bias) >> shift);                       \
-                });                                                            \
-          } else {                                                             \
-            NUMC_OMP_FOR(                                                      \
-                n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
-                  po[i] = (C_TYPE)((uint64_t)pa[i] >> shift);                  \
-                });                                                            \
-          }                                                                    \
-          return;                                                              \
-        } else if (!(IS_SIGNED) && sizeof(C_TYPE) <= 4) {                      \
-          /* Fast path: Magic number for non-power-of-two unsigned division */ \
-          uint64_t shift_amt = sizeof(C_TYPE) * 8;                             \
-          uint64_t inv = (1ULL << shift_amt) / in2 + 1;                        \
-          if (a == out) {                                                      \
-            C_TYPE *restrict p = (C_TYPE *)out;                                \
-            NUMC_OMP_FOR(                                                      \
-                n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
-                  p[i] = (C_TYPE)(((uint64_t)p[i] * inv) >> shift_amt);        \
-                });                                                            \
-          } else {                                                             \
-            const C_TYPE *restrict pa = (const C_TYPE *)a;                     \
-            C_TYPE *restrict po = (C_TYPE *)out;                               \
-            NUMC_OMP_FOR(                                                      \
-                n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {            \
-                  po[i] = (C_TYPE)(((uint64_t)pa[i] * inv) >> shift_amt);      \
-                });                                                            \
-          }                                                                    \
-          return;                                                              \
-        }                                                                      \
-        float inv = 1.0f / (float)in2;                                         \
-        C_TYPE *restrict po = (C_TYPE *)out;                                   \
-        const C_TYPE *restrict pa = (const C_TYPE *)a;                         \
-        NUMC_OMP_FOR(                                                          \
-            n, sizeof(C_TYPE), for (size_t i = 0; i < n; i++) {                \
-              po[i] = (C_TYPE)((float)pa[i] * inv);                            \
-            });                                                                \
-      } else {                                                                 \
-        C_TYPE *restrict po = (C_TYPE *)out;                                   \
+      const C_TYPE d = *(const C_TYPE *)b;                                     \
+      if (d == 0) {                                                            \
+        C_TYPE *po = (C_TYPE *)out;                                            \
         for (size_t i = 0; i < n; i++)                                         \
           po[i] = 0;                                                           \
+        return;                                                                \
+      }                                                                        \
+      const bool neg = (IS_SIGNED) && _is_neg((int64_t)d);                     \
+      const uint64_t abs_d = neg ? 0 - (uint64_t)d : (uint64_t)d;              \
+      const int sh = _log2_u64(abs_d);                                         \
+      if (_is_pow2(abs_d)) {                                                   \
+        NUMC_DIV_POW2_##IS_SIGNED(C_TYPE);                                     \
+      } else if (!(IS_SIGNED) && sizeof(C_TYPE) == 1) {                        \
+        const uint16_t m = (uint16_t)(UINT16_MAX / abs_d + 1);                 \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, ((uint32_t)x * m) >> 16);                 \
+      } else if (sizeof(C_TYPE) <= 2) {                                        \
+        const float inv = nextafterf(1.0f / (float)d, neg ? -2.0f : 2.0f);     \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, (float)x * inv);                          \
+      } else if (!(IS_SIGNED) && sizeof(C_TYPE) == 4) {                        \
+        const uint32_t m =                                                     \
+            (uint32_t)((((2ULL << sh) - abs_d) << 32) / abs_d + 1);            \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, _div_magic_u32((uint32_t)x, m, sh));      \
+      } else if (sizeof(C_TYPE) == 4) {                                        \
+        const double inv = nextafter(1.0 / (double)d, neg ? -2.0 : 2.0);       \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, (double)x * inv);                         \
+      } else if (n < NUMC_DIV_MAGIC_MIN_ROW) {                                 \
+        /* d is not -1 here, so no quotient overflows. */                      \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, x / d);                                   \
+      } else if (IS_SIGNED) {                                                  \
+        const uint64_t m = _frac_u64(1ULL << sh, abs_d) + 1;                   \
+        const uint64_t sign = neg ? UINT64_MAX : 0;                            \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, _div_magic_i64((int64_t)x, m, sh, sign)); \
+      } else {                                                                 \
+        /* (2 << sh) wraps to 0 for sh = 63, which is correct mod 2^64. */     \
+        const uint64_t m = _frac_u64((2ULL << sh) - abs_d, abs_d) + 1;         \
+        NUMC_DIV_SCALAR_LOOP(C_TYPE, _div_magic_u64((uint64_t)x, m, sh));      \
       }                                                                        \
     } else {                                                                   \
       for (size_t i = 0; i < n; i++) {                                         \
         __builtin_prefetch(a + (i + 16) * sa, 0, 3);                           \
         C_TYPE in1 = *(const C_TYPE *)(a + i * sa);                            \
         C_TYPE in2 = *(const C_TYPE *)(b + i * sb);                            \
+        in2 = NUMC_DIV_SAFE(C_TYPE, IS_SIGNED, in1, in2);                      \
         *(C_TYPE *)(out + i * so) = (in2 == 0) ? 0 : in1 / in2;                \
       }                                                                        \
     }                                                                          \
