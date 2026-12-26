@@ -363,60 +363,128 @@ static inline void _dot_1d_case(const NumcArray *a, const NumcArray *b,
             a->size, (intptr_t)a->strides[0], (intptr_t)b->strides[0]);
 }
 
-static inline void _dot_nd_case(const NumcArray *a, const NumcArray *b,
-                                NumcArray *out) {
-  NumcDType dt = a->dtype;
-
-  size_t k_dim = a->shape[a->dim - 1];
-  size_t m_dim = a->size / k_dim;
-  size_t n_dim = (b->dim == 1) ? 1 : b->shape[b->dim - 1];
-  size_t p_batch = b->size / (k_dim * n_dim);
-
-  intptr_t rsa =
-      (intptr_t)(a->dim > 0 ? a->strides[0] : 0) / (intptr_t)a->elem_size;
-  intptr_t csa = (intptr_t)a->strides[a->dim - 1] / (intptr_t)a->elem_size;
-
-  intptr_t rsb = (intptr_t)(b->dim > 1 ? b->strides[b->dim - 2]
-                                       : (b->dim > 0 ? b->strides[0] : 0)) /
-                 (intptr_t)b->elem_size;
-  intptr_t csb = (intptr_t)(b->dim > 0 ? b->strides[b->dim - 1] : 0) /
-                 (intptr_t)b->elem_size;
-
-  intptr_t rso =
-      (intptr_t)(out->dim > 0 ? out->strides[0] : 0) / (intptr_t)out->elem_size;
-  intptr_t cso = (intptr_t)(out->dim > 0 ? out->strides[out->dim - 1] : 0) /
-                 (intptr_t)out->elem_size;
-
-  if (p_batch == 1) {
-    /* Try SIMD GEMM (requires column-contiguous b and out) */
-    if (csb == 1 && cso == 1) {
-      GemmSimdKernel kern = gemm_simd_table[dt];
-      if (kern) {
-        kern(a->data, b->data, out->data, m_dim, k_dim, n_dim, rsa, csa, rsb,
-             rso);
-        return;
-      }
-    }
-
-    dot_naive_table[dt]((const char *)a->data, (const char *)b->data,
-                        (char *)out->data, m_dim, k_dim, n_dim, rsa, csa, rsb,
-                        csb, rso, cso);
-    return;
+/* Folds axes into one run, innermost first, while the strides of the input and
+ * of out both line up. Axes of length 1 fold into any run. Returns the number
+ * of leading axes left over. Strides are in bytes. A single axis is its own
+ * run and returns early, which keeps the set-up of tiny calls cheap. */
+static inline size_t _dot_fold(const size_t *shape, const size_t *si,
+                               const size_t *so, size_t ndim, size_t *len,
+                               size_t *run_si, size_t *run_so) {
+  if (ndim == 1) {
+    *len = shape[0];
+    *run_si = si[0];
+    *run_so = so[0];
+    return 0;
   }
 
-  /* Batch loop (p_batch > 1) */
-  for (size_t p_idx = 0; p_idx < p_batch; p_idx++) {
-    const char *bp =
-        (const char *)b->data + p_idx * k_dim * n_dim * b->elem_size;
-    char *op = (char *)out->data + p_idx * n_dim * out->elem_size;
+  *len = 1;
+  *run_si = 0;
+  *run_so = 0;
+  for (; ndim > 0; ndim--) {
+    size_t i = ndim - 1;
+    if (shape[i] == 1)
+      continue;
+    if (*len == 1) {
+      *run_si = si[i];
+      *run_so = so[i];
+    } else if (si[i] != *run_si * *len || so[i] != *run_so * *len) {
+      break;
+    }
+    *len *= shape[i];
+  }
+  return ndim;
+}
 
-    if (out->dim == 3)
-      op = (char *)out->data + p_idx * out->strides[1];
-    if (b->dim == 3)
-      bp = (const char *)b->data + p_idx * b->strides[0];
+/* Adds the byte offsets of position idx in ndim axes to in_off and out_off.
+ * Returns what is left of idx for the axes further out. */
+static inline size_t _dot_seek(size_t idx, const size_t *shape,
+                               const size_t *si, const size_t *so, size_t ndim,
+                               size_t *in_off, size_t *out_off) {
+  for (size_t i = ndim; i-- > 0;) {
+    size_t coord = idx % shape[i];
+    idx /= shape[i];
+    *in_off += coord * si[i];
+    *out_off += coord * so[i];
+  }
+  return idx;
+}
 
-    dot_naive_table[dt]((const char *)a->data, bp, op, m_dim, k_dim, n_dim, rsa,
-                        csa, rsb, csb, rso, cso);
+/* out has the axes of a without the last, then the axes of b without the
+ * second-to-last. The work is split into M x K by K x N blocks. It is kept out
+ * of line so that 1-D calls do not pay for its stack use. */
+__attribute__((noinline)) static void
+_dot_nd_case(const NumcArray *a, const NumcArray *b, NumcArray *out) {
+  NumcDType dt = a->dtype;
+
+  size_t k_axis = (b->dim > 1) ? b->dim - 2 : 0;
+  size_t k_dim = a->shape[a->dim - 1];
+  size_t n_dim = (b->dim == 1) ? 1 : b->shape[b->dim - 1];
+
+  /* M is the folded run of the rows of a, P that of the batch axes of b */
+  size_t a_ndim = a->dim - 1;
+  size_t b_ndim = k_axis;
+  const size_t *b_so = out->strides + a_ndim;
+
+  size_t m_dim, m_sa, m_so, p_dim, p_sb, p_so;
+  size_t a_left = _dot_fold(a->shape, a->strides, out->strides, a_ndim, &m_dim,
+                            &m_sa, &m_so);
+  size_t b_left =
+      _dot_fold(b->shape, b->strides, b_so, b_ndim, &p_dim, &p_sb, &p_so);
+
+  /* Positions in the axes that did not fold */
+  size_t outer = 1;
+  for (size_t i = 0; i < a_left; i++)
+    outer *= a->shape[i];
+  for (size_t i = 0; i < b_left; i++)
+    outer *= b->shape[i];
+
+  /* a, b and out share one element size of 1, 2, 4 or 8 bytes. Byte strides
+   * turn into element strides by a shift, which is cheaper than a division. */
+  size_t shift = (a->elem_size >> 1U) - (a->elem_size >> 3U);
+
+  intptr_t rsa = (intptr_t)(m_sa >> shift);
+  intptr_t csa = (intptr_t)(a->strides[a->dim - 1] >> shift);
+
+  intptr_t rsb = (intptr_t)(b->strides[k_axis] >> shift);
+  intptr_t csb = (intptr_t)(b->strides[b->dim - 1] >> shift);
+
+  intptr_t rso = (intptr_t)(m_so >> shift);
+  intptr_t cso = (intptr_t)(out->strides[out->dim - 1] >> shift);
+
+  /* One block: try SIMD GEMM (requires column-contiguous b and out) */
+  if (outer == 1 && p_dim == 1 && csb == 1 && cso == 1) {
+    GemmSimdKernel kern = gemm_simd_table[dt];
+    if (kern) {
+      kern(a->data, b->data, out->data, m_dim, k_dim, n_dim, rsa, csa, rsb,
+           rso);
+      return;
+    }
+  }
+
+  /* Held in a local so that each block does not reload it */
+  DotNaiveKernel naive = dot_naive_table[dt];
+
+  for (size_t i = 0; i < outer; i++) {
+    const char *ap = (const char *)a->data;
+    const char *bp = (const char *)b->data;
+    char *op = (char *)out->data;
+
+    /* With one position there is nothing to seek */
+    if (outer > 1) {
+      size_t a_off = 0, b_off = 0, out_off = 0;
+      size_t rest =
+          _dot_seek(i, b->shape, b->strides, b_so, b_left, &b_off, &out_off);
+      _dot_seek(rest, a->shape, a->strides, out->strides, a_left, &a_off,
+                &out_off);
+      ap += a_off;
+      bp += b_off;
+      op += out_off;
+    }
+
+    for (size_t p = 0; p < p_dim; p++) {
+      naive(ap, bp + p * p_sb, op + p * p_so, m_dim, k_dim, n_dim, rsa, csa,
+            rsb, csb, rso, cso);
+    }
   }
 }
 
