@@ -35,74 +35,252 @@ static inline void _reduce_axis_nd(NumcReductionKernel kern, const char *a,
   }
 }
 
+/* --- Full reductions of views --- */
+
+/* A view is reduced piece by piece, in row-major logical order, without any
+ * allocation. A long packed run is a piece by itself and other elements are
+ * gathered into a block on the stack. */
+static constexpr size_t NUMC_VIEW_BLOCK = 8192; /* bytes */
+/* Shorter runs are packed, in bytes. An index costs the kernel more per call.
+ */
+static constexpr size_t NUMC_VIEW_RUN = 2048;
+static constexpr size_t NUMC_VIEW_ARG_RUN = 4096;
+
+/* Partial sums, maxima and minima form a binary counter, so that each one goes
+ * through O(log pieces) additions. It holds one per bit of the piece count. */
+static constexpr size_t NUMC_VIEW_LEVELS = 64;
+
+typedef struct {
+  /* Dimensions merged where the strides allow. The last one is the run. */
+  size_t shape[NUMC_MAX_DIMENSIONS];
+  size_t strides[NUMC_MAX_DIMENSIONS];
+  size_t coord[NUMC_MAX_DIMENSIONS];
+  size_t dim, elem_size;
+  /* Elements at the start of the block that belong to the caller */
+  size_t head;
+  size_t run_min; /* bytes, a shorter run goes into the block */
+  size_t left;    /* elements not yet returned */
+  size_t taken;   /* elements already returned from the current run */
+  const char *run;
+  alignas(NUMC_SIMD_ALIGN) char block[NUMC_VIEW_BLOCK];
+} NumcViewIter;
+
+/* a must have at least one element. */
+static inline void _view_init(NumcViewIter *it, const struct NumcArray *a) {
+  size_t dim = 0;
+  for (size_t i = 0; i < a->dim; i++) {
+    if (a->shape[i] == 1)
+      continue;
+    if (dim > 0 && it->strides[dim - 1] == a->strides[i] * a->shape[i]) {
+      it->shape[dim - 1] *= a->shape[i];
+    } else {
+      it->coord[dim] = 0;
+      it->shape[dim++] = a->shape[i];
+    }
+    it->strides[dim - 1] = a->strides[i];
+  }
+  if (dim == 0) {
+    it->coord[0] = 0;
+    it->shape[0] = 1;
+    it->strides[0] = a->elem_size;
+    dim = 1;
+  }
+  it->dim = dim;
+  it->elem_size = a->elem_size;
+  it->head = 0;
+  it->run_min = NUMC_VIEW_RUN;
+  it->left = a->size;
+  it->taken = 0;
+  it->run = (const char *)a->data;
+}
+
+/* Moves m runs on, at most to the end of the second last dimension. */
+static inline void _view_skip(NumcViewIter *it, size_t m) {
+  for (size_t d = it->dim - 1; d-- > 0;) {
+    it->run += m * it->strides[d];
+    it->coord[d] += m;
+    if (it->coord[d] < it->shape[d])
+      return;
+    it->run -= it->shape[d] * it->strides[d];
+    it->coord[d] = 0;
+    m = 1;
+  }
+}
+
+/* Copies n elements that are stride bytes apart into a packed block. */
+static inline void _view_gather(char *dst, const char *src, size_t stride,
+                                size_t n, size_t elem_size) {
+  if (stride == elem_size) {
+    memcpy(dst, src, n * elem_size);
+    return;
+  }
+  /* A constant size turns each memcpy into one load and one store. */
+  switch (elem_size) {
+#define GATHER_CASE(size)                             \
+  case size:                                          \
+    for (size_t i = 0; i < n; i++)                    \
+      memcpy(dst + i * size, src + i * stride, size); \
+    return;
+    GATHER_CASE(1)
+    GATHER_CASE(2)
+    GATHER_CASE(4)
+    GATHER_CASE(8)
+#undef GATHER_CASE
+  }
+}
+
+/* The next piece of packed elements, with its length in n, or nullptr after the
+ * last one. A piece in the block includes the head elements. */
+__attribute__((always_inline)) static inline const char *
+_view_next(NumcViewIter *it, size_t *n) {
+  if (it->left == 0)
+    return nullptr;
+
+  size_t es = it->elem_size;
+  size_t len = it->shape[it->dim - 1], stride = it->strides[it->dim - 1];
+  if (stride == es && len * es >= it->run_min) {
+    const char *run = it->run;
+    _view_skip(it, 1);
+    it->left -= len;
+    *n = len;
+    return run;
+  }
+
+  size_t cap = NUMC_VIEW_BLOCK / es, fill = it->head;
+  do {
+    size_t room = cap - fill;
+    if (it->taken == 0 && len <= room && it->dim > 1) {
+      /* Whole runs, as many as fit and are left in the second last dimension */
+      size_t d = it->dim - 2;
+      size_t m = it->shape[d] - it->coord[d];
+      if (m * len > room)
+        m = room / len;
+      for (size_t i = 0; i < m; i++)
+        _view_gather(it->block + (fill + i * len) * es,
+                     it->run + i * it->strides[d], stride, len, es);
+      fill += m * len;
+      it->left -= m * len;
+      _view_skip(it, m);
+    } else {
+      /* Part of a run */
+      size_t rest = len - it->taken;
+      size_t take = rest < room ? rest : room;
+      _view_gather(it->block + fill * es, it->run + it->taken * stride, stride,
+                   take, es);
+      fill += take;
+      it->taken += take;
+      it->left -= take;
+      if (it->taken == len) {
+        it->taken = 0;
+        _view_skip(it, 1);
+      }
+    }
+  } while (fill < cap && it->left > 0);
+  *n = fill;
+  return it->block;
+}
+
+/* Sum, max and min: the kernel also combines its own partial results. a must
+ * have at least one element. */
+__attribute__((noinline, unused)) static void
+_reduce_view(const struct NumcArray *a, char *out, NumcReductionKernel kern) {
+  NumcViewIter it;
+  _view_init(&it, a);
+
+  alignas(uint64_t) char part[NUMC_VIEW_LEVELS * sizeof(uint64_t)];
+  size_t es = a->elem_size, depth = 0, pieces = 0, n = 0;
+  const char *p = _view_next(&it, &n);
+  if (it.left == 0) {
+    kern(p, out, n, (intptr_t)es);
+    return;
+  }
+  do {
+    kern(p, part + depth++ * es, n, (intptr_t)es);
+    for (size_t c = ++pieces; (c & 1) == 0; c >>= 1) {
+      char *two = part + (--depth - 1) * es;
+      kern(two, two, 2, (intptr_t)es);
+    }
+  } while ((p = _view_next(&it, &n)));
+  while (depth > 1) {
+    char *two = part + (--depth - 1) * es;
+    kern(two, two, 2, (intptr_t)es);
+  }
+  memcpy(out, part, es);
+}
+
+/* Argmax and argmin: the best value so far is compared with each piece by the
+ * same kernel, which takes the first of equal values. In front of a packed
+ * piece that value saves the search for an index in pieces that do not beat it.
+ * a must have at least one element. */
+__attribute__((noinline, unused)) static void
+_argreduce_view(const struct NumcArray *a, char *out,
+                NumcReductionKernel kern) {
+  NumcViewIter it;
+  _view_init(&it, a);
+  it.run_min = NUMC_VIEW_ARG_RUN;
+
+  alignas(uint64_t) char two[2 * sizeof(uint64_t)]; /* best, then a candidate */
+  size_t es = a->elem_size, n = 0;
+  const char *p = _view_next(&it, &n);
+  int64_t found, second;
+  kern(p, (char *)&found, n, (intptr_t)es);
+  if (it.left == 0) {
+    *(int64_t *)out = found;
+    return;
+  }
+  int64_t best = found;
+  memcpy(two, p + (size_t)found * es, es);
+  size_t seen = n; /* elements before the next piece */
+  it.head = p == it.block;
+
+  while (it.left > 0) {
+    if (it.head)
+      memcpy(it.block, two, es);
+    p = _view_next(&it, &n);
+    kern(p, (char *)&found, n, (intptr_t)es);
+    if (it.head) {
+      if (found != 0) {
+        memcpy(two, p + (size_t)found * es, es);
+        best = (int64_t)seen + found - 1;
+      }
+      seen += n - 1;
+    } else {
+      memcpy(two + es, p + (size_t)found * es, es);
+      kern(two, (char *)&second, 2, (intptr_t)es);
+      if (second != 0) {
+        memcpy(two, two + es, es);
+        best = (int64_t)seen + found;
+      }
+      seen += n;
+    }
+  }
+  *(int64_t *)out = best;
+}
+
+/* An empty view goes to the kernel too, which does not read the data then. */
 static inline void _reduce_full_op(const struct NumcArray *a,
                                    struct NumcArray *out,
                                    const NumcReductionKernel *table) {
   NumcReductionKernel kern = table[a->dtype];
 
-  if (a->is_contiguous) {
+  if (a->is_contiguous || a->size == 0) {
     kern((const char *)a->data, (char *)out->data, a->size,
          (intptr_t)a->elem_size);
   } else {
-    /* Not contiguous: reduce a packed copy. */
-    size_t cap = a->size * a->elem_size;
-    char *buf = (char *)arena_alloc(a->ctx->arena, cap, NUMC_SIMD_ALIGN);
-    if (!buf)
-      return;
+    _reduce_view(a, (char *)out->data, kern);
+  }
+}
 
-    /* Dimension collapse: merge adjacent contiguous dims */
-    size_t c_shape[NUMC_MAX_DIMENSIONS];
-    size_t c_strides[NUMC_MAX_DIMENSIONS];
-    c_shape[0] = a->shape[0];
-    c_strides[0] = a->strides[0];
-    size_t cdim = 1;
-    for (size_t i = 1; i < a->dim; i++) {
-      if (c_strides[cdim - 1] == a->strides[i] * a->shape[i]) {
-        c_shape[cdim - 1] *= a->shape[i];
-        c_strides[cdim - 1] = a->strides[i];
-      } else {
-        c_shape[cdim] = a->shape[i];
-        c_strides[cdim] = a->strides[i];
-        cdim++;
-      }
-    }
+static inline void _argreduce_full_op(const struct NumcArray *a,
+                                      struct NumcArray *out,
+                                      const NumcReductionKernel *table) {
+  NumcReductionKernel kern = table[a->dtype];
 
-    char *dst = buf;
-    size_t coord[NUMC_MAX_DIMENSIONS] = {};
-
-    if (c_strides[cdim - 1] == a->elem_size) {
-      /* Inner dim is contiguous → memcpy whole chunks */
-      size_t chunk = c_shape[cdim - 1] * a->elem_size;
-      size_t outer = a->size / c_shape[cdim - 1];
-      for (size_t i = 0; i < outer; i++) {
-        const char *src = (const char *)a->data;
-        for (size_t d = 0; d < cdim - 1; d++)
-          src += coord[d] * c_strides[d];
-        memcpy(dst, src, chunk);
-        dst += chunk;
-        for (int d = (int)cdim - 2; d >= 0; d--) {
-          if (++coord[d] < c_shape[d])
-            break;
-          coord[d] = 0;
-        }
-      }
-    } else {
-      /* No contiguous inner dim → element-wise copy */
-      for (size_t i = 0; i < a->size; i++) {
-        const char *src = (const char *)a->data;
-        for (size_t d = 0; d < cdim; d++)
-          src += coord[d] * c_strides[d];
-        memcpy(dst, src, a->elem_size);
-        dst += a->elem_size;
-        for (int d = (int)cdim - 1; d >= 0; d--) {
-          if (++coord[d] < c_shape[d])
-            break;
-          coord[d] = 0;
-        }
-      }
-    }
-
-    kern((const char *)buf, (char *)out->data, a->size, (intptr_t)a->elem_size);
+  if (a->is_contiguous || a->size == 0) {
+    kern((const char *)a->data, (char *)out->data, a->size,
+         (intptr_t)a->elem_size);
+  } else {
+    _argreduce_view(a, (char *)out->data, kern);
   }
 }
 

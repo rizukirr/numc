@@ -125,12 +125,9 @@ STAMP_ROWS(NUMC_DTYPE_UINT64, uint64_t, uint64_t, 0)
     return sum;                                                                \
   }                                                                            \
                                                                                \
-  static void _kern_mean_##TE(const char *a, char *out, size_t n,              \
-                              intptr_t sa) {                                   \
-    if (n == 0) {                                                              \
-      *(CT *)out = 0;                                                          \
-      return;                                                                  \
-    }                                                                          \
+  /* The exact sum, in two's complement for signed types. */                   \
+  static inline __attribute__((always_inline)) uint64_t _total_##TE(           \
+      const char *a, size_t n, intptr_t sa) {                                  \
     uint64_t sum = 0;                                                          \
     if (sa == (intptr_t)sizeof(CT)) {                                          \
       const CT *pa = (const CT *)a;                                            \
@@ -160,7 +157,26 @@ STAMP_ROWS(NUMC_DTYPE_UINT64, uint64_t, uint64_t, 0)
       for (size_t i = 0; i < n; i++)                                           \
         sum += (uint64_t)*(const CT *)(a + (intptr_t)i * sa);                  \
     }                                                                          \
-    *(CT *)out = (CT)((TOTAL)sum / (TOTAL)n);                                  \
+    return sum;                                                                \
+  }                                                                            \
+                                                                               \
+  static void _kern_mean_##TE(const char *a, char *out, size_t n,              \
+                              intptr_t sa) {                                   \
+    if (n == 0) {                                                              \
+      *(CT *)out = 0;                                                          \
+      return;                                                                  \
+    }                                                                          \
+    *(CT *)out = (CT)((TOTAL)_total_##TE(a, n, sa) / (TOTAL)n);                \
+  }                                                                            \
+                                                                               \
+  static void _mean_view_##TE(const struct NumcArray *a, char *out) {          \
+    NumcViewIter it;                                                           \
+    _view_init(&it, a);                                                        \
+    uint64_t sum = 0;                                                          \
+    size_t n;                                                                  \
+    for (const char *p; (p = _view_next(&it, &n));)                            \
+      sum += _total_##TE(p, n, (intptr_t)sizeof(CT));                          \
+    *(CT *)out = (CT)((TOTAL)sum / (TOTAL)a->size);                            \
   }                                                                            \
                                                                                \
   /* One sum per column of at most one block of rows. */                       \
@@ -289,12 +305,9 @@ static inline uint64_t _mean_div64(MeanSum64 sum, size_t n, bool is_signed) {
     return sum;                                                              \
   }                                                                          \
                                                                              \
-  static void _kern_mean_##TE(const char *a, char *out, size_t n,            \
-                              intptr_t sa) {                                 \
-    if (n == 0) {                                                            \
-      *(CT *)out = 0;                                                        \
-      return;                                                                \
-    }                                                                        \
+  /* The exact sum. */                                                       \
+  static inline __attribute__((always_inline)) MeanSum64 _total_##TE(        \
+      const char *a, size_t n, intptr_t sa) {                                \
     uint64_t hi = 0, lo = 0;                                                 \
     size_t i = 0;                                                            \
     if (sa == (intptr_t)sizeof(CT) && n >= NUMC_MEAN_SPLIT_MIN) {            \
@@ -332,7 +345,29 @@ static inline uint64_t _mean_div64(MeanSum64 sum, size_t n, bool is_signed) {
         lo += (uint32_t)v;                                                   \
       }                                                                      \
     }                                                                        \
-    *(CT *)out = (CT)_mean_div64((MeanSum64){hi, lo}, n, (BIAS) != 0);       \
+    return (MeanSum64){hi, lo};                                              \
+  }                                                                          \
+                                                                             \
+  static void _kern_mean_##TE(const char *a, char *out, size_t n,            \
+                              intptr_t sa) {                                 \
+    if (n == 0) {                                                            \
+      *(CT *)out = 0;                                                        \
+      return;                                                                \
+    }                                                                        \
+    *(CT *)out = (CT)_mean_div64(_total_##TE(a, n, sa), n, (BIAS) != 0);     \
+  }                                                                          \
+                                                                             \
+  static void _mean_view_##TE(const struct NumcArray *a, char *out) {        \
+    NumcViewIter it;                                                         \
+    _view_init(&it, a);                                                      \
+    MeanSum64 sum = {0, 0};                                                  \
+    size_t n;                                                                \
+    for (const char *p; (p = _view_next(&it, &n));) {                        \
+      MeanSum64 part = _total_##TE(p, n, (intptr_t)sizeof(CT));              \
+      sum.hi += part.hi;                                                     \
+      sum.lo += part.lo;                                                     \
+    }                                                                        \
+    *(CT *)out = (CT)_mean_div64(sum, a->size, (BIAS) != 0);                 \
   }                                                                          \
                                                                              \
   static void _mean_cols_##TE(const char *restrict a, intptr_t row_stride,   \
@@ -398,6 +433,22 @@ static const NumcReductionKernel mean_table[] = {
 
 #undef R
 
+/* -- Means of views ------------------------------------------------- */
+
+/* Float views are summed by the sum kernels and then divided. */
+static const NumcReductionKernel float_sum_table[] = {
+    [NUMC_DTYPE_FLOAT32] = _kern_sum_NUMC_DTYPE_FLOAT32,
+    [NUMC_DTYPE_FLOAT64] = _kern_sum_NUMC_DTYPE_FLOAT64,
+};
+
+#define V(TE) [TE] = _mean_view_##TE
+static void (*const view_table[])(const struct NumcArray *, char *) = {
+    V(NUMC_DTYPE_INT8),   V(NUMC_DTYPE_INT16),  V(NUMC_DTYPE_INT32),
+    V(NUMC_DTYPE_INT64),  V(NUMC_DTYPE_UINT8),  V(NUMC_DTYPE_UINT16),
+    V(NUMC_DTYPE_UINT32), V(NUMC_DTYPE_UINT64),
+};
+#undef V
+
 /* -- Divide a row of float sums by the count ----------------------- */
 
 /* float32/float64: native division */
@@ -436,7 +487,14 @@ int numc_mean(const NumcArray *a, NumcArray *out) {
   int err = _check_reduce_full(a, out);
   if (err)
     return err;
-  _reduce_full_op(a, out, mean_table);
+  if (a->is_contiguous || a->size == 0) {
+    _reduce_full_op(a, out, mean_table);
+  } else if (numc_dtype_is_float(a->dtype)) {
+    _reduce_full_op(a, out, float_sum_table);
+    div_count_table[a->dtype]((char *)out->data, 1, a->size);
+  } else {
+    view_table[a->dtype](a, (char *)out->data);
+  }
   return 0;
 }
 

@@ -81,7 +81,7 @@ int numc_argmin(const NumcArray *a, NumcArray *out) {
   int err = _check_argreduce_full(a, out);
   if (err)
     return err;
-  _reduce_full_op(a, out, argmin_table);
+  _argreduce_full_op(a, out, argmin_table);
   return 0;
 }
 

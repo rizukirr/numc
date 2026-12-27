@@ -71,6 +71,8 @@ endif()
 # Replaces aligned_alloc, which Windows and a shared numc on macOS do not allow.
 if(NOT WIN32 AND NOT (APPLE AND BUILD_SHARED_LIBS))
     numc_test(test_matmul_oom   matmul/test_matmul_oom.c)
+    numc_test(test_reduce_views reduction/test_reduce_views.c)
+    target_link_libraries(test_reduce_views PRIVATE m)
 endif()
 
 # -- random ----------------------------------------------------------------

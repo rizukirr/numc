@@ -92,7 +92,8 @@ NUMC_API int numc_where(const NumcArray *cond, const NumcArray *a,
                         const NumcArray *b, NumcArray *out);
 
 /* Reductions. The plain form covers the whole array, the _axis form one axis.
- * keepdim keeps the reduced axis with size 1. */
+ * keepdim keeps the reduced axis with size 1. The plain form allocates nothing,
+ * so threads may reduce arrays of a shared context at the same time. */
 
 NUMC_API int numc_sum(const NumcArray *a, NumcArray *out);
 NUMC_API int numc_sum_axis(const NumcArray *a, int axis, int keepdim,
