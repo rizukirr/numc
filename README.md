@@ -53,7 +53,7 @@ Other targets need a cross-compiler and QEMU:
 ./run.sh neon test      # AArch64 NEON
 ./run.sh sve test       # AArch64 SVE
 ./run.sh rvv test       # RISC-V RVV
-./run.sh avx512 test    # x86 AVX-512
+./run.sh avx512         # x86 AVX-512, build only: QEMU cannot run it
 ```
 
 | CMake option | Effect |
@@ -69,7 +69,7 @@ Other targets need a cross-compiler and QEMU:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Benchmarks from real hardware are especially welcome: only AVX2 has native results so far, and the other SIMD kernels are tested through QEMU. If you have an AVX-512, NEON, SVE or RVV machine, run `./run.sh bench` and open a PR.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Benchmarks from real hardware are especially welcome: only AVX2 has native results so far. The NEON, SVE and RVV kernels are tested through QEMU, and the AVX-512 kernels are compiled but not tested. If you have an AVX-512, NEON, SVE or RVV machine, run `./run.sh bench` and open a PR.
 
 ## License
 

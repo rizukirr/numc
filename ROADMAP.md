@@ -272,5 +272,5 @@ Future:  SVD, solve, eigendecomp, sparse, autograd
 2. **Every operation has SIMD implementations** for AVX2, AVX-512, NEON, SVE, RVV.
 3. **Fused operations over composed** when the fused version is significantly faster (softmax, layer_norm, cross_entropy).
 4. **No external dependencies** — numc remains pure C with zero BLAS/LAPACK/Python dependency.
-5. **Arena-based memory** — all allocations through NumcCtx, no hidden mallocs.
+5. **Arena-based memory** — arrays belong to a NumcCtx, which frees them, and their data comes from its arena. An array repacked or reshaped after a later checkpoint gets a heap buffer instead, which a restore cannot free too early. Matmul and dot pack into temporary buffers of their own.
 6. **Benchmark every operation** — every new operation must be benchmarked (`./run.sh bench`); performance regressions are blockers.
