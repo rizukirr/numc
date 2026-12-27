@@ -657,6 +657,26 @@ static int test_array_stack_rank_9(void) {
   return 0;
 }
 
+static int test_array_stack_transposed_large(void) {
+  NumcCtx *ctx = numc_ctx_create();
+  size_t shape[] = {41, 35}, axes[] = {1, 0};
+  NumcArray *arr[2] = {iota(ctx, shape, 2, 0), iota(ctx, shape, 2, 10000)};
+  for (size_t k = 0; k < 2; k++)
+    ASSERT_MSG_CTX(numc_array_transpose(arr[k], axes) == 0, "transpose", ctx);
+
+  for (size_t axis = 0; axis < 3; axis++) {
+    size_t out_shape[3];
+    for (size_t d = 0; d < 3; d++)
+      out_shape[d] = d == axis ? 2 : (d - (d > axis) == 0 ? 35 : 41);
+    NumcArray *out = filled(ctx, out_shape, 3);
+    ASSERT_MSG_CTX(numc_array_stack(arr, 2, axis, out) == 0, "stack", ctx);
+    ASSERT_MSG_CTX(check_stack(arr, axis, out) == 0, "transposed", ctx);
+  }
+
+  numc_ctx_free(ctx);
+  return 0;
+}
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== core/test_stack ===\n\n");
@@ -691,6 +711,7 @@ int main(void) {
   RUN_TEST(test_array_stack_out_shares_input);
   RUN_TEST(test_array_stack_scalars);
   RUN_TEST(test_array_stack_rank_9);
+  RUN_TEST(test_array_stack_transposed_large);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

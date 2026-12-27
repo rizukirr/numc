@@ -5,6 +5,7 @@
 
 #include <assert.h>
 #include <stdckdint.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -136,6 +137,35 @@ NumcArray *_numc_array_alloc(NumcCtx *ctx, const size_t *shape, size_t dim,
   return arr;
 }
 
+/* Copy one element of a constant size. Array elements are aligned to their
+ * size, which lets targets without unaligned access use one load and one store
+ * in place of a byte at a time. */
+#define COPY_ELEM(dst, src, size)                 \
+  memcpy(__builtin_assume_aligned((dst), (size)), \
+         __builtin_assume_aligned((src), (size)), (size))
+
+/* Write n copies of one element. */
+static void _fill(char *dst, const void *value, size_t n, size_t elem_size) {
+  /* A constant size turns each memcpy into one store. */
+  switch (elem_size) {
+#define FILL_CASE(size)                     \
+  case size: {                              \
+    alignas(size) char v[size];             \
+    memcpy(v, value, size);                 \
+    for (size_t i = 0; i < n; i++)          \
+      COPY_ELEM(dst + i * (size), v, size); \
+    return;                                 \
+  }
+    FILL_CASE(1)
+    FILL_CASE(2)
+    FILL_CASE(4)
+    FILL_CASE(8)
+#undef FILL_CASE
+  default:
+    unreachable();
+  }
+}
+
 NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
                              NumcDType dtype, const void *value) {
   NumcArray *arr = _numc_array_alloc(ctx, shape, dim, dtype);
@@ -147,9 +177,7 @@ NumcArray *numc_array_create(NumcCtx *ctx, const size_t *shape, size_t dim,
     return arr;
   }
 
-  char *dst = arr->data;
-  for (size_t i = 0; i < arr->size; i++)
-    memcpy(dst + i * arr->elem_size, value, arr->elem_size);
+  _fill(arr->data, value, arr->size, arr->elem_size);
   return arr;
 }
 
@@ -185,6 +213,131 @@ bool numc_array_is_contiguous(NumcArray *arr) {
   return true;
 }
 
+/* Copy a rows x cols block in tiles small enough to stay in cache. The
+ * destination columns are adjacent. Strides are in bytes. */
+static void _copy_tiled(char *dst, size_t dst_row, const char *src,
+                        size_t src_row, size_t src_col, size_t rows,
+                        size_t cols, size_t elem_size) {
+  enum { TILE = 16 };
+  switch (elem_size) {
+#define TILE_CASE(size)                                       \
+  case size:                                                  \
+    for (size_t i = 0; i < rows; i += TILE) {                 \
+      size_t i_end = rows - i < TILE ? rows : i + TILE;       \
+      for (size_t j = 0; j < cols; j += TILE) {               \
+        size_t j_end = cols - j < TILE ? cols : j + TILE;     \
+        for (size_t r = i; r < i_end; r++)                    \
+          for (size_t c = j; c < j_end; c++)                  \
+            COPY_ELEM(dst + r * dst_row + c * (size),         \
+                      src + r * src_row + c * src_col, size); \
+      }                                                       \
+    }                                                         \
+    return;
+    TILE_CASE(1)
+    TILE_CASE(2)
+    TILE_CASE(4)
+    TILE_CASE(8)
+#undef TILE_CASE
+  default:
+    unreachable();
+  }
+}
+
+/* Copy a `shape` block between two strided layouts, one dimension per level. */
+static void _copy_strided(char *dst, const size_t *dst_strides, const char *src,
+                          const size_t *src_strides, const size_t *shape,
+                          size_t dim, size_t elem_size) {
+  if (dim == 0) {
+    memcpy(dst, src, elem_size);
+    return;
+  }
+
+  if (dim == 1) {
+    size_t n = shape[0], ds = dst_strides[0], ss = src_strides[0];
+    if (ds == elem_size && ss == elem_size) {
+      memcpy(dst, src, n * elem_size);
+      return;
+    }
+
+    /* A constant size turns each memcpy into one load and one store. */
+    switch (elem_size) {
+#define COPY_CASE(size)                            \
+  case size:                                       \
+    for (size_t i = 0; i < n; i++)                 \
+      COPY_ELEM(dst + i * ds, src + i * ss, size); \
+    return;
+      COPY_CASE(1)
+      COPY_CASE(2)
+      COPY_CASE(4)
+      COPY_CASE(8)
+    default:
+      break;
+#undef COPY_CASE
+    }
+  }
+
+  /* Rows that are closer together in the source than columns make a plain loop
+   * miss the cache on every element. */
+  if (dim == 2 && dst_strides[1] == elem_size &&
+      src_strides[0] < src_strides[1]) {
+    _copy_tiled(dst, dst_strides[0], src, src_strides[0], src_strides[1],
+                shape[0], shape[1], elem_size);
+    return;
+  }
+
+  for (size_t i = 0; i < shape[0]; i++)
+    _copy_strided(dst + i * dst_strides[0], dst_strides + 1,
+                  src + i * src_strides[0], src_strides + 1, shape + 1, dim - 1,
+                  elem_size);
+}
+
+/* Write the elements of an array of rank 1 or more to dst in row-major order.
+ */
+static void _pack(char *dst, const NumcArray *arr) {
+  size_t shape[arr->dim], src_strides[arr->dim], dst_strides[arr->dim];
+  size_t n = 0;
+
+  /* Drop dimensions of size 1 and merge the ones that step as one. */
+  for (size_t d = 0; d < arr->dim; d++) {
+    if (arr->shape[d] == 1)
+      continue;
+    if (n && src_strides[n - 1] == arr->strides[d] * arr->shape[d]) {
+      shape[n - 1] *= arr->shape[d];
+      src_strides[n - 1] = arr->strides[d];
+    } else {
+      shape[n] = arr->shape[d];
+      src_strides[n++] = arr->strides[d];
+    }
+  }
+  if (n == 0) {
+    memcpy(dst, arr->data, arr->elem_size);
+    return;
+  }
+  /* Cannot overflow: the byte size of the array fits in size_t. */
+  _calculate_strides(dst_strides, shape, n, arr->elem_size);
+
+  /* Walk the dimension with the smallest source stride right outside the last
+   * one, so that _copy_strided can tile the two. */
+  size_t p = n - 1;
+  for (size_t d = 0; d < n; d++)
+    if (src_strides[d] < src_strides[p])
+      p = d;
+  if (p != n - 1) {
+    size_t len = shape[p], from = src_strides[p], to = dst_strides[p];
+    for (; p < n - 2; p++) {
+      shape[p] = shape[p + 1];
+      src_strides[p] = src_strides[p + 1];
+      dst_strides[p] = dst_strides[p + 1];
+    }
+    shape[p] = len;
+    src_strides[p] = from;
+    dst_strides[p] = to;
+  }
+
+  _copy_strided(dst, dst_strides, arr->data, src_strides, shape, n,
+                arr->elem_size);
+}
+
 int numc_array_contiguous(NumcArray *arr) {
   if (!arr) {
     NUMC_SET_ERROR(NUMC_ERR_NULL, "array_contiguous: arr is NULL");
@@ -194,24 +347,6 @@ int numc_array_contiguous(NumcArray *arr) {
   if (numc_array_is_contiguous(arr))
     return 0;
 
-  // Dimension collapse: merge adjacent contiguous dims
-  size_t c_shape[arr->dim];
-  size_t c_strides[arr->dim];
-  c_shape[0] = arr->shape[0];
-  c_strides[0] = arr->strides[0];
-  size_t cdim = 1;
-
-  for (size_t i = 1; i < arr->dim; i++) {
-    if (c_strides[cdim - 1] == arr->strides[i] * arr->shape[i]) {
-      c_shape[cdim - 1] *= arr->shape[i];
-      c_strides[cdim - 1] = arr->strides[i];
-    } else {
-      c_shape[cdim] = arr->shape[i];
-      c_strides[cdim] = arr->strides[i];
-      cdim++;
-    }
-  }
-
   void *new_data = _alloc_for(arr, arr->capacity, NUMC_SIMD_ALIGN);
   if (!new_data) {
     NUMC_SET_ERROR(NUMC_ERR_MALLOC,
@@ -220,47 +355,7 @@ int numc_array_contiguous(NumcArray *arr) {
     return -1;
   }
 
-  char *dst = (char *)new_data;
-  size_t coord[cdim];
-  for (size_t d = 0; d < cdim; d++)
-    coord[d] = 0;
-
-  if (c_strides[cdim - 1] == arr->elem_size) {
-    // Inner dim is contiguous -> memcpy whole chunks
-    size_t chunk = c_shape[cdim - 1] * arr->elem_size;
-    size_t outer = arr->size / c_shape[cdim - 1];
-
-    for (size_t i = 0; i < outer; i++) {
-      char *src = (char *)arr->data;
-      for (size_t d = 0; d < cdim - 1; d++)
-        src += coord[d] * c_strides[d];
-
-      memcpy(dst, src, chunk);
-      dst += chunk;
-
-      for (int d = (int)cdim - 2; d >= 0; d--) {
-        if (++coord[d] < c_shape[d])
-          break;
-        coord[d] = 0;
-      }
-    }
-  } else {
-    // No contiguous inner dim -> element-wise copy
-    for (size_t i = 0; i < arr->size; i++) {
-      char *src = (char *)arr->data;
-      for (size_t d = 0; d < cdim; d++)
-        src += coord[d] * c_strides[d];
-
-      memcpy(dst, src, arr->elem_size);
-      dst += arr->elem_size;
-
-      for (int d = (int)cdim - 1; d >= 0; d--) {
-        if (++coord[d] < c_shape[d])
-          break;
-        coord[d] = 0;
-      }
-    }
-  }
+  _pack(new_data, arr);
 
   arr->data = new_data;
   if (!_calculate_strides(arr->strides, arr->shape, arr->dim, arr->elem_size)) {
@@ -312,68 +407,10 @@ NumcArray *numc_array_copy(const NumcArray *arr) {
     /* Fast path: source is contiguous or scalar, direct memcpy */
     memcpy(copy->data, arr->data, arr->capacity);
   } else {
-    /* Slow path: source is non-contiguous (e.g. transposed view),
-     * iterate element-by-element using the source's strides */
-    char *dst = (char *)copy->data;
-    const char *src_base = (const char *)arr->data;
-    size_t coord[NUMC_MAX_DIMENSIONS] = {};
-    for (size_t i = 0; i < arr->size; i++) {
-      /* Compute source offset from strides and coordinate */
-      intptr_t offset = 0;
-      for (size_t d = 0; d < arr->dim; d++)
-        offset += (intptr_t)(coord[d] * arr->strides[d]);
-      memcpy(dst, src_base + offset, arr->elem_size);
-      dst += arr->elem_size;
-      /* Advance coordinate (innermost dim first) */
-      for (int d = (int)arr->dim - 1; d >= 0; d--) {
-        coord[d]++;
-        if (coord[d] < arr->shape[d])
-          break;
-        coord[d] = 0;
-      }
-    }
+    _pack(copy->data, arr);
   }
   /* copy is always contiguous (freshly allocated by _numc_array_alloc) */
   return copy;
-}
-
-/* Copy a `shape` block between two strided layouts, one dimension per level. */
-static void _copy_strided(char *dst, const size_t *dst_strides, const char *src,
-                          const size_t *src_strides, const size_t *shape,
-                          size_t dim, size_t elem_size) {
-  if (dim == 0) {
-    memcpy(dst, src, elem_size);
-    return;
-  }
-
-  if (dim == 1) {
-    size_t n = shape[0], ds = dst_strides[0], ss = src_strides[0];
-    if (ds == elem_size && ss == elem_size) {
-      memcpy(dst, src, n * elem_size);
-      return;
-    }
-
-    /* A constant size turns each memcpy into one load and one store. */
-    switch (elem_size) {
-#define COPY_CASE(size)                         \
-  case size:                                    \
-    for (size_t i = 0; i < n; i++)              \
-      memcpy(dst + i * ds, src + i * ss, size); \
-    return;
-      COPY_CASE(1)
-      COPY_CASE(2)
-      COPY_CASE(4)
-      COPY_CASE(8)
-    default:
-      break;
-#undef COPY_CASE
-    }
-  }
-
-  for (size_t i = 0; i < shape[0]; i++)
-    _copy_strided(dst + i * dst_strides[0], dst_strides + 1,
-                  src + i * src_strides[0], src_strides + 1, shape + 1, dim - 1,
-                  elem_size);
 }
 
 /* Do the byte ranges spanned by two arrays intersect? Interleaved views that

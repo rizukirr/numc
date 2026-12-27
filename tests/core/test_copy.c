@@ -33,6 +33,32 @@ static int test_array_copy_null(void) {
   return 0;
 }
 
+/* The copy of `view` against the element at each coordinate of `view`. */
+static int check(NumcArray *view) {
+  size_t dim = numc_array_ndim(view), es = numc_array_elem_size(view);
+  size_t shape[8], strides[8], copy_shape[8];
+  numc_array_shape(view, shape);
+  numc_array_strides(view, strides);
+
+  NumcArray *copy = numc_array_copy(view);
+  ASSERT_MSG(copy != nullptr, "copy");
+  ASSERT_MSG(numc_array_is_contiguous(copy), "copy is not contiguous");
+  ASSERT_MSG(numc_array_ndim(copy) == dim, "rank");
+  numc_array_shape(copy, copy_shape);
+  ASSERT_MSG(memcmp(copy_shape, shape, dim * sizeof(size_t)) == 0, "shape");
+
+  const char *src = numc_array_data(view), *got = numc_array_data(copy);
+  for (size_t i = 0; i < numc_array_size(view); i++) {
+    size_t offset = 0, rest = i;
+    for (size_t d = dim; d-- > 0; rest /= shape[d])
+      offset += rest % shape[d] * strides[d];
+    ASSERT_MSG(memcmp(got + i * es, src + offset, es) == 0, "element mismatch");
+  }
+  return 0;
+}
+
+#include "view_cases.h"
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== core/test_copy ===\n\n");
@@ -40,6 +66,9 @@ int main(void) {
   printf("Copy:\n");
   RUN_TEST(test_array_copy);
   RUN_TEST(test_array_copy_null);
+  RUN_TEST(test_views_permutations);
+  RUN_TEST(test_views_2d_around_tile);
+  RUN_TEST(test_views_steps);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;

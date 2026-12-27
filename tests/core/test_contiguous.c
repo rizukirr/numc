@@ -55,6 +55,29 @@ static int test_array_contiguous_already(void) {
   return 0;
 }
 
+/* `view` after packing against the element that was at each coordinate. */
+static int check(NumcArray *view) {
+  size_t dim = numc_array_ndim(view), es = numc_array_elem_size(view);
+  size_t shape[8], strides[8];
+  numc_array_shape(view, shape);
+  numc_array_strides(view, strides);
+  const char *src = numc_array_data(view);
+
+  ASSERT_MSG(numc_array_contiguous(view) == 0, "contiguous");
+  ASSERT_MSG(numc_array_is_contiguous(view), "not contiguous afterwards");
+
+  const char *got = numc_array_data(view);
+  for (size_t i = 0; i < numc_array_size(view); i++) {
+    size_t offset = 0, rest = i;
+    for (size_t d = dim; d-- > 0; rest /= shape[d])
+      offset += rest % shape[d] * strides[d];
+    ASSERT_MSG(memcmp(got + i * es, src + offset, es) == 0, "element mismatch");
+  }
+  return 0;
+}
+
+#include "view_cases.h"
+
 int main(void) {
   int passes = 0, fails = 0;
   printf("=== core/test_contiguous ===\n\n");
@@ -64,6 +87,9 @@ int main(void) {
   RUN_TEST(test_array_contiguous_after_transpose);
   RUN_TEST(test_array_contiguous_null);
   RUN_TEST(test_array_contiguous_already);
+  RUN_TEST(test_views_permutations);
+  RUN_TEST(test_views_2d_around_tile);
+  RUN_TEST(test_views_steps);
 
   printf("\n=== Results: %d passed, %d failed ===\n", passes, fails);
   return fails > 0 ? 1 : 0;
