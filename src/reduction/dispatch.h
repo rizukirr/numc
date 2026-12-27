@@ -2,9 +2,11 @@
 #ifndef NUMC_REDUCTION_DISPATCH_H
 #define NUMC_REDUCTION_DISPATCH_H
 
+#include "fused.h"
 #include "kernel.h"
 #include <numc/array.h>
 #include <numc/error.h>
+#include <stddef.h>
 #include <string.h>
 
 /* True if the dimensions other than axis are packed in row-major order. */
@@ -324,6 +326,87 @@ static inline void _reduce_axis_op(const struct NumcArray *a, size_t axis,
     _reduce_axis_nd(kern, (const char *)a->data, iter_sa, (char *)out->data,
                     iter_so, iter_shape, iter_ndim, reduce_stride, reduce_len);
   }
+}
+
+/* Calls a kernel that reduces ncols packed columns at every outer position. */
+static inline void _reduce_rows_nd(NumcRowReduceKernel rows, const char *a,
+                                   const size_t *sa, char *out,
+                                   const size_t *so, const size_t *iter_shape,
+                                   size_t iter_ndim, intptr_t reduce_stride,
+                                   size_t reduce_len, size_t ncols) {
+  if (iter_ndim == 0) {
+    rows(a, reduce_stride, reduce_len, out, ncols);
+    return;
+  }
+  for (size_t i = 0; i < iter_shape[0]; i++) {
+    _reduce_rows_nd(rows, a + i * sa[0], sa + 1, out + i * so[0], so + 1,
+                    iter_shape + 1, iter_ndim - 1, reduce_stride, reduce_len,
+                    ncols);
+  }
+}
+
+/* Fewer packed columns than this are faster one at a time. */
+static constexpr size_t NUMC_ROWS_MIN_COLS = 16;
+
+/* The address after the last element of an array that is not empty. */
+static inline uintptr_t _array_end(const struct NumcArray *a) {
+  uintptr_t end = (uintptr_t)a->data + a->elem_size;
+  for (size_t i = 0; i < a->dim; i++)
+    end += (a->shape[i] - 1) * a->strides[i];
+  return end;
+}
+
+/* Reduces whole rows where the innermost dimensions other than axis are packed
+ * in both a and out. False, with out unchanged, if there are too few columns, a
+ * is empty, or the byte ranges of a and out overlap: a row of out is written
+ * before all of a is read. */
+__attribute__((noinline, unused)) static bool
+_reduce_axis_rows(const struct NumcArray *a, size_t axis, int keepdim,
+                  struct NumcArray *out, NumcRowReduceKernel rows) {
+  size_t shape[NUMC_MAX_DIMENSIONS];
+  size_t sa[NUMC_MAX_DIMENSIONS];
+  size_t so[NUMC_MAX_DIMENSIONS];
+  size_t dim = 0;
+  for (size_t i = 0; i < a->dim; i++) {
+    if (i == axis || a->shape[i] == 1)
+      continue;
+    shape[dim] = a->shape[i];
+    sa[dim] = a->strides[i];
+    so[dim++] = out->strides[keepdim || i < axis ? i : i - 1];
+  }
+
+  size_t ncols = 1;
+  for (; dim > 0; dim--) {
+    size_t packed = ncols * a->elem_size;
+    if (sa[dim - 1] != packed || so[dim - 1] != packed)
+      break;
+    ncols *= shape[dim - 1];
+  }
+  if (ncols < NUMC_ROWS_MIN_COLS || a->size == 0)
+    return false;
+  if ((uintptr_t)a->data < _array_end(out) &&
+      (uintptr_t)out->data < _array_end(a))
+    return false;
+  _reduce_rows_nd(rows, (const char *)a->data, sa, (char *)out->data, so, shape,
+                  dim, (intptr_t)a->strides[axis], a->shape[axis], ncols);
+  return true;
+}
+
+/* _reduce_axis_op, by whole rows where that is possible. It stays out of line
+ * so that it does not change the code of the callers' path for packed input. */
+__attribute__((noinline, unused)) static void
+_reduce_axis_general(const struct NumcArray *a, size_t axis, int keepdim,
+                     struct NumcArray *out, const NumcReductionKernel *table,
+                     NumcRowReduceKernel rows) {
+  if (a->dim == 0)
+    unreachable(); /* no axis is valid then, see _check_reduce_axis */
+
+  /* Packed columns lie between two elements of the axis, so a short stride
+   * rules them out. */
+  if (a->strides[axis] >= NUMC_ROWS_MIN_COLS * a->elem_size &&
+      _reduce_axis_rows(a, axis, keepdim, out, rows))
+    return;
+  _reduce_axis_op(a, axis, keepdim, out, table);
 }
 
 static inline int _check_dot(const struct NumcArray *a,

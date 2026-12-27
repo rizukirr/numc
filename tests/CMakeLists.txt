@@ -61,6 +61,11 @@ numc_test(test_argmax           reduction/test_argmax.c)
 numc_test(test_argmin           reduction/test_argmin.c)
 numc_test(test_dot              reduction/test_dot.c)
 numc_test(test_dot_nd           reduction/test_dot_nd.c)
+numc_test(test_axis_middle      reduction/test_axis_middle.c)
+# Under QEMU the time it measures is the time of the emulator.
+if(NOT CMAKE_CROSSCOMPILING)
+    numc_test(test_axis_speed   reduction/test_axis_speed.c)
+endif()
 
 # -- matmul ----------------------------------------------------------------
 numc_test(test_matmul_naive     matmul/test_matmul_naive.c)

@@ -61,6 +61,41 @@ const NumcRowReduceKernel sum_fused_table[] = {
 };
 #undef F
 
+/* Same, but writes the sums instead of adding to dst, and takes four rows at a
+ * time. They are added in order, as in the strided kernels. */
+#define STAMP_SUM_ROWS(TE, CT)                                                 \
+  static void _sum_rows_##TE(const char *restrict base, intptr_t row_stride,   \
+                             size_t nrows, char *restrict dst, size_t ncols) { \
+    CT *restrict d = (CT *)dst;                                                \
+    memset(d, 0, ncols * sizeof(CT));                                          \
+    size_t r = 0;                                                              \
+    for (; r + 4 <= nrows; r += 4) {                                           \
+      const CT *restrict s0 = (const CT *)(base + r * row_stride);             \
+      const CT *restrict s1 = (const CT *)(base + (r + 1) * row_stride);       \
+      const CT *restrict s2 = (const CT *)(base + (r + 2) * row_stride);       \
+      const CT *restrict s3 = (const CT *)(base + (r + 3) * row_stride);       \
+      for (size_t i = 0; i < ncols; i++)                                       \
+        d[i] = (CT)(d[i] + s0[i] + s1[i] + s2[i] + s3[i]);                     \
+    }                                                                          \
+    for (; r < nrows; r++) {                                                   \
+      const CT *restrict s = (const CT *)(base + r * row_stride);              \
+      for (size_t i = 0; i < ncols; i++)                                       \
+        d[i] += s[i];                                                          \
+    }                                                                          \
+  }
+GENERATE_NUMC_TYPES(STAMP_SUM_ROWS)
+#undef STAMP_SUM_ROWS
+
+#define F(OP, TE) [TE] = _##OP##_rows_##TE
+const NumcRowReduceKernel sum_rows_table[] = {
+    F(sum, NUMC_DTYPE_INT8),    F(sum, NUMC_DTYPE_INT16),
+    F(sum, NUMC_DTYPE_INT32),   F(sum, NUMC_DTYPE_INT64),
+    F(sum, NUMC_DTYPE_UINT8),   F(sum, NUMC_DTYPE_UINT16),
+    F(sum, NUMC_DTYPE_UINT32),  F(sum, NUMC_DTYPE_UINT64),
+    F(sum, NUMC_DTYPE_FLOAT32), F(sum, NUMC_DTYPE_FLOAT64),
+};
+#undef F
+
 /* -- Public API ---------------------------------------------------- */
 
 int numc_sum(const NumcArray *a, NumcArray *out) {
@@ -91,7 +126,7 @@ int numc_sum_axis(const NumcArray *a, int axis, int keepdim, NumcArray *out) {
     return 0;
   }
 
-  /* Generic path: per-element reduction via ND iterator */
-  _reduce_axis_op(a, ax, keepdim, out, sum_table);
+  _reduce_axis_general(a, ax, keepdim, out, sum_table,
+                       sum_rows_table[a->dtype]);
   return 0;
 }

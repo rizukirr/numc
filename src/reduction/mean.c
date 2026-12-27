@@ -471,13 +471,25 @@ static const NumcDivCountKernel div_count_table[] = {
     [NUMC_DTYPE_FLOAT64] = _div_count_NUMC_DTYPE_FLOAT64,
 };
 
-/* -- Integer axis means on the contiguous path ----------------------- */
+/* -- Axis means of packed columns ------------------------------------ */
+
+#define STAMP_MEAN_COLS_FLOAT(TE, CT)                                      \
+  static void _mean_cols_##TE(const char *restrict a, intptr_t row_stride, \
+                              size_t nrows, char *restrict dst,            \
+                              size_t ncols) {                              \
+    sum_rows_table[TE](a, row_stride, nrows, dst, ncols);                  \
+    _div_count_##TE(dst, ncols, nrows);                                    \
+  }
+STAMP_MEAN_COLS_FLOAT(NUMC_DTYPE_FLOAT32, NUMC_FLOAT32)
+STAMP_MEAN_COLS_FLOAT(NUMC_DTYPE_FLOAT64, NUMC_FLOAT64)
+#undef STAMP_MEAN_COLS_FLOAT
 
 #define C(TE) [TE] = _mean_cols_##TE
 static const NumcRowReduceKernel cols_table[] = {
-    C(NUMC_DTYPE_INT8),   C(NUMC_DTYPE_INT16),  C(NUMC_DTYPE_INT32),
-    C(NUMC_DTYPE_INT64),  C(NUMC_DTYPE_UINT8),  C(NUMC_DTYPE_UINT16),
-    C(NUMC_DTYPE_UINT32), C(NUMC_DTYPE_UINT64),
+    C(NUMC_DTYPE_INT8),    C(NUMC_DTYPE_INT16),  C(NUMC_DTYPE_INT32),
+    C(NUMC_DTYPE_INT64),   C(NUMC_DTYPE_UINT8),  C(NUMC_DTYPE_UINT16),
+    C(NUMC_DTYPE_UINT32),  C(NUMC_DTYPE_UINT64), C(NUMC_DTYPE_FLOAT32),
+    C(NUMC_DTYPE_FLOAT64),
 };
 #undef C
 
@@ -528,7 +540,6 @@ int numc_mean_axis(const NumcArray *a, int axis, int keepdim, NumcArray *out) {
     return 0;
   }
 
-  /* Generic path: per-element reduction via ND iterator */
-  _reduce_axis_op(a, ax, keepdim, out, mean_table);
+  _reduce_axis_general(a, ax, keepdim, out, mean_table, cols_table[a->dtype]);
   return 0;
 }
