@@ -39,7 +39,7 @@ static void fill(NumcArray *a, bool mean, bool rough) {
   char *data = numc_array_data(a);
   for (size_t i = 0; i < numc_array_size(a); i++) {
     uint64_t r = mix(i);
-    int small = (int)(r % 41) - 20;
+    int narrow = (int)(r % 41) - 20;
     int32_t wide = (int32_t)(uint32_t)(r >> 32);
     switch (numc_array_dtype(a)) {
     case NUMC_DTYPE_INT8:
@@ -62,11 +62,11 @@ static void fill(NumcArray *a, bool mean, bool rough) {
       break;
     case NUMC_DTYPE_FLOAT32:
       ((float *)data)[i] =
-          rough ? (float)wide / (float)(1U << (r % 24)) : (float)small;
+          rough ? (float)wide / (float)(1U << (r % 24)) : (float)narrow;
       break;
     case NUMC_DTYPE_FLOAT64:
       ((double *)data)[i] =
-          rough ? (double)wide / (double)(1U << (r % 24)) : (double)small;
+          rough ? (double)wide / (double)(1U << (r % 24)) : (double)narrow;
       break;
     }
   }
